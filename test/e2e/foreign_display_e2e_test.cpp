@@ -114,19 +114,60 @@ std::filesystem::path LicensePath() {
   return env && *env ? std::filesystem::path{env} : std::filesystem::path{};
 }
 
-// The open62541 fixture as a child process: `--port=<n>`, ready once the port
-// accepts a connection.
+// The whole of `path`, or empty when it cannot be read.
+std::string ReadTextFile(const std::filesystem::path& path) {
+  std::ifstream input{path, std::ios::binary};
+  std::stringstream text;
+  text << input.rdbuf();
+  return text.str();
+}
+
+// The SecurityPolicy URI the Designer's session must have negotiated, the
+// one designer/server_link/server_session.cpp asks for.
+constexpr std::string_view kBasic256Sha256 =
+    "http://opcfoundation.org/UA/SecurityPolicy#Basic256Sha256";
+
+// The fixture's login beside anonymous (Open62541TestServer::kUser /
+// kPassword): what the engineer types into the Designer's Connect dialog.
+constexpr std::string_view kFixtureUser = "engineer";
+constexpr std::string_view kFixturePassword = "secret";
+
+// The open62541 fixture as a child process: `--port=<n> --encrypted=<dir>`, so
+// it serves a Basic256Sha256 SignAndEncrypt endpoint and a login besides
+// Security None to anonymous sessions. Ready once the port accepts a
+// connection and the certificate's fingerprint file is in `<dir>`.
 class ForeignServer {
  public:
   ForeignServer(const std::filesystem::path& exe,
                 int port,
                 const std::filesystem::path& workdir)
-      : port_{port} {
-    LaunchProcess(exe, {"--port=" + std::to_string(port)}, workdir, job_,
-                  child_, {}, workdir);
-    WaitUntil([this] { return CanConnectTcp(port_) || !child_.IsRunning(); },
-              Timeout(10s));
-    started_ = CanConnectTcp(port_) && child_.IsRunning();
+      : port_{port}, certificate_dir_{workdir / "certificate"} {
+    LaunchProcess(exe,
+                  {"--port=" + std::to_string(port),
+                   "--encrypted=" + certificate_dir_.string()},
+                  workdir, job_, child_, {}, workdir);
+    const auto ready = [this] {
+      return CanConnectTcp(port_) &&
+             std::filesystem::exists(certificate_dir_ /
+                                     "server-certificate.sha256");
+    };
+    WaitUntil([&] { return ready() || !child_.IsRunning(); }, Timeout(30s));
+    started_ = ready() && child_.IsRunning();
+  }
+
+  // The server certificate's SHA-256 fingerprint, as the fixture published
+  // it -- what an operator reads out to the engineer who is asked to trust it.
+  std::string fingerprint() const {
+    std::string text =
+        ReadTextFile(certificate_dir_ / "server-certificate.sha256");
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+      text.pop_back();
+    return text;
+  }
+
+  // The server certificate, PEM, for a client's trusted/ folder.
+  std::filesystem::path certificate_pem() const {
+    return certificate_dir_ / "server-certificate.pem";
   }
 
   ~ForeignServer() {
@@ -145,6 +186,7 @@ class ForeignServer {
 
  private:
   const int port_;
+  const std::filesystem::path certificate_dir_;
   JobObject job_;
   ChildProcess child_;
   bool started_ = false;
@@ -161,15 +203,15 @@ std::string RunDesignerBind(const std::string& url,
                             int& exit_code) {
   JobObject job;
   ChildProcess child;
-  // The fixture serves Security None to anonymous sessions only, which the
-  // Designer's encrypted Connect cannot use; the probe's unsecured anonymous
-  // session is the same ServerSession from the moment it is open, and the
-  // binding is all this check is about.
+  // The session the Tags dock opens (ServerSession::Connect): Basic256Sha256
+  // SignAndEncrypt with the engineer's user and password. The certificate is
+  // new to this PKI, so the probe prints its fingerprint and, with --trust,
+  // trusts it, as the engineer does after comparing it.
   LaunchProcess(std::filesystem::path{SCADA_E2E_DESIGNER_PROBE_EXE},
-                {url, "-", "-", "--unsecured-anonymous", "--pki",
-                 (workdir / "designer-pki").string(), "--depth", "0", "--bind",
-                 std::string{object_path}, "--into", template_vds.string(),
-                 "--save", out_vds.string()},
+                {url, std::string{kFixtureUser}, std::string{kFixturePassword},
+                 "--trust", "--pki", (workdir / "designer-pki").string(),
+                 "--depth", "0", "--bind", std::string{object_path}, "--into",
+                 template_vds.string(), "--save", out_vds.string()},
                 workdir, job, child, {}, workdir);
   WaitForExit(child, 30000);
   exit_code = child.ExitCode().value_or(-1);
@@ -328,14 +370,6 @@ std::string Describe(const std::optional<DisplayDataSourceReading>& reading) {
   return text.str();
 }
 
-// The whole of `path`, or empty when it cannot be read.
-std::string ReadTextFile(const std::filesystem::path& path) {
-  std::ifstream input{path, std::ios::binary};
-  std::stringstream text;
-  text << input.rdbuf();
-  return text.str();
-}
-
 // The values of every `<key>=` line of the client's Display menu report.
 std::vector<std::string> ReportValues(std::string_view report,
                                       std::string_view key) {
@@ -375,25 +409,35 @@ std::optional<ReportedReading> ParseReportedReading(std::string_view line) {
   return reading;
 }
 
-// The client_qt process, signed in to `opcua_host` anonymously with no
-// security (all the fixture serves), its data directory -- and so its public
-// folder -- at `data_dir`.
+// The client_qt process, signed in to `opcua_host` anonymously over the
+// fixture's SignAndEncrypt endpoint, having trusted `server_certificate` (PEM)
+// as an operator who answered the client's trust prompt would have; its data
+// directory -- and so its public folder -- at `data_dir`.
 class GuiClient {
  public:
   GuiClient(const std::filesystem::path& workdir,
             const std::filesystem::path& data_dir,
-            const std::string& opcua_host)
+            const std::string& opcua_host,
+            const std::filesystem::path& server_certificate)
       : workdir_{workdir},
         report_file_{workdir / "display-menu.txt"},
         status_file_{workdir / "client-status.txt"} {
     std::filesystem::create_directories(workdir_ / "ClientProcess");
+    std::filesystem::create_directories(workdir_ / "ClientPki" / "trusted");
+    std::filesystem::copy_file(
+        server_certificate,
+        workdir_ / "ClientPki" / "trusted" / "ServerCertificate.pem");
     const boost::json::object settings{
         {"ServerType", "OpcUa"},
         {"Host:OpcUa", opcua_host},
         {"User", ""},
         {"Password", ""},
         {"AutoLogin", true},
-        {"SecurityMode", "None"},
+        // SignAndEncrypt only: the client refuses a None endpoint and an
+        // untrusted certificate (docs/ops/e2e-client-server.md,
+        // Connect_UntrustedServerCertificateIsRefused), so signing in at all
+        // proves the session was encrypted to this server.
+        {"SecurityMode", "SignAndEncrypt"},
         {"OpcUaPkiDirectory", (workdir_ / "ClientPki").string()},
     };
     std::ofstream{workdir_ / "client-settings.json"}
@@ -493,6 +537,22 @@ class ForeignDisplayE2eTest : public ::testing::Test {
                         workdir_ / "designer", probe_exit);
     ASSERT_EQ(probe_exit, 0) << probe_output;
     ASSERT_TRUE(std::filesystem::exists(vds)) << probe_output;
+
+    // The trust question showed the fixture's own certificate, so trusting
+    // it trusted this server and no other.
+    const std::string fingerprint = server.fingerprint();
+    ASSERT_FALSE(fingerprint.empty());
+    EXPECT_NE(probe_output.find("new certificate for 127.0.0.1\nSHA-256 " +
+                                fingerprint + "\n"),
+              std::string::npos)
+        << "expected the fingerprint " << fingerprint << ":\n"
+        << probe_output;
+    // The binding ran over the session the Tags dock opens: the secure
+    // channel open62541 negotiated is Basic256Sha256 SignAndEncrypt.
+    EXPECT_NE(probe_output.find("security SignAndEncrypt " +
+                                std::string{kBasic256Sha256} + "\n"),
+              std::string::npos)
+        << probe_output;
 
     // The reference the Designer stored names the node by its namespace URI,
     // never by an index one session handed out.
@@ -647,7 +707,8 @@ TEST_F(ForeignDisplayE2eTest,
 
   GuiClient client{
       workdir_ / "client", data_dir,
-      server.endpoint_url().substr(std::string_view{"opc.tcp://"}.size())};
+      server.endpoint_url().substr(std::string_view{"opc.tcp://"}.size()),
+      server.certificate_pem()};
   const std::string report = client.WaitForReport(Timeout(120s));
   RecordProperty("report", report);
   // The scratch directory goes with the test, so a failure carries the
