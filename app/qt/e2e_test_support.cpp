@@ -29,6 +29,7 @@
 #include "profile/window_definition.h"
 #include "profile/window_definition_util.h"
 #include "resources/common_resources.h"
+#include "scada/session_service.h"
 #include "scada/status.h"
 #include "timed_data/timed_data_spec.h"
 
@@ -743,6 +744,7 @@ std::optional<DisplayDataSourceReading> FindGoodReading(
 //
 //   display-menu: ok | failure
 //   detail=<why it failed>
+//   session=<host>\t<scada | foreign>   whom the client signed in to
 //   row=<label>            one per Display menu row, in menu order
 //   opened-view=<type>     the window type the first row opened
 //   opened-path=<path>     the document the schematic widget shows
@@ -752,6 +754,7 @@ void WriteDisplayMenuReport(
     const std::filesystem::path& path,
     bool ok,
     std::string_view detail,
+    std::string_view session,
     const std::vector<std::u16string>& rows,
     std::string_view opened_view,
     const DisplayWidget* widget,
@@ -766,6 +769,8 @@ void WriteDisplayMenuReport(
   output << "display-menu: " << (ok ? "ok" : "failure") << "\n";
   if (!detail.empty())
     output << "detail=" << detail << "\n";
+  if (!session.empty())
+    output << "session=" << session << "\n";
   for (const std::u16string& row : rows)
     output << "row=" << UtfConvert<char>(row) << "\n";
   if (!opened_view.empty())
@@ -790,12 +795,21 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
   constexpr std::chrono::milliseconds kTimeout = 60s;
   constexpr std::chrono::milliseconds kPollInterval = 100ms;
 
+  // Whom the values come from: the endpoint the session named and whether
+  // its NamespaceArray made it our Server, so a check through scada-proxy can
+  // tell the proxy from the server it aggregates.
+  std::string session;
+  if (const scada::SessionService* session_service = app.SessionForTesting()) {
+    session = session_service->GetHostName() + "\t" +
+              (session_service->IsScada() ? "scada" : "foreign");
+  }
+
   MainWindow* main_window = GetFirstMainWindow(app);
   DisplayMenuModel* display_menu =
       main_window ? FindDisplayMenuModel(*main_window) : nullptr;
   if (!display_menu) {
-    WriteDisplayMenuReport(report_path, false, "no Display menu", {}, {},
-                           nullptr, std::nullopt);
+    WriteDisplayMenuReport(report_path, false, "no Display menu", session, {},
+                           {}, nullptr, std::nullopt);
     co_return;
   }
 
@@ -806,7 +820,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
     rows.push_back(display_menu->GetLabelAt(i));
   if (!display_menu->IsEnabledAt(0)) {
     WriteDisplayMenuReport(report_path, false, "the Display menu lists no file",
-                           rows, {}, nullptr, std::nullopt);
+                           session, rows, {}, nullptr, std::nullopt);
     co_return;
   }
 
@@ -842,8 +856,8 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
     detail = "no schematic opened";
   else if (!reading)
     detail = "the schematic was given no good reading";
-  WriteDisplayMenuReport(report_path, reading.has_value(), detail, rows,
-                         opened_view, widget, reading);
+  WriteDisplayMenuReport(report_path, reading.has_value(), detail, session,
+                         rows, opened_view, widget, reading);
 }
 }  // namespace
 

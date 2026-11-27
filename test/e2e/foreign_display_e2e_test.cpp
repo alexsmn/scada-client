@@ -26,7 +26,9 @@
 // copied into the public folder before sign-in (decision B), and the client's
 // --test-display-menu-file hook (client/app/qt/e2e_test_support.cpp) opens the
 // main window's Display menu, chooses the file's row and reports what the
-// schematic it opened was given.
+// schematic it opened was given. The third runs the same client signed in to
+// a scada-proxy aggregating open62541 instead, so the foreign namespace sits
+// at whatever index the proxy gave it.
 
 #include "test/e2e/e2e_cluster.h"
 #include "test/e2e/e2e_port_reservation.h"
@@ -456,15 +458,17 @@ std::optional<ReportedReading> ParseReportedReading(std::string_view line) {
   return reading;
 }
 
-// The client_qt process, signed in to `opcua_host` anonymously over the
-// fixture's SignAndEncrypt endpoint, having trusted `server_certificate` (PEM)
-// as an operator who answered the client's trust prompt would have; its data
-// directory -- and so its public folder -- at `data_dir`.
+// The client_qt process, signed in to `opcua_host` as `user` (empty:
+// anonymously) over a SignAndEncrypt endpoint, having trusted
+// `server_certificate` (PEM) as an operator who answered the client's trust
+// prompt would have; its data directory -- and so its public folder -- at
+// `data_dir`.
 class GuiClient {
  public:
   GuiClient(const std::filesystem::path& workdir,
             const std::filesystem::path& data_dir,
             const std::string& opcua_host,
+            const std::string& user,
             const std::filesystem::path& server_certificate)
       : workdir_{workdir},
         report_file_{workdir / "display-menu.txt"},
@@ -477,7 +481,7 @@ class GuiClient {
     const boost::json::object settings{
         {"ServerType", "OpcUa"},
         {"Host:OpcUa", opcua_host},
-        {"User", ""},
+        {"User", user},
         {"Password", ""},
         {"AutoLogin", true},
         // SignAndEncrypt only: the client refuses a None endpoint and an
@@ -656,6 +660,124 @@ class ForeignDisplayE2eTest : public ::testing::Test {
         << "the Designer's session:" << listed;
   }
 
+  // The certificate the server fixture gives every tier, which a proxy
+  // launched from it presents on its own endpoint.
+  static std::filesystem::path TierCertificate() {
+    return std::filesystem::path{SCADA_E2E_SERVER_FIXTURE_DIR} /
+           "Certificates" / "ServerCertificate.pem";
+  }
+
+  // A scada-proxy whose only downstream is `server`, configured as a
+  // deployment names a foreign downstream: an endpoint, and the security the
+  // link must have -- SignAndEncrypt, the proxy's own certificate, and
+  // open62541's certificate trusted
+  // (scada::server::ReadSessionSecuritySettings). Its own endpoint presents
+  // TierCertificate() and offers Basic256Sha256 SignAndEncrypt. Null, with a
+  // failure recorded, if it does not listen.
+  std::unique_ptr<ServerTier> LaunchProxy(const ForeignServer& server) {
+    auto proxy = std::make_unique<ServerTier>(ServerProcessContext{
+        .server_exe =
+            std::filesystem::path{SCADA_E2E_FOREIGN_DISPLAY_PROXY_EXE},
+        .fixture_dir = SCADA_E2E_SERVER_FIXTURE_DIR,
+        .settings_template = SCADA_E2E_SERVER_SETTINGS_TEMPLATE,
+        .configuration_base_sql = SCADA_E2E_CONFIGURATION_BASE_SQL,
+        .configuration_fixture_sql = SCADA_E2E_CONFIGURATION_FIXTURE_SQL,
+        .sqlite_exe =
+            std::filesystem::path{SCADA_E2E_FOREIGN_DISPLAY_SQLITE3_EXE},
+        .configure_license =
+            [](boost::json::object& server_json, const std::filesystem::path&) {
+              ConfigureSignedLicenseFromEnv(server_json);
+            },
+    });
+    proxy->AllocatePorts(ports_);
+    const scada::SessionSecuritySettings link = EncryptedSecurity(
+        workdir_ / "proxy-link-pki", "urn:telecontrol:scada:e2e:proxy",
+        server.certificate_pem());
+    if (link.client_certificate_path.empty()) {
+      ADD_FAILURE() << "no certificate for the proxy's link";
+      return nullptr;
+    }
+    boost::json::array servers{boost::json::object{
+        {"endpoint", server.endpoint_url()},
+        {"security",
+         boost::json::object{
+             {"mode", "signAndEncrypt"},
+             {"client_certificate", link.client_certificate_path},
+             {"client_private_key", link.client_private_key_path},
+             {"trusted_certificates_dir", link.trusted_certificates_dir},
+             {"rejected_certificates_dir", link.rejected_certificates_dir},
+         }}}};
+    proxy->Launch(ServerTier::Options{
+        .configure =
+            [&servers](boost::json::object& json) {
+              ConfigureProxyRole(
+                  json, ProxyRoleOptions{
+                            .aggregation_servers = &servers,
+                            .service_name = "scada-e2e-foreign-display",
+                        });
+            },
+        .extra_config_sql = std::string{kStripDataItemRowsSql},
+    });
+    if (!proxy->WaitListening()) {
+      ADD_FAILURE() << "the proxy did not listen; see " << proxy->LogDir();
+      proxy->PreserveWorkspace();
+      return nullptr;
+    }
+    return proxy;
+  }
+
+  // What the operator does by hand for decision B: copy the display into the
+  // public folder. With --test-data-dir the public folder is that directory.
+  std::filesystem::path PublishToThePublicFolder(
+      const std::filesystem::path& vds) {
+    const std::filesystem::path data_dir = workdir_ / "ClientData";
+    std::filesystem::create_directories(data_dir);
+    std::filesystem::copy_file(
+        vds, data_dir / (std::string{kPublicFileStem} + ".vds"));
+    return data_dir;
+  }
+
+  // Steps 4 to 7 of the client_qt cases: the report says the client listed
+  // the public file, opened it as a Vidicon display, and its schematic was
+  // given `binding` = kLiveValue with Good quality, from a session to
+  // `expected_session` ("<host:port>\t<scada | foreign>").
+  void ExpectTheDisplayMenuShowsTheValue(GuiClient& client,
+                                         const std::string& binding,
+                                         const std::string& expected_session) {
+    const std::string report = client.WaitForReport(Timeout(120s));
+    RecordProperty("report", report);
+    // The scratch directory goes with the test, so a failure carries the
+    // client's own account of the run.
+    const auto context = [&] {
+      return "client status '" + client.status() + "'; report:\n" + report +
+             "\nclient log tail:\n" + client.LogTail(4000);
+    };
+
+    ASSERT_FALSE(report.empty()) << context();
+    EXPECT_THAT(ReportValues(report, "session"),
+                testing::ElementsAre(expected_session))
+        << context();
+    EXPECT_THAT(ReportValues(report, "row"),
+                testing::Contains(std::string{kPublicFileStem}))
+        << context();
+    EXPECT_THAT(ReportValues(report, "opened-view"),
+                testing::ElementsAre("VidiconDisplay"))
+        << context();
+    EXPECT_THAT(ReportValues(report, "data-source"), testing::Contains(binding))
+        << context();
+
+    const std::vector<std::string> readings = ReportValues(report, "reading");
+    ASSERT_EQ(readings.size(), 1u) << context();
+    const std::optional<ReportedReading> reading =
+        ParseReportedReading(readings.front());
+    ASSERT_TRUE(reading) << readings.front();
+    EXPECT_EQ(reading->data_source, binding);
+    EXPECT_EQ(reading->quality, 0) << context();
+    ASSERT_TRUE(reading->value) << context();
+    EXPECT_DOUBLE_EQ(*reading->value, kLiveValue) << context();
+    EXPECT_NE(report.find("display-menu: ok"), std::string::npos) << context();
+  }
+
   AppEnvironment app_env_;
   scada::ScopedTempDir temp_dir_{"client_foreign_display_e2e"};
   PortPool ports_;
@@ -702,51 +824,8 @@ TEST_F(ForeignDisplayE2eTest,
       << "direct: " << Describe(direct.reading);
 
   // 4. And against a scada-proxy aggregating it.
-  ServerTier proxy{ServerProcessContext{
-      .server_exe = std::filesystem::path{SCADA_E2E_FOREIGN_DISPLAY_PROXY_EXE},
-      .fixture_dir = SCADA_E2E_SERVER_FIXTURE_DIR,
-      .settings_template = SCADA_E2E_SERVER_SETTINGS_TEMPLATE,
-      .configuration_base_sql = SCADA_E2E_CONFIGURATION_BASE_SQL,
-      .configuration_fixture_sql = SCADA_E2E_CONFIGURATION_FIXTURE_SQL,
-      .sqlite_exe =
-          std::filesystem::path{SCADA_E2E_FOREIGN_DISPLAY_SQLITE3_EXE},
-      .configure_license =
-          [](boost::json::object& server_json, const std::filesystem::path&) {
-            ConfigureSignedLicenseFromEnv(server_json);
-          },
-  }};
-  proxy.AllocatePorts(ports_);
-  // What a deployment writes for a foreign downstream: an endpoint, and the
-  // security the link must have -- SignAndEncrypt, the proxy's own
-  // certificate, and open62541's certificate trusted
-  // (scada::server::ReadSessionSecuritySettings).
-  const scada::SessionSecuritySettings link = EncryptedSecurity(
-      workdir_ / "proxy-link-pki", "urn:telecontrol:scada:e2e:proxy",
-      server.certificate_pem());
-  ASSERT_FALSE(link.client_certificate_path.empty());
-  boost::json::array servers{boost::json::object{
-      {"endpoint", server.endpoint_url()},
-      {"security",
-       boost::json::object{
-           {"mode", "signAndEncrypt"},
-           {"client_certificate", link.client_certificate_path},
-           {"client_private_key", link.client_private_key_path},
-           {"trusted_certificates_dir", link.trusted_certificates_dir},
-           {"rejected_certificates_dir", link.rejected_certificates_dir},
-       }}}};
-  proxy.Launch(ServerTier::Options{
-      .configure =
-          [&servers](boost::json::object& json) {
-            ConfigureProxyRole(json,
-                               ProxyRoleOptions{
-                                   .aggregation_servers = &servers,
-                                   .service_name = "scada-e2e-foreign-display",
-                               });
-          },
-      .extra_config_sql = std::string{kStripDataItemRowsSql},
-  });
-  ASSERT_TRUE(proxy.WaitListening())
-      << "the proxy did not listen; see " << proxy.LogDir();
+  std::unique_ptr<ServerTier> proxy = LaunchProxy(server);
+  ASSERT_TRUE(proxy);
 
   Shown proxied;
   {
@@ -754,23 +833,22 @@ TEST_F(ForeignDisplayE2eTest,
     // Over the proxy's own SignAndEncrypt endpoint, trusting the certificate
     // the server fixture gives every tier.
     const scada::Status connected = client.Connect(
-        proxy.OpcUaUrl(), u"root",
+        proxy->OpcUaUrl(), u"root",
         EncryptedSecurity(workdir_ / "proxy-client-pki",
-                          "urn:telecontrol:scada:e2e",
-                          std::filesystem::path{SCADA_E2E_SERVER_FIXTURE_DIR} /
-                              "Certificates" / "ServerCertificate.pem"));
+                          "urn:telecontrol:scada:e2e", TierCertificate()));
     ASSERT_TRUE(connected) << ::ToString(connected);
     // The downstream link comes up after the proxy listens; the binding
     // resolving is the condition, which OpenDisplay waits for.
     proxied = OpenDisplay(client, vds, binding);
   }
-  if (HasFailure() || !proxied.reading)
-    proxy.PreserveWorkspace();
+  // A reading without a value is a failure too: keep the proxy's logs.
+  if (HasFailure() || !proxied.reading || !proxied.reading->value)
+    proxy->PreserveWorkspace();
   EXPECT_THAT(proxied.data_sources, testing::Contains(binding));
   EXPECT_TRUE(proxied.shape_found);
   ASSERT_TRUE(proxied.reading && proxied.reading->value)
       << "through the proxy: " << Describe(proxied.reading) << "; see "
-      << proxy.LogDir();
+      << proxy->LogDir();
 
   // The same live value both times.
   RecordProperty("binding", binding);
@@ -778,7 +856,7 @@ TEST_F(ForeignDisplayE2eTest,
   RecordProperty("proxied", Describe(proxied.reading));
   EXPECT_DOUBLE_EQ(*proxied.reading->value, *direct.reading->value);
   EXPECT_EQ(proxied.reading->text, direct.reading->text);
-  proxy.Terminate();
+  proxy->Terminate();
 
   // Every session open62541 saw ran over SignAndEncrypt: the Designer's, the
   // writer's, the direct client's and the proxy's link -- at least four.
@@ -802,48 +880,63 @@ TEST_F(ForeignDisplayE2eTest,
   BindAndMoveTheValue(server, vds, binding);
   ASSERT_FALSE(HasFatalFailure());
 
-  // What the operator does by hand: copy the file into the public folder.
-  // With --test-data-dir the public folder is that directory.
-  const std::filesystem::path data_dir = workdir_ / "ClientData";
-  std::filesystem::create_directories(data_dir);
-  std::filesystem::copy_file(
-      vds, data_dir / (std::string{kPublicFileStem} + ".vds"));
+  const std::filesystem::path data_dir = PublishToThePublicFolder(vds);
 
-  GuiClient client{
-      workdir_ / "client", data_dir,
-      server.endpoint_url().substr(std::string_view{"opc.tcp://"}.size()),
-      server.certificate_pem()};
-  const std::string report = client.WaitForReport(Timeout(120s));
-  RecordProperty("report", report);
-  // The scratch directory goes with the test, so a failure carries the
-  // client's own account of the run.
-  const auto context = [&] {
-    return "client status '" + client.status() + "'; report:\n" + report +
-           "\nclient log tail:\n" + client.LogTail(4000);
-  };
-
-  ASSERT_FALSE(report.empty()) << context();
-  EXPECT_THAT(ReportValues(report, "row"),
-              testing::Contains(std::string{kPublicFileStem}))
-      << context();
-  EXPECT_THAT(ReportValues(report, "opened-view"),
-              testing::ElementsAre("VidiconDisplay"))
-      << context();
-  EXPECT_THAT(ReportValues(report, "data-source"), testing::Contains(binding))
-      << context();
-
-  const std::vector<std::string> readings = ReportValues(report, "reading");
-  ASSERT_EQ(readings.size(), 1u) << context();
-  const std::optional<ReportedReading> reading =
-      ParseReportedReading(readings.front());
-  ASSERT_TRUE(reading) << readings.front();
-  EXPECT_EQ(reading->data_source, binding);
-  EXPECT_EQ(reading->quality, 0) << context();
-  ASSERT_TRUE(reading->value) << context();
-  EXPECT_DOUBLE_EQ(*reading->value, kLiveValue) << context();
-  EXPECT_NE(report.find("display-menu: ok"), std::string::npos) << context();
+  const std::string host =
+      server.endpoint_url().substr(std::string_view{"opc.tcp://"}.size());
+  GuiClient client{workdir_ / "client", data_dir, host, /*user=*/"",
+                   server.certificate_pem()};
+  // Signed in to open62541 itself: its NamespaceArray is not ours.
+  ExpectTheDisplayMenuShowsTheValue(client, binding, host + "\tforeign");
 
   // The Designer's, the writer's and client_qt's sessions, all encrypted.
+  ExpectEveryActivatedSessionEncrypted(server, 3);
+}
+
+// The same, signed in to a scada-proxy aggregating open62541: what an
+// operator whose workstation points at the deployment's proxy does. The
+// public folder is the workstation's own on every backend (FileCache scans
+// it; the Files tier reaches it only by a download from the Files pane), so
+// the operator copies the display in exactly as on a direct session. The
+// proxy appends the foreign namespace after its own, so the index the
+// Designer's session saw is not the one this session sees -- the stored
+// `nsu=` is what still finds the node.
+TEST_F(ForeignDisplayE2eTest,
+       TheDisplayMenuOpensADesignerBoundDisplayThroughTheProxy) {
+  ForeignServer server{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                       ports_.Allocate(), workdir_ / "server"};
+  ASSERT_TRUE(server.started())
+      << "open62541 did not start; see " << workdir_ / "server";
+  ASSERT_TRUE(std::filesystem::exists(LicensePath()))
+      << "SCADA_SERVER_LICENSE_FILE must name the signed licence the "
+         "proxy runs under";
+
+  const std::filesystem::path vds = workdir_ / "foreign.vds";
+  std::string binding;
+  BindAndMoveTheValue(server, vds, binding);
+  ASSERT_FALSE(HasFatalFailure());
+
+  std::unique_ptr<ServerTier> proxy = LaunchProxy(server);
+  ASSERT_TRUE(proxy);
+
+  const std::filesystem::path data_dir = PublishToThePublicFolder(vds);
+
+  // The client is given the proxy's endpoint and nothing else, signs in as
+  // the fixture's administrator over SignAndEncrypt, and trusts only the
+  // proxy's certificate -- open62541's is a different one, so the session
+  // cannot have been to open62541.
+  const std::string host =
+      proxy->OpcUaUrl().substr(std::string_view{"opc.tcp://"}.size());
+  GuiClient client{workdir_ / "client", data_dir, host, /*user=*/"root",
+                   TierCertificate()};
+  // The session is to the proxy's port, and its NamespaceArray is ours.
+  ExpectTheDisplayMenuShowsTheValue(client, binding, host + "\tscada");
+  if (HasFailure())
+    proxy->PreserveWorkspace();
+  proxy->Terminate();
+
+  // open62541 saw the Designer's, the writer's and the proxy link's
+  // sessions, all encrypted; client_qt never reached it directly.
   ExpectEveryActivatedSessionEncrypted(server, 3);
 }
 

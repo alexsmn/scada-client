@@ -165,6 +165,10 @@ class ClientApplication : private ClientApplicationContext {
   Profile& profile() SCADA_LIFETIME_BOUND { return *profile_; }
   MainWindowManager& main_window_manager() SCADA_LIFETIME_BOUND;
   bool HasSelectionCommandForTesting(unsigned command_id) const;
+  // The signed-in session as every surface sees it (its `IsScada()` decided
+  // from the server's NamespaceArray), for the e2e hooks' reports; null when
+  // no session was built.
+  const scada::SessionService* SessionForTesting() const;
   bool HasGlobalCommandForTesting(unsigned command_id) const;
   // Runs a registered global command's execute handler, as the main menu
   // would. Returns false when no such command is registered.

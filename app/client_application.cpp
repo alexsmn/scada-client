@@ -205,6 +205,10 @@ bool ClientApplication::HasSelectionCommandForTesting(
          core_module_->selection_commands().FindCommand(command_id) != nullptr;
 }
 
+const scada::SessionService* ClientApplication::SessionForTesting() const {
+  return server_kind_session_.get();
+}
+
 bool ClientApplication::HasGlobalCommandForTesting(unsigned command_id) const {
   return core_module_ &&
          core_module_->global_commands().FindCommand(command_id) != nullptr;
