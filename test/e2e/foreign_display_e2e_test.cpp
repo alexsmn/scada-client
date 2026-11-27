@@ -44,6 +44,7 @@
 #include "modules/display_view/qt/display_widget.h"
 #include "node_service/node_service.h"
 #include "node_service/node_service_factory.h"
+#include "opcua/client/application_pki.h"
 #include "opcua/client/client_session.h"
 #include "opcua_bridge/client_adapters.h"
 #include "scada/attribute_service.h"
@@ -141,7 +142,9 @@ class ForeignServer {
   ForeignServer(const std::filesystem::path& exe,
                 int port,
                 const std::filesystem::path& workdir)
-      : port_{port}, certificate_dir_{workdir / "certificate"} {
+      : port_{port},
+        certificate_dir_{workdir / "certificate"},
+        stdout_log_{workdir / "process.stdout.log"} {
     LaunchProcess(exe,
                   {"--port=" + std::to_string(port),
                    "--encrypted=" + certificate_dir_.string()},
@@ -170,6 +173,20 @@ class ForeignServer {
     return certificate_dir_ / "server-certificate.pem";
   }
 
+  // Every session the server has activated so far, as it reported each one:
+  // `<mode> <policy URI> <anonymous|username>`, the security of the channel
+  // the session ran over as open62541 saw it.
+  std::vector<std::string> activated_sessions() const {
+    constexpr std::string_view kMarker = "session activated ";
+    std::vector<std::string> sessions;
+    std::istringstream lines{ReadTextFile(stdout_log_)};
+    for (std::string line; std::getline(lines, line);) {
+      if (const size_t at = line.find(kMarker); at != std::string::npos)
+        sessions.push_back(line.substr(at + kMarker.size()));
+    }
+    return sessions;
+  }
+
   ~ForeignServer() {
     if (child_.IsRunning())
       ForceTerminate(child_);
@@ -187,6 +204,7 @@ class ForeignServer {
  private:
   const int port_;
   const std::filesystem::path certificate_dir_;
+  const std::filesystem::path stdout_log_;
   JobObject job_;
   ChildProcess child_;
   bool started_ = false;
@@ -222,6 +240,29 @@ std::string RunDesignerBind(const std::string& url,
   return text.str();
 }
 
+// The security a session asks for to reach a server over SignAndEncrypt
+// only, authenticating it against `trusted_certificate` (PEM): its own
+// certificate generated in `pki_root` on first use (opcua::ApplicationPki,
+// the client's own PKI), the server's copied into its trusted/ folder, as an
+// operator who answered the trust prompt would have. Empty paths on failure.
+scada::SessionSecuritySettings EncryptedSecurity(
+    const std::filesystem::path& pki_root,
+    std::string_view application_uri,
+    const std::filesystem::path& trusted_certificate) {
+  opcua::ApplicationPki pki{pki_root};
+  if (!pki.EnsureOwnCertificate(application_uri, "localhost").good())
+    return {.mode = scada::SessionSecuritySettings::Mode::SignAndEncrypt};
+  std::filesystem::create_directories(pki.trusted_dir());
+  std::filesystem::copy_file(trusted_certificate,
+                             pki.trusted_dir() / "ServerCertificate.pem",
+                             std::filesystem::copy_options::overwrite_existing);
+  return {.mode = scada::SessionSecuritySettings::Mode::SignAndEncrypt,
+          .client_certificate_path = pki.own_certificate().string(),
+          .client_private_key_path = pki.own_private_key().string(),
+          .trusted_certificates_dir = pki.trusted_dir().string(),
+          .rejected_certificates_dir = pki.rejected_dir().string()};
+}
+
 // The client's OpcUa backend and the services ClientApplication builds over
 // it, on one io_context the test drives.
 class ClientConnection {
@@ -246,12 +287,18 @@ class ClientConnection {
   ClientConnection(const ClientConnection&) = delete;
   ClientConnection& operator=(const ClientConnection&) = delete;
 
-  scada::Status Connect(const std::string& url, std::u16string user = {}) {
+  // Signs in to `url` as `user` (anonymous when empty) with `security`;
+  // SignAndEncrypt accepts only a SignAndEncrypt endpoint whose certificate
+  // the trust store holds.
+  scada::Status Connect(const std::string& url,
+                        std::u16string user,
+                        scada::SessionSecuritySettings security) {
     scada::Status status{scada::StatusCode::Bad};
     RunAwaitable(io_, [&]() -> Awaitable<void> {
       status = co_await services_.session_service_->ConnectStatus(
           scada::SessionConnectParams{.connection_string = url,
-                                      .user_name = user});
+                                      .user_name = user,
+                                      .security = security});
     });
     connected_ = static_cast<bool>(status);
     if (!connected_)
@@ -569,13 +616,44 @@ class ForeignDisplayE2eTest : public ::testing::Test {
         << binding;
     EXPECT_EQ(binding.find("ns="), std::string::npos) << binding;
 
-    // Something on the plant moves the value.
+    // Something on the plant moves the value, over the encrypted endpoint.
     ClientConnection writer;
-    ASSERT_TRUE(writer.Connect(server.endpoint_url()));
+    ASSERT_TRUE(writer.Connect(server.endpoint_url(), {},
+                               ServerSecurity(server, "writer")));
     const scada::NodeId node =
         writer.Resolve(std::string_view{binding}.substr(1, binding.size() - 2));
     ASSERT_FALSE(node.is_null()) << binding;
     ASSERT_TRUE(writer.Write(node, scada::Variant{kLiveValue}));
+  }
+
+  // EncryptedSecurity for a client of `server` named `name`, its PKI in the
+  // scratch directory.
+  scada::SessionSecuritySettings ServerSecurity(const ForeignServer& server,
+                                                std::string_view name) {
+    return EncryptedSecurity(workdir_ / (std::string{name} + "-pki"),
+                             "urn:telecontrol:scada:e2e",
+                             server.certificate_pem());
+  }
+
+  // Checks that open62541 activated at least `minimum` sessions and every
+  // one of them over SignAndEncrypt, the Designer's with its user name over
+  // Basic256Sha256 -- so no leg of the check fell back to Security None.
+  void ExpectEveryActivatedSessionEncrypted(const ForeignServer& server,
+                                            size_t minimum) {
+    const std::vector<std::string> sessions = server.activated_sessions();
+    std::string listed;
+    for (const std::string& session : sessions)
+      listed += "\n  " + session;
+    RecordProperty("activated_sessions", listed);
+    EXPECT_GE(sessions.size(), minimum) << "sessions:" << listed;
+    for (const std::string& session : sessions) {
+      EXPECT_TRUE(session.starts_with("SignAndEncrypt "))
+          << "an unencrypted session:" << listed;
+    }
+    EXPECT_THAT(sessions,
+                testing::Contains("SignAndEncrypt " +
+                                  std::string{kBasic256Sha256} + " username"))
+        << "the Designer's session:" << listed;
   }
 
   AppEnvironment app_env_;
@@ -610,7 +688,8 @@ TEST_F(ForeignDisplayE2eTest,
   Shown direct;
   {
     ClientConnection client;
-    const scada::Status connected = client.Connect(server.endpoint_url());
+    const scada::Status connected = client.Connect(
+        server.endpoint_url(), {}, ServerSecurity(server, "direct"));
     ASSERT_TRUE(connected) << ::ToString(connected);
     direct = OpenDisplay(client, vds, binding);
   }
@@ -637,10 +716,24 @@ TEST_F(ForeignDisplayE2eTest,
           },
   }};
   proxy.AllocatePorts(ports_);
-  // What a deployment writes for a foreign downstream: an endpoint, nothing
-  // else.
-  boost::json::array servers{
-      boost::json::object{{"endpoint", server.endpoint_url()}}};
+  // What a deployment writes for a foreign downstream: an endpoint, and the
+  // security the link must have -- SignAndEncrypt, the proxy's own
+  // certificate, and open62541's certificate trusted
+  // (scada::server::ReadSessionSecuritySettings).
+  const scada::SessionSecuritySettings link = EncryptedSecurity(
+      workdir_ / "proxy-link-pki", "urn:telecontrol:scada:e2e:proxy",
+      server.certificate_pem());
+  ASSERT_FALSE(link.client_certificate_path.empty());
+  boost::json::array servers{boost::json::object{
+      {"endpoint", server.endpoint_url()},
+      {"security",
+       boost::json::object{
+           {"mode", "signAndEncrypt"},
+           {"client_certificate", link.client_certificate_path},
+           {"client_private_key", link.client_private_key_path},
+           {"trusted_certificates_dir", link.trusted_certificates_dir},
+           {"rejected_certificates_dir", link.rejected_certificates_dir},
+       }}}};
   proxy.Launch(ServerTier::Options{
       .configure =
           [&servers](boost::json::object& json) {
@@ -658,7 +751,14 @@ TEST_F(ForeignDisplayE2eTest,
   Shown proxied;
   {
     ClientConnection client;
-    const scada::Status connected = client.Connect(proxy.OpcUaUrl(), u"root");
+    // Over the proxy's own SignAndEncrypt endpoint, trusting the certificate
+    // the server fixture gives every tier.
+    const scada::Status connected = client.Connect(
+        proxy.OpcUaUrl(), u"root",
+        EncryptedSecurity(workdir_ / "proxy-client-pki",
+                          "urn:telecontrol:scada:e2e",
+                          std::filesystem::path{SCADA_E2E_SERVER_FIXTURE_DIR} /
+                              "Certificates" / "ServerCertificate.pem"));
     ASSERT_TRUE(connected) << ::ToString(connected);
     // The downstream link comes up after the proxy listens; the binding
     // resolving is the condition, which OpenDisplay waits for.
@@ -679,6 +779,10 @@ TEST_F(ForeignDisplayE2eTest,
   EXPECT_DOUBLE_EQ(*proxied.reading->value, *direct.reading->value);
   EXPECT_EQ(proxied.reading->text, direct.reading->text);
   proxy.Terminate();
+
+  // Every session open62541 saw ran over SignAndEncrypt: the Designer's, the
+  // writer's, the direct client's and the proxy's link -- at least four.
+  ExpectEveryActivatedSessionEncrypted(server, 4);
 }
 
 // Decision B, through the client itself. The Designer-bound display is
@@ -738,6 +842,9 @@ TEST_F(ForeignDisplayE2eTest,
   ASSERT_TRUE(reading->value) << context();
   EXPECT_DOUBLE_EQ(*reading->value, kLiveValue) << context();
   EXPECT_NE(report.find("display-menu: ok"), std::string::npos) << context();
+
+  // The Designer's, the writer's and client_qt's sessions, all encrypted.
+  ExpectEveryActivatedSessionEncrypted(server, 3);
 }
 
 }  // namespace
