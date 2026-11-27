@@ -66,6 +66,10 @@ class MetrixDataSource : public GraphDataSource {
       bool include_right_bound) override;
 #if defined(UI_QT)
   virtual QString GetYAxisLabel(double value) const override;
+  // The display format's label, widened to the grid's decimals when the format
+  // carries fewer: a «0.00» signal on a 0.005 grid.
+  virtual QString GetYAxisTickLabel(double value,
+                                    double tick_step) const override;
 #endif
   virtual GraphRange GetHorizontalRange() const override;
   virtual GraphRange GetVerticalRange() const override { return range_; }
@@ -97,3 +101,10 @@ class MetrixDataSource : public GraphDataSource {
   Cancelation update_horizontal_range_cancelation_;
   AnyExecutor executor_;
 };
+
+#if defined(UI_QT)
+// Returns `label` — the number `value` as a display format wrote it — with at
+// least `decimals` decimals, keeping the format's decimal separator. A label
+// that is not a plain number (a state name) is returned unchanged.
+QString WidenToDecimals(const QString& label, double value, int decimals);
+#endif

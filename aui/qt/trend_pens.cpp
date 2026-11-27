@@ -1,4 +1,4 @@
-#include "graph/trend_pens.h"
+#include "aui/qt/trend_pens.h"
 
 #include <algorithm>
 #include <array>
@@ -43,6 +43,14 @@ bool IsUsed(const QColor& color, std::span<const QColor> used) {
 
 std::span<const QColor> TrendPenSequence() {
   return kTrendPens;
+}
+
+std::string_view TrendPenNameKey(std::size_t index) {
+  // In kTrendPens order.
+  static constexpr std::string_view kNames[] = {"Teal",   "Violet", "Olive",
+                                                "Purple", "Indigo", "Slate"};
+  static_assert(std::size(kNames) == std::tuple_size_v<decltype(kTrendPens)>);
+  return index < std::size(kNames) ? kNames[index] : std::string_view{};
 }
 
 bool IsReadablePenOnBackground(const QColor& color, const QColor& background) {

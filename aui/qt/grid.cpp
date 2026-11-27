@@ -10,6 +10,7 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 
@@ -129,6 +130,35 @@ void Grid::SetRowHeaderVisible(bool visible) {
 
 void Grid::SetRowHeaderWidth(int width) {
   verticalHeader()->setFixedWidth(width);
+}
+
+void Grid::SetCornerTitle(std::u16string_view title) {
+  if (!corner_label_) {
+    if (title.empty())
+      return;
+    corner_label_ = new QLabel{this};
+    corner_label_->setObjectName(QStringLiteral("gridCornerTitle"));
+    corner_label_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    corner_label_->setContentsMargins(6, 0, 6, 0);
+    // The corner button under it still takes the click that selects all.
+    corner_label_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    QPalette palette = corner_label_->palette();
+    palette.setColor(QPalette::WindowText, GridTokens().fg_muted);
+    corner_label_->setPalette(palette);
+  }
+  corner_label_->setText(QString::fromStdU16String(std::u16string{title}));
+  corner_label_->setVisible(!title.empty());
+  updateGeometries();
+}
+
+void Grid::updateGeometries() {
+  QTableView::updateGeometries();
+  if (corner_label_) {
+    corner_label_->setGeometry(frameWidth(), frameWidth(),
+                               verticalHeader()->width(),
+                               horizontalHeader()->height());
+    corner_label_->raise();
+  }
 }
 
 void Grid::SetContextMenuHandler(ContextMenuHandler handler) {

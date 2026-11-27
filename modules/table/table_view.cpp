@@ -22,7 +22,7 @@
 #if defined(UI_QT)
 #include "modules/table/qt/sparkline_delegate.h"
 #include "modules/table/qt/table_toolbar.h"
-#include "modules/table/sparkline.h"
+#include "services/sparkline.h"
 
 #include <QVBoxLayout>
 #include <QWidget>

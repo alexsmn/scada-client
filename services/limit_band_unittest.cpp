@@ -1,4 +1,4 @@
-#include "modules/inspector/limit_band.h"
+#include "services/limit_band.h"
 
 #include "model/data_items_node_ids.h"
 #include "node_service/test/fake_node_service.h"

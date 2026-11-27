@@ -8,6 +8,9 @@
 
 #include <QPen>
 #include <QTableView>
+#include <string_view>
+
+class QLabel;
 
 namespace scada::aui {
 
@@ -32,6 +35,9 @@ class Grid final : public QTableView {
   void SetColumnHeaderHeight(int height);
   void SetRowHeaderVisible(bool visible);
   void SetRowHeaderWidth(int width);
+  // Text in the corner where the row and column headers meet — what the
+  // cells hold, when the headers alone do not say. Empty hides it.
+  void SetCornerTitle(std::u16string_view title);
 
   void SetContextMenuHandler(ContextMenuHandler handler);
 
@@ -87,6 +93,7 @@ class Grid final : public QTableView {
   // copies its own cells on Ctrl+C, and a window shortcut would otherwise take
   // the key before keyPressEvent sees it.
   virtual bool event(QEvent* event) override;
+  virtual void updateGeometries() override;
 
  private:
   void UpdateSelectionRange();
@@ -107,6 +114,10 @@ class Grid final : public QTableView {
   ItemDelegate item_delegate_;
 
   QItemSelectionRange selection_range_;
+
+  // Over the corner button, which draws no text of its own. Created on the
+  // first SetCornerTitle.
+  QLabel* corner_label_ = nullptr;
 
   bool expand_allowed_ = false;
   bool expanding_ = false;

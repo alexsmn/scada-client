@@ -61,9 +61,11 @@ CommandPalette* CommandPaletteLauncher::Show(const QString& initial_text) {
   std::vector<CommandPalette::ExtraItem> extras;
   if (has_tag_search()) {
     StartTagSearchBrowse();
-    const std::u16string tag_detail = Translate("tag");
+    // A signal's detail is where it lives: the palette heads its group
+    // «Сигналы», so the «тег» this used to print said nothing the heading does
+    // not, and a dozen «Частота» were told apart by nothing.
     for (const TagSearchIndex::Tag& tag : tag_search_index_->tags()) {
-      extras.push_back({tag.name, tag_detail,
+      extras.push_back({tag.name, tag.path,
                         [open_tag = open_tag_, node_id = tag.node_id,
                          title = tag.name] { open_tag(node_id, title); }});
     }

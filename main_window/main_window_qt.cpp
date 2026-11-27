@@ -40,7 +40,6 @@
 #include "main_window/status_bar/progress_controller_qt.h"
 #include "main_window/view_manager.h"
 #include "main_window/window_definition_builder.h"
-#include "modules/inspector/limit_band.h"
 #include "modules/write/control_confirmation.h"
 #include "modules/write/write_availability.h"
 #include "node_service/node_util.h"
@@ -49,6 +48,7 @@
 #include "resources/common_resources.h"
 #include "scada/session_service.h"
 #include "scada/standard_node_ids.h"
+#include "services/limit_band.h"
 #include "settings/qt/settings_panel.h"
 #include "ui/common/client_utils.h"
 #include "ui/qt/client_utils_qt.h"
@@ -68,6 +68,7 @@
 #include <QShortcut>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 
 #include <ranges>
@@ -770,6 +771,14 @@ void MainWindow::CreateSelectionPanels() {
 
     selection_panels_.push_back(std::move(panel));
   }
+
+  ElideDockTabTitles();
+  // The width the Inspector's cards are laid out for. A page that restores
+  // its own dock state afterwards keeps the operator's width.
+  if (inspector_dock_) {
+    constexpr int kInspectorWidth = 340;
+    resizeDocks({inspector_dock_}, {kInspectorWidth}, Qt::Horizontal);
+  }
 }
 
 void MainWindow::TabifySpecialistDocks() {
@@ -790,10 +799,39 @@ void MainWindow::TabifySpecialistDocks() {
     }
   }
 
+  ElideDockTabTitles();
+
   // Tabifying leaves the last dock added on top, so an empty specialist panel
   // would greet the operator. Front the Inspector, which speaks for any
   // selection.
   inspector_dock_->raise();
+}
+
+void MainWindow::ElideDockTabTitles() {
+  // A dock area's tab bar is as wide as its titles laid end to end, and the
+  // dock cannot be narrower than its tab bar: «Инспектор», «Диагностика
+  // устройства», «Права доступа», «Правило ретрансляции» held the right column
+  // at ~580 px of a 1292 px window, empty Inspector and all, and clipped the
+  // workspace's first tab (UX audit 2026-11-25, item 5.4). Elided titles with
+  // scroll buttons let the column be as narrow as its content; each tab keeps
+  // its full title in the tooltip. QMainWindow makes these bars itself, when it
+  // first tabifies, so this runs after every tabify.
+  if (!inspector_dock_)
+    return;
+  // Only the Inspector's own bar: the other areas carry two short titles
+  // each, and eliding them let those docks shrink until «Файлы» read «Фа…».
+  for (QTabBar* tab_bar : findChildren<QTabBar*>(Qt::FindDirectChildrenOnly)) {
+    bool holds_inspector = false;
+    for (int i = 0; i < tab_bar->count(); ++i)
+      holds_inspector |= tab_bar->tabText(i) == inspector_dock_->windowTitle();
+    if (!holds_inspector)
+      continue;
+    tab_bar->setElideMode(Qt::ElideRight);
+    tab_bar->setUsesScrollButtons(true);
+    tab_bar->setExpanding(false);
+    for (int i = 0; i < tab_bar->count(); ++i)
+      tab_bar->setTabToolTip(i, tab_bar->tabText(i));
+  }
 }
 
 void MainWindow::RevealInspector() {

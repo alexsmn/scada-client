@@ -144,6 +144,10 @@ class SummaryModel : private SummaryModelContext,
   // Everything the view's notice says now, or empty when it has nothing.
   std::u16string GetNotice() const;
 
+  // What a cell holds — «Среднее», «Последнее» — in the Aggregation menu's
+  // words, for the grid's corner (UX audit 2026-11-25, item 5.2).
+  std::u16string GetAggregateCaption() const;
+
   // Whether the Server this summary reads from computes `aggregation_id` as
   // 2.6 defines it. Time Average and Time Integral do not on a Server before
   // 2.6 -- the first is missing there and the second is a plain sum, not an
@@ -180,6 +184,11 @@ class SummaryModel : private SummaryModelContext,
 
   void OnCellChanged(int column, int row);
   void OnColumnChanged(int column);
+  // Prefixes an arrow and takes the severity colour when `data_value` lies
+  // beyond one of the column signal's limits.
+  void MarkLimitBreach(const Column& column,
+                       const scada::DataValue& data_value,
+                       scada::aui::GridCell& cell) const;
   void OnColumnTitleChanged(int column);
 
   // Asks the Server whether it is from before 2.6, when the chosen aggregate

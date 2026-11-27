@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <QLabel>
+#include <QScrollArea>
 #include <QString>
 #include <QStringList>
 #include <QTableWidget>
@@ -138,13 +139,18 @@ TEST_F(DisplayFrameStripsTest, NoBayStripsWithoutDataSources) {
 
 // The equipment-state legend the mockup asks for: four entries, present
 // whether or not the frame has live-data sources, because it explains the
-// diagram rather than the bay strips.
+// diagram rather than the bay strips — for a renderer that colours by them.
 TEST_F(DisplayFrameStripsTest, LegendCarriesTheFourEquipmentStates) {
   DisplayFrame frame(/*diagram=*/nullptr, QStringLiteral("Bay 1"),
-                     DisplayFrameContext{});
+                     DisplayFrameContext{.single_line_palette = true});
 
   auto* legend = frame.findChild<QWidget*>(QStringLiteral("displayLegend"));
   ASSERT_NE(legend, nullptr);
+  EXPECT_FALSE(legend->isHidden());
+  // Under the drawing, never over it (UX audit 2026-11-25, item 5.5).
+  auto* scroll = frame.findChild<QScrollArea*>();
+  ASSERT_NE(scroll, nullptr);
+  EXPECT_FALSE(scroll->isAncestorOf(legend));
 
   // Each entry is a swatch label plus a text label; only the text labels carry
   // any, so collecting the non-empty ones counts the entries.
@@ -154,6 +160,16 @@ TEST_F(DisplayFrameStripsTest, LegendCarriesTheFourEquipmentStates) {
       captions << label->text();
   }
   EXPECT_EQ(captions.size(), 4);
+}
+
+// A drawing that keeps its authored colours — a Modus mimic's coloured phases
+// — is not described by the single-line key, so the key is not shown.
+TEST_F(DisplayFrameStripsTest, NoLegendForADrawingInItsOwnColours) {
+  DisplayFrame frame(/*diagram=*/nullptr, QStringLiteral("Bay 1"),
+                     DisplayFrameContext{});
+  auto* legend = frame.findChild<QWidget*>(QStringLiteral("displayLegend"));
+  ASSERT_NE(legend, nullptr);
+  EXPECT_TRUE(legend->isHidden());
 }
 
 }  // namespace

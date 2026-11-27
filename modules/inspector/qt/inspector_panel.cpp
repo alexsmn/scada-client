@@ -2,6 +2,7 @@
 
 #include "aui/color.h"
 #include "aui/qt/theme_qt.h"
+#include "aui/qt/trend_pens.h"
 #include "aui/severity_colors.h"
 #include "aui/translation.h"
 #include "base/format_time.h"
@@ -11,13 +12,14 @@
 #include "model/node_id_util.h"
 #include "modules/events/event_severity.h"
 #include "modules/events/event_timeline.h"
-#include "modules/inspector/limit_band.h"
 #include "node_service/node_format.h"
 #include "node_service/node_ref.h"
 #include "scada/data_value.h"
 #include "scada/node_id.h"
 #include "scada/qualifier.h"
 #include "services/data_quality.h"
+#include "services/limit_band.h"
+#include "services/sparkline.h"
 #include "timed_data/timed_data_spec.h"
 
 #include <QFont>
@@ -25,13 +27,18 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
 #include <QPalette>
 #include <QPointer>
+#include <QPolygonF>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <span>
 #include <utility>
 
@@ -211,6 +218,71 @@ LimitBand BreachedLimitBand(const std::vector<InspectorLimitRow>& limits) {
   return LimitBand::kNormal;
 }
 
+QString LimitBreachBadgeText(const std::vector<InspectorLimitRow>& limits) {
+  for (const InspectorLimitRow& limit : limits) {
+    if (!limit.breached)
+      continue;
+    const QString arrow = IsHighBand(limit.band) ? QStringLiteral("\u25B2 ")
+                                                 : QStringLiteral("\u25BC ");
+    QString text = arrow + LimitBreachText(limit.band);
+    if (!limit.value.isEmpty())
+      text += QChar{u' '} + limit.value;
+    return text;
+  }
+  return {};
+}
+
+QString FormatUpdatedAge(std::chrono::seconds age) {
+  using namespace std::chrono;
+  if (age < seconds::zero())
+    return {};
+  if (age < minutes{1})
+    return Tr("just now");
+  if (age < hours{1})
+    return Tr("%1 min ago").arg(duration_cast<minutes>(age).count());
+  if (age < hours{24})
+    return Tr("%1 h ago").arg(duration_cast<hours>(age).count());
+  return Tr("%1 d ago").arg(duration_cast<hours>(age).count() / 24);
+}
+
+// The readout card's mini-trend: the last hour of the value, normalised to its
+// own range like the Table's Trend column (services/sparkline.h).
+class InspectorPanel::Sparkline final : public QWidget {
+ public:
+  Sparkline() {
+    setObjectName(QStringLiteral("inspectorSparkline"));
+    setFixedHeight(28);
+    setToolTip(Tr("Trend, last hour"));
+  }
+
+  void SetSeries(std::vector<double> series) {
+    series_ = std::move(series);
+    setVisible(series_.size() >= 2);
+    update();
+  }
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    const std::vector<SparklinePoint> points = ComputeSparklinePoints(
+        series_, static_cast<float>(width()), static_cast<float>(height()),
+        /*padding=*/3.0f);
+    if (points.size() < 2)
+      return;
+    QPolygonF polyline;
+    polyline.reserve(static_cast<int>(points.size()));
+    for (const SparklinePoint& point : points)
+      polyline << QPointF{point.x, point.y};
+    QPainter painter{this};
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen{scada::aui::ActiveThemeTokens().accent, 1.2,
+                        Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
+    painter.drawPolyline(polyline);
+  }
+
+ private:
+  std::vector<double> series_;
+};
+
 InspectorPanel::InspectorPanel(InspectorPanelContext context, QWidget* parent)
     : QWidget{parent}, context_{std::move(context)} {
   const scada::aui::ThemeTokens& tokens = InspectorTokens();
@@ -241,11 +313,30 @@ InspectorPanel::InspectorPanel(InspectorPanelContext context, QWidget* parent)
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setWidget(stack_);
   root->addWidget(scroll);
+  scroll_ = scroll;
 
   Clear();
 }
 
 InspectorPanel::~InspectorPanel() = default;
+
+QSize InspectorPanel::minimumSizeHint() const {
+  // The scroll area clips sideways rather than scrolling, and its own minimum
+  // says nothing of its content's. So the panel claims its widest card's
+  // minimum: a dock narrowed to the bare floor cut off the quality pill and the
+  // Open grid's third column. The floor keeps the cards their ~320 px layout
+  // when the content is narrower — the empty state is — without holding the
+  // dock wide while nothing is selected (UX audit 2026-11-25, item 5.4).
+  constexpr int kMinimumWidth = 300;
+  const QSize base = QWidget::minimumSizeHint();
+  if (!scroll_ || !stack_)
+    return base;
+  const QWidget* page = stack_->currentWidget();
+  const int content = (page ? page->minimumSizeHint().width() : 0) +
+                      scroll_->verticalScrollBar()->sizeHint().width() +
+                      2 * scroll_->frameWidth();
+  return {std::max({base.width(), content, kMinimumWidth}), base.height()};
+}
 
 QWidget* InspectorPanel::BuildEmptyState() {
   const scada::aui::ThemeTokens& tokens = InspectorTokens();
@@ -294,8 +385,12 @@ QWidget* InspectorPanel::BuildElementView() {
                // HexArgb: the border token is translucent, and name()'s
                // default HexRgb drops the alpha and draws it opaque black.
                tokens.border.name(QColor::HexArgb)));
-  auto* hero_layout = new QHBoxLayout{hero};
-  hero_layout->setContentsMargins(14, 12, 14, 12);
+  auto* hero_column = new QVBoxLayout{hero};
+  hero_column->setContentsMargins(14, 12, 14, 12);
+  hero_column->setSpacing(6);
+  auto* hero_layout = new QHBoxLayout;
+  hero_layout->setContentsMargins(0, 0, 0, 0);
+  hero_column->addLayout(hero_layout);
   // The readout and, under it, the out-of-limit badge. Both take the breached
   // band's severity colour through their palettes (principles §2: an
   // out-of-limit value recolours), and the badge says the breach in words and
@@ -319,6 +414,12 @@ QWidget* InspectorPanel::BuildElementView() {
   hero_layout->addLayout(readout);
   hero_layout->addStretch(1);
   hero_layout->addWidget(quality_);
+  // The last hour beside the live value, so a reading that is drifting
+  // towards a limit looks different from one that has sat there for an hour
+  // (UX audit 2026-11-25, item 5.3).
+  sparkline_ = new Sparkline;
+  sparkline_->setVisible(false);
+  hero_column->addWidget(sparkline_);
   layout->addWidget(hero);
 
   // Measurements section: the update time, then the node's configured limit
@@ -534,6 +635,7 @@ void InspectorPanel::Clear() {
   spec_.reset();
   if (stack_)
     stack_->setCurrentIndex(0);
+  updateGeometry();
   // The series section belongs to a selection, not to the panel: leaving it
   // filled would let the next element card open reporting the previous view's
   // series until the host got round to saying otherwise.
@@ -605,7 +707,9 @@ void InspectorPanel::ShowSelection(const SelectionModel& selection) {
   // TimedData) and own its update handler, so the readout keeps ticking
   // while this element stays selected.
   spec_ = std::make_unique<TimedDataSpec>(source);
-  spec_->SetCurrentOnly();
+  // The live value plus the trailing hour the readout's sparkline draws, the
+  // window the Table's Trend column reads.
+  spec_->SetFrom(scada::Now() - kSparklineWindow);
   // Refresh on either delivery path. The live current value — the only thing a
   // SetCurrentOnly spec delivers — arrives as a PROPERTY_CURRENT change through
   // property_change_handler, not as a buffer update; wiring only update_handler
@@ -617,6 +721,16 @@ void InspectorPanel::ShowSelection(const SelectionModel& selection) {
   spec_->property_change_handler = [this](const PropertySet&) {
     RefreshValue();
   };
+  // The age beside the update time grows with no delivery to repaint it.
+  if (!age_timer_) {
+    age_timer_ = new QTimer{this};
+    age_timer_->setInterval(std::chrono::seconds{15});
+    connect(age_timer_, &QTimer::timeout, this, [this] {
+      if (spec_)
+        RefreshValue();
+    });
+  }
+  age_timer_->start();
   subtitle_->setText(QString::fromStdString(spec_->formula()));
 
   // Ask the host for the node's limit bands. RefreshValue below reads whatever
@@ -642,6 +756,7 @@ void InspectorPanel::ShowSelection(const SelectionModel& selection) {
 
   RefreshValue();
   stack_->setCurrentIndex(1);
+  updateGeometry();
 }
 
 void InspectorPanel::RefreshValue() {
@@ -653,6 +768,13 @@ void InspectorPanel::RefreshValue() {
     element.quality = DataQualityFor(spec_->current());
     element.updated_text = QString::fromStdString(
         FormatTime(spec_->change_time(), TIME_FORMAT_TIME));
+    if (!scada::IsNull(spec_->change_time())) {
+      element.updated_age_text =
+          FormatUpdatedAge(std::chrono::duration_cast<std::chrono::seconds>(
+              scada::Now() - spec_->change_time()));
+    }
+    element.trend =
+        NumericSeries(spec_->values(), scada::Now() - kSparklineWindow);
     element.limits = MakeLimitRows(spec_->node(), spec_->current());
   }
 
@@ -684,33 +806,28 @@ QWidget* InspectorPanel::BuildSeriesSection() {
   layout->setSpacing(0);
   layout->addWidget(SectionHeader(Tr("Series"), tokens));
 
-  // The palette, one clickable swatch per colour, wrapping at the panel's
-  // width. The same set GraphView::NewColor picks from, so what the Inspector
-  // offers and what the chart assigns are one palette rather than two.
+  // The trend pens, one clickable swatch each: the colours a new series is
+  // given (aui/qt/trend_pens.h), so the series' own colour is on offer and
+  // ringed. The colour-name palette this used to offer led with black, white
+  // and pure red, yellow and green — the alarm and quality hues a pen must not
+  // borrow (docs/client/ux/principles.md §1; UX audit 2026-11-25, item 5.7) —
+  // and held none of the pens, so no swatch was ever marked current.
   series_swatches_ = new QWidget;
   series_swatches_->setObjectName(QStringLiteral("inspectorSeriesSwatches"));
   auto* swatches = new QGridLayout{series_swatches_};
   swatches->setContentsMargins(0, 6, 0, 6);
   swatches->setSpacing(6);
   constexpr int kSwatchesPerRow = 8;
-  const std::size_t color_count = scada::aui::GetColorCount();
-  int swatch_index = 0;
-  for (std::size_t i = 0; i < color_count; ++i) {
-    const scada::aui::Color entry = scada::aui::GetColor(static_cast<int>(i));
-    // Transparent is in the palette but is not a colour a series can be drawn
-    // in — picking it would hide the line rather than recolour it, which is
-    // why GraphView::NewColor skips it when it assigns one.
-    if (entry == scada::aui::Color{scada::aui::ColorCode::Transparent})
-      continue;
-    const QColor color = entry.qcolor();
+  const std::span<const QColor> pens = TrendPenSequence();
+  for (std::size_t i = 0; i < pens.size(); ++i) {
+    const QColor color = pens[i];
     auto* swatch = new QPushButton;
     swatch->setObjectName(QStringLiteral("inspectorSeriesSwatch"));
     swatch->setFixedSize(22, 22);
     swatch->setCursor(Qt::PointingHandCursor);
     // The colour is the button's meaning, so it is also its accessible name --
     // a grid of identical unlabelled squares is unusable by keyboard or reader.
-    swatch->setAccessibleName(QString::fromStdU16String(
-        std::u16string{scada::aui::GetColorName(static_cast<int>(i))}));
+    swatch->setAccessibleName(Tr(TrendPenNameKey(i)));
     swatch->setToolTip(swatch->accessibleName());
     // Kept for the fill below, which has to find the swatch matching the
     // series' current colour without re-deriving this layout.
@@ -719,9 +836,26 @@ QWidget* InspectorPanel::BuildSeriesSection() {
       if (context_.on_series_color_chosen)
         context_.on_series_color_chosen(color);
     });
-    swatches->addWidget(swatch, swatch_index / kSwatchesPerRow,
-                        swatch_index % kSwatchesPerRow);
-    ++swatch_index;
+    const int index = static_cast<int>(i);
+    swatches->addWidget(swatch, index / kSwatchesPerRow,
+                        index % kSwatchesPerRow);
+  }
+  // A series an operator coloured outside the pens — a window saved before
+  // they existed — still has its colour shown and ringed, in a swatch of its
+  // own after the pens. ShowSeries fills and shows it only then.
+  series_own_swatch_ = new QPushButton;
+  series_own_swatch_->setObjectName(QStringLiteral("inspectorSeriesSwatch"));
+  series_own_swatch_->setFixedSize(22, 22);
+  series_own_swatch_->setVisible(false);
+  connect(series_own_swatch_, &QPushButton::clicked, this, [this] {
+    if (context_.on_series_color_chosen)
+      context_.on_series_color_chosen(
+          series_own_swatch_->property("seriesColor").value<QColor>());
+  });
+  {
+    const int index = static_cast<int>(pens.size());
+    swatches->addWidget(series_own_swatch_, index / kSwatchesPerRow,
+                        index % kSwatchesPerRow);
   }
   layout->addWidget(series_swatches_);
 
@@ -755,6 +889,15 @@ void InspectorPanel::ShowSeries(
   // Black differ in nothing else, so dropping alpha makes a black series match
   // both. The first match wins in any case, so exactly one swatch is ever
   // marked.
+  const std::span<const QColor> pens = TrendPenSequence();
+  const bool is_pen = std::ranges::any_of(pens, [&](const QColor& pen) {
+    return pen.rgba() == series->color.rgba();
+  });
+  series_own_swatch_->setProperty("seriesColor", series->color);
+  series_own_swatch_->setAccessibleName(series->color.name());
+  series_own_swatch_->setToolTip(series->color.name());
+  series_own_swatch_->setVisible(!is_pen);
+
   bool marked = false;
   for (QPushButton* swatch : series_swatches_->findChildren<QPushButton*>(
            QStringLiteral("inspectorSeriesSwatch"))) {
@@ -816,6 +959,7 @@ void InspectorPanel::ShowEvent(const InspectorEventView& event) {
   ShowTimeline(event.timeline);
 
   stack_->setCurrentIndex(2);
+  updateGeometry();
 }
 
 void InspectorPanel::ShowElement(const InspectorElementView& element) {
@@ -835,10 +979,7 @@ void InspectorPanel::ShowElement(const InspectorElementView& element) {
   SetTextColor(*value_, breach_color);
   SetTextColor(*limit_badge_, breach_color);
   if (breach_color) {
-    const bool above = breach == LimitBand::kHi || breach == LimitBand::kHiHi;
-    limit_badge_->setText(
-        (above ? QStringLiteral("▲ ") : QStringLiteral("▼ ")) +
-        LimitBreachText(breach));
+    limit_badge_->setText(LimitBreachBadgeText(element.limits));
   } else {
     limit_badge_->clear();
   }
@@ -874,8 +1015,19 @@ void InspectorPanel::ShowElement(const InspectorElementView& element) {
                      "border-radius:9px;padding:1px 10px;font-weight:600;}")
           .arg(pill.name()));
 
-  updated_->setText(element.updated_text.isEmpty() ? QStringLiteral("—")
-                                                   : element.updated_text);
+  if (element.updated_text.isEmpty()) {
+    updated_->setText(QStringLiteral("—"));
+  } else if (element.updated_age_text.isEmpty()) {
+    updated_->setText(element.updated_text);
+  } else {
+    // A middle dot between the time and its age; built from characters, as a
+    // separator is not words to translate.
+    const QString separator =
+        QString{QChar{u' '}} + QChar{u'\u00B7'} + QChar{u' '};
+    updated_->setText(element.updated_text + separator +
+                      element.updated_age_text);
+  }
+  sparkline_->SetSeries(element.trend);
 
   ShowLimits(element.limits);
   ShowOpenActions(element.open_actions);
@@ -893,6 +1045,7 @@ void InspectorPanel::ShowElement(const InspectorElementView& element) {
                               !element.control_reason.isEmpty());
 
   stack_->setCurrentIndex(1);
+  updateGeometry();
 }
 
 void InspectorPanel::ShowLimits(const std::vector<InspectorLimitRow>& limits) {

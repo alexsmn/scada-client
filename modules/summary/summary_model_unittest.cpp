@@ -1,5 +1,6 @@
 #include "modules/summary/summary_model.h"
 
+#include "aui/color.h"
 #include "aui/translation.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
@@ -187,6 +188,83 @@ TEST_F(SummaryModelTest, HourlySummaryForDayShows24Rows) {
   EXPECT_EQ(summary_model_.GetRowTime(23), start_time + std::chrono::hours(23));
   EXPECT_EQ(summary_model_.GetCellText(/*row=*/0, /*column=*/0), u"0");
   EXPECT_EQ(summary_model_.GetCellText(/*row=*/23, /*column=*/0), u"23");
+}
+
+// A cell beyond the signal's limit read like any other (UX audit 2026-11-25,
+// item 5.2): «142 МВт» above an alarm limit of 138 went unflagged.
+TEST_F(SummaryModelTest, ACellBeyondALimitIsMarkedWithAnArrowAndColour) {
+  FakeNodeService nodes;
+  nodes.Add(scada::NodeState{.node_id = scada::NodeId{800, 12},
+                             .node_class = scada::NodeClass::VariableType});
+  const NodeRef node = nodes.Add(scada::NodeState{
+      .node_id = scada::NodeId{700, 12},
+      .node_class = scada::NodeClass::Variable,
+      .type_definition_id = scada::NodeId{800, 12},
+      .properties = {{scada::data_items::id::AnalogItemType_LimitHiHi, 138.0},
+                     {scada::data_items::id::AnalogItemType_LimitHi, 133.0},
+                     {scada::data_items::id::AnalogItemType_LimitLo, 118.0}}});
+
+  auto start_time = TestTimeFromString("15 Nov 2004 10:00:00 UTC");
+  auto time_range =
+      scada::RelativeTimeRange{start_time, start_time + std::chrono::hours(4)};
+  auto timed_data = timed_data_service_.AddTimedData("item1");
+  timed_data->node = node;
+  timed_data->ready_ranges = {{start_time, start_time + std::chrono::hours(4)}};
+  const double readings[] = {125, 135, 142, 110};
+  for (int i = 0; i < 4; ++i) {
+    auto timestamp = start_time + std::chrono::hours(i);
+    timed_data->data_values.emplace_back(readings[i], scada::Qualifier{},
+                                         timestamp, timestamp);
+  }
+
+  summary_model_.Load(WindowDefinition{kSummaryWindowInfo}
+                          .AddItem(MakeItem("item1"))
+                          .AddItem("scada::RelativeTimeRange", time_range));
+  executor_.Poll();
+
+  const auto cell = [&](int row) {
+    scada::aui::GridCell grid_cell{.row = row, .column = 0};
+    summary_model_.GetCell(grid_cell);
+    return grid_cell;
+  };
+  EXPECT_EQ(cell(0).text, u"125");
+  EXPECT_TRUE(scada::aui::IsTransparent(cell(0).text_color));
+  EXPECT_EQ(cell(1).text, u"\u25B2 135");
+  EXPECT_EQ(cell(2).text, u"\u25B2 142");
+  EXPECT_FALSE(scada::aui::IsTransparent(cell(1).text_color));
+  EXPECT_NE(scada::aui::ColorToString(cell(2).text_color),
+            scada::aui::ColorToString(cell(1).text_color))
+      << "an alarm breach and a warning breach must not look alike";
+  EXPECT_EQ(cell(3).text, u"\u25BC 110");
+}
+
+// A count is not a reading: comparing it with the limits means nothing.
+TEST(SummaryModelUtilTest,
+     CountsIntegralsAndConsumptionAreNeverComparedToLimits) {
+  EXPECT_TRUE(IsComparableWithLimits(scada::id::AggregateFunction_End, false));
+  EXPECT_TRUE(
+      IsComparableWithLimits(scada::id::AggregateFunction_Average, false));
+  EXPECT_FALSE(
+      IsComparableWithLimits(scada::id::AggregateFunction_Count, false));
+  EXPECT_FALSE(
+      IsComparableWithLimits(scada::id::AggregateFunction_Total, false));
+  EXPECT_FALSE(IsComparableWithLimits(scada::id::AggregateFunction_End, true));
+}
+
+TEST_F(SummaryModelTest, TheAggregateIsNamedInTheMenusWords) {
+  auto start_time = TestTimeFromString("15 Nov 2004 10:00:00 UTC");
+  timed_data_service_.AddTimedData("item1");
+  summary_model_.Load(
+      WindowDefinition{kSummaryWindowInfo}
+          .AddItem(MakeItem("item1"))
+          .AddItem("scada::RelativeTimeRange",
+                   scada::RelativeTimeRange{
+                       start_time, start_time + std::chrono::hours(4)}));
+  EXPECT_EQ(summary_model_.GetAggregateCaption(), Translate("Last"));
+  summary_model_.SetAggregateType(scada::id::AggregateFunction_Average);
+  EXPECT_EQ(summary_model_.GetAggregateCaption(), Translate("Average"));
+  summary_model_.SetConsumption();
+  EXPECT_EQ(summary_model_.GetAggregateCaption(), Translate("Consumption"));
 }
 
 // Consumption reads each hour's last counter reading and shows how much it

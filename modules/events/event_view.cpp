@@ -35,6 +35,7 @@
 #include "events/qt/area_sidebar.h"
 #include "events/qt/event_filter_bar.h"
 #include "events/qt/event_statistics_dialog.h"
+#include <QHeaderView>
 
 #include <QDialog>
 #include <QHBoxLayout>
@@ -218,6 +219,14 @@ EventView::EventView(const ControllerContext& context,
 #if defined(UI_QT)
   // Newest-first on the Time column, which the leading dot column precedes.
   table_->sortByColumn(audit_only ? 0 : 1, Qt::DescendingOrder);
+  // The header and three rows at least. Docked at the bottom, the pane was
+  // squeezed to its title bar by a tall workspace (UX audit 2026-11-25, item
+  // 5.4), hiding the newest alarm behind a pane that looked empty.
+  constexpr int kMinimumVisibleRows = 3;
+  table_->setMinimumHeight(table_->horizontalHeader()->sizeHint().height() +
+                           kMinimumVisibleRows *
+                               table_->verticalHeader()->defaultSectionSize() +
+                           2 * table_->frameWidth());
 #endif
 
   table_->SetContextMenuHandler([this](const scada::aui::Point& point) {

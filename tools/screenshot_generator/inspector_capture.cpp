@@ -59,7 +59,13 @@ void SaveInspectorScreenshot(const ScreenshotSpec& spec) {
       .node_id_text = QStringLiteral("TIT.723"),
       .value_text = QStringLiteral("10,9 кВ"),
       .quality = scada::aui::Quality::kGood,
-      .updated_text = QStringLiteral("15:32:20"),
+      // Before the fixture clock's 15:02, with the age the live panel adds.
+      .updated_text = QStringLiteral("14:59:20"),
+      .updated_age_text = Tr("%1 min ago").arg(2),
+      // The last hour climbing out of the normal band towards the reading.
+      .trend = {10.42, 10.45, 10.44, 10.48, 10.51, 10.50, 10.55, 10.58, 10.57,
+                10.62, 10.66, 10.65, 10.71, 10.74, 10.79, 10.83, 10.82, 10.88,
+                10.90},
       // The band labels go through Translate() exactly as the live panel does
       // (ShowElement takes them already rendered), so the capture shows the
       // shipped Russian wording rather than the English keys.

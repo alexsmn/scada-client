@@ -1,4 +1,4 @@
-#include "graph/trend_pens.h"
+#include "aui/qt/trend_pens.h"
 
 #include <gtest/gtest.h>
 

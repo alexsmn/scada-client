@@ -144,6 +144,9 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // restores a persisted QMainWindow dock state that includes these docks and
   // would otherwise leave them stacked vertically.
   void TabifySpecialistDocks();
+  // Lets the dock areas' tab bars elide their titles, so a column of tabbed
+  // docks is not held wider than its content by the titles alone.
+  void ElideDockTabTitles();
 
   void CreateMenuBar();
   void CreateStatusBar();

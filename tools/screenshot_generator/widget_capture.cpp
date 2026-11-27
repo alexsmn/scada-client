@@ -14,6 +14,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QLayout>
+#include <QMainWindow>
 #include <QPixmap>
 #include <QPointer>
 #include <QSize>
@@ -139,6 +140,27 @@ void SaveWindowScreenshot(QWidget* window,
     layout->activate();
   for (int i = 0; i < 20; ++i)
     QApplication::processEvents();
+
+  // A full-window capture is about its view, so the view's dock gets room for
+  // its content. Left at its size hint, the Favorites dock came out 130 px wide
+  // with every name elided, once the right column stopped pushing the window
+  // wider than the spec (UX audit 2026-11-25, item 5.4). Done after the layout
+  // runs: before it, a hidden window has no widths to redistribute.
+  QDockWidget* view_dock = nullptr;
+  for (QWidget* ancestor = view ? view->parentWidget() : nullptr;
+       ancestor && !view_dock; ancestor = ancestor->parentWidget()) {
+    view_dock = qobject_cast<QDockWidget*>(ancestor);
+  }
+  if (auto* main_window = qobject_cast<QMainWindow*>(window);
+      main_window && view_dock && !view_dock->isFloating()) {
+    constexpr int kCapturedDockWidth = 260;
+    if (view_dock->width() < kCapturedDockWidth) {
+      main_window->resizeDocks({view_dock}, {kCapturedDockWidth},
+                               Qt::Horizontal);
+      for (int i = 0; i < 20; ++i)
+        QApplication::processEvents();
+    }
+  }
 
   QPixmap pixmap = GrabWhenSettled(window);
 

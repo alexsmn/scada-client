@@ -1,4 +1,4 @@
-#include "modules/inspector/limit_band.h"
+#include "services/limit_band.h"
 
 #include "model/data_items_node_ids.h"
 #include "node_service/node_fetch_status.h"
@@ -14,6 +14,22 @@ LimitBand LimitBandFor(double value, const LimitValues& limits) {
   if (limits.lo && value <= *limits.lo)
     return LimitBand::kLo;
   return LimitBand::kNormal;
+}
+
+LimitValues ReadLimitValues(const NodeRef& item) {
+  if (!item)
+    return {};
+  namespace di = scada::data_items::id;
+  const auto read = [&](const scada::NodeId& band) -> std::optional<double> {
+    const scada::Variant value = item[band].value();
+    if (value.is_null())
+      return std::nullopt;
+    return value.get_or(0.0);
+  };
+  return LimitValues{.lolo = read(di::AnalogItemType_LimitLoLo),
+                     .lo = read(di::AnalogItemType_LimitLo),
+                     .hi = read(di::AnalogItemType_LimitHi),
+                     .hihi = read(di::AnalogItemType_LimitHiHi)};
 }
 
 Awaitable<void> FetchLimitBands(NodeRef item) {

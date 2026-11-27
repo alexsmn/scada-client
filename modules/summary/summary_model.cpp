@@ -1,6 +1,7 @@
 ﻿#include "modules/summary/summary_model.h"
 
 #include "aui/models/grid_range.h"
+#include "aui/severity_colors.h"
 #include "aui/translation.h"
 #include "base/awaitable.h"
 #include "base/check.h"
@@ -17,6 +18,7 @@
 #include "node_service/node_util.h"
 #include "profile/window_definition.h"
 #include "profile/window_definition_util.h"
+#include "services/limit_band.h"
 #include "services/server_compatibility.h"
 #include "timed_data/timed_data_property.h"
 #include "timed_data/timed_data_spec.h"
@@ -66,7 +68,15 @@ class SummaryModel::Column {
 
   const TimedDataSpec& timed_data() const { return timed_data_; }
 
+  // The signal's configured limits, empty until FetchLimits() has made them
+  // resident or when the column is not an analog signal.
+  const LimitValues& limits() const { return limits_; }
+
  private:
+  // Makes the column node's limit bands resident and reads them, then
+  // repaints the column.
+  void FetchLimits();
+
   // The Last aggregate's value for `row`, or an empty value when the interval
   // has none. Row -1 is the lead-in interval before the period.
   scada::DataValue GetLastValue(int row) const;
@@ -94,6 +104,10 @@ class SummaryModel::Column {
 
   // ComputeConsumption over the column, reset whenever its data changes.
   mutable std::optional<std::vector<std::optional<double>>> consumption_;
+
+  LimitValues limits_;
+  // Drops a limit fetch still running when the column goes away.
+  Cancelation limits_cancelation_;
 };
 
 SummaryModel::Column::Column(SummaryModel& model,
@@ -158,6 +172,10 @@ void SummaryModel::Column::UpdateTimes() {
                                      : model_.start_time_;
   timed_data_.SetRange({start_time - shift, model_.end_time_ - shift});
   timed_data_.Connect(model_.timed_data_service(), formula_);
+  // The node may be known at once; otherwise OnPropertyChanged fetches the
+  // limits when it arrives.
+  if (limits_.empty())
+    FetchLimits();
   model_.OnColumnChanged(index_);
 }
 
@@ -195,8 +213,26 @@ void SummaryModel::Column::OnPropertyChanged(const PropertySet& properties) {
   if (properties.is_title_changed())
     model_.OnColumnTitleChanged(index_);
 
-  if (properties.is_item_changed())
+  if (properties.is_item_changed()) {
+    FetchLimits();
     model_.OnColumnChanged(index_);
+  }
+}
+
+void SummaryModel::Column::FetchLimits() {
+  NodeRef node = timed_data_.node();
+  if (!node)
+    return;
+  limits_cancelation_.Cancel();
+  CoSpawn(model_.executor_, limits_cancelation_,
+          [this, cancelation = limits_cancelation_.ref(),
+           node]() mutable -> Awaitable<void> {
+            co_await FetchLimitBands(node);
+            if (cancelation.canceled())
+              co_return;
+            limits_ = ReadLimitValues(node);
+            model_.OnColumnChanged(index_);
+          });
 }
 
 scada::DataValue SummaryModel::Column::GetDataValue(int row) const {
@@ -482,12 +518,44 @@ void SummaryModel::GetCell(scada::aui::GridCell& cell) {
                                                    data_value.qualifier);
   }
 
+  MarkLimitBreach(column, data_value, cell);
+
   // A period whose data has not arrived is greyed through the palette's
   // disabled text, so it follows the theme; it used to be a literal
   // Rgba{227, 227, 227} fill that stayed a light stripe on dark (task 367).
   if (!column.IsReady(cell.row)) {
+    // A role or explicit colours, never both (aui/models/table_column.h).
+    cell.text_color = scada::aui::ColorCode::Transparent;
     cell.color_role = scada::aui::ColorRole::Disabled;
   }
+}
+
+void SummaryModel::MarkLimitBreach(const Column& column,
+                                   const scada::DataValue& data_value,
+                                   scada::aui::GridCell& cell) const {
+  // A cell above the alarm limit read like any other (UX audit 2026-11-25,
+  // item 5.2). It is marked the way the Inspector marks a live breach: the
+  // severity colour plus an arrow, so colour is never the only signal
+  // (docs/client/ux/principles.md §5).
+  if (!IsComparableWithLimits(aggregate_filter_.aggregate_type, consumption_))
+    return;
+  double value = 0;
+  if (data_value.value.is_null() || !data_value.value.get(value))
+    return;
+  const LimitBand band = LimitBandFor(value, column.limits());
+  if (band == LimitBand::kNormal)
+    return;
+  cell.text = (IsHighBand(band) ? u"\u25B2 " : u"\u25BC ") + cell.text;
+  if (const auto color = scada::aui::SeverityTextColor(
+          IsAlarmBand(band) ? scada::aui::SeverityLevel::kCritical
+                            : scada::aui::SeverityLevel::kWarning)) {
+    cell.text_color = *color;
+  }
+}
+
+std::u16string SummaryModel::GetAggregateCaption() const {
+  return Translate(
+      AggregateTitleKey(aggregate_filter_.aggregate_type, consumption_));
 }
 
 scada::Time SummaryModel::GetRowTime(int row) const {

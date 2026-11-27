@@ -308,6 +308,27 @@ void MetrixDataSource::OnPropertyChanged(const PropertySet& properties) {
 }
 
 #if defined(UI_QT)
+QString WidenToDecimals(const QString& label, double value, int decimals) {
+  const QString trimmed = label.trimmed();
+  QString parseable = trimmed;
+  parseable.replace(u',', u'.');
+  bool is_number = false;
+  parseable.toDouble(&is_number);
+  if (!is_number) {
+    return label;
+  }
+  const qsizetype separator = parseable.indexOf(u'.');
+  const qsizetype shown = separator < 0 ? 0 : parseable.size() - separator - 1;
+  if (shown >= decimals) {
+    return label;
+  }
+  QString widened = QString::number(value, 'f', decimals);
+  if (trimmed.contains(u',')) {
+    widened.replace(u'.', u',');
+  }
+  return widened;
+}
+
 QString MetrixDataSource::GetYAxisLabel(double value) const {
   // Number only: the axis is a fixed 50 px (Graph::kVerticalAxisWidth), and a
   // tick reading «-32 Мвар» clipped to «-32 Мва». The units are in the value
@@ -315,6 +336,12 @@ QString MetrixDataSource::GetYAxisLabel(double value) const {
   constexpr ValueFormat kAxisFormat{.flags = FORMAT_DEFAULT & ~FORMAT_UNITS};
   return QString::fromStdU16String(
       timed_data_.GetValueString(value, {}, kAxisFormat));
+}
+
+QString MetrixDataSource::GetYAxisTickLabel(double value,
+                                            double tick_step) const {
+  return WidenToDecimals(GetYAxisLabel(value), value,
+                         views::GetTickDecimals(tick_step));
 }
 #endif
 

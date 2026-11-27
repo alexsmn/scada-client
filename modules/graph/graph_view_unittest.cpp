@@ -1,6 +1,7 @@
 #include "graph/graph_view.h"
 #include "base/time/time_wire_codec.h"
 
+#include "aui/qt/trend_pens.h"
 #include "aui/severity_colors.h"
 #include "aui/test/app_environment.h"
 #include "base/async_completion.h"
@@ -8,7 +9,6 @@
 #include "controller/test/controller_environment.h"
 #include "graph/metrix_data_source.h"
 #include "graph/metrix_graph.h"
-#include "graph/trend_pens.h"
 #include "model/data_items_node_ids.h"
 #include "model/node_id_util.h"
 #include "node_service/test/fake_node_service.h"
@@ -836,4 +836,21 @@ TEST(MetrixDataSourceTest, AxisLabelCarriesNoUnits) {
             std::u16string::npos);
   EXPECT_EQ(data_source.GetYAxisLabel(50.0).toStdU16String().find(u"Hz"),
             std::u16string::npos);
+}
+
+// A «0.00» frequency on a 0.005 grid printed «50.01, 50.01, 50.00»: the tick
+// label keeps the display format's form but takes the grid's decimals.
+TEST(WidenToDecimalsTest, AddsTheDecimalsTheGridNeeds) {
+  EXPECT_EQ(WidenToDecimals("50.01", 50.005, 3), "50.005");
+  EXPECT_EQ(WidenToDecimals("50,01", 50.005, 3), "50,005");
+  EXPECT_EQ(WidenToDecimals("-32", -32.5, 1), "-32.5");
+}
+
+TEST(WidenToDecimalsTest, KeepsALabelThatIsAlreadyPreciseEnough) {
+  EXPECT_EQ(WidenToDecimals("50.010", 50.01, 2), "50.010");
+  EXPECT_EQ(WidenToDecimals("-32", -32.0, 0), "-32");
+}
+
+TEST(WidenToDecimalsTest, LeavesAStateNameAlone) {
+  EXPECT_EQ(WidenToDecimals(QStringLiteral("Вкл"), 1.0, 2), "Вкл");
 }

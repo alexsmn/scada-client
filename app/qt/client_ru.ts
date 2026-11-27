@@ -410,10 +410,6 @@
         <source>Type a command…</source>
         <translation>Введите команду…</translation>
     </message>
-    <message>
-        <source>tag</source>
-        <translation>тег</translation>
-    </message>
     <!-- main_window/main_window_qt.cpp (the context bar's escalation ladder:
          the annunciator chip and the alarm-flood pill). The annunciator names
          the condition and not the count, because the `Критично N` tile states
@@ -670,6 +666,34 @@
     </message>
     <!-- modules/inspector: the out-of-limit badge under the readout (1116).
          Hi/Lo are the warning limits, HiHi/LoLo the alarm ones. -->
+    <message>
+        <source>just now</source>
+        <translation>только что</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 мин назад</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 ч назад</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 дн. назад</translation>
+    </message>
+    <message>
+        <source>Trend, last hour</source>
+        <translation>Тренд за последний час</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>Команды</translation>
+    </message>
+    <message>
+        <source>Signals</source>
+        <translation>Сигналы</translation>
+    </message>
     <message>
         <source>Above limit</source>
         <translation>Выше уставки</translation>
@@ -3012,6 +3036,30 @@ Try again? Choose No to continue without the server copy.</source>
     <message>
         <source>Cyan</source>
         <translation>Голубой</translation>
+    </message>
+    <message>
+        <source>Teal</source>
+        <translation>Бирюзовый</translation>
+    </message>
+    <message>
+        <source>Violet</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>Olive</source>
+        <translation>Оливковый</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Пурпурный</translation>
+    </message>
+    <message>
+        <source>Indigo</source>
+        <translation>Индиго</translation>
+    </message>
+    <message>
+        <source>Slate</source>
+        <translation>Серо-синий</translation>
     </message>
     <message>
         <source>Crimson</source>

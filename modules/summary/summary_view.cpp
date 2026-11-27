@@ -161,6 +161,9 @@ std::unique_ptr<UiView> SummaryView::Init(const WindowDefinition& definition) {
 void SummaryView::UpdateTruncationNotice() {
   if (!truncation_notice_)
     return;
+  // The corner names the aggregate; it changes with the same parameters the
+  // notice does.
+  grid_->SetCornerTitle(model_->GetAggregateCaption());
   const std::u16string notice = model_->GetNotice();
   truncation_notice_->setVisible(!notice.empty());
   if (!notice.empty())

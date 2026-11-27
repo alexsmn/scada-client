@@ -1,7 +1,7 @@
 #include "modules/table/qt/sparkline_delegate.h"
 
 #include "aui/qt/theme_qt.h"
-#include "modules/table/sparkline.h"
+#include "services/sparkline.h"
 
 #include <QPainter>
 #include <QPolygonF>

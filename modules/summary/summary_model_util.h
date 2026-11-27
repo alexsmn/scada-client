@@ -5,9 +5,11 @@
 #include "base/struct_writer.h"
 #include "common/aggregation.h"
 #include "scada/date_time.h"
+#include "scada/standard_node_ids.h"
 
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -96,6 +98,44 @@ inline std::vector<std::optional<double>> ComputeConsumption(
       baseline = reading;
   }
   return consumption;
+}
+
+// The catalog key naming what a summary cell holds — the same word the
+// Aggregation menu uses, so the corner caption and the menu agree.
+// `consumption` is the Summary's own derived aggregate
+// (SummaryModel::SetConsumption).
+inline std::string_view AggregateTitleKey(const scada::NodeId& aggregate_type,
+                                          bool consumption) {
+  if (consumption)
+    return "Consumption";
+  if (aggregate_type == scada::id::AggregateFunction_Start)
+    return "First";
+  if (aggregate_type == scada::id::AggregateFunction_Count)
+    return "Count";
+  if (aggregate_type == scada::id::AggregateFunction_Minimum)
+    return "Minimum";
+  if (aggregate_type == scada::id::AggregateFunction_Maximum)
+    return "Maximum";
+  if (aggregate_type == scada::id::AggregateFunction_Average)
+    return "Average";
+  if (aggregate_type == scada::id::AggregateFunction_TimeAverage2)
+    return "Time Average";
+  if (aggregate_type == scada::id::AggregateFunction_Total ||
+      aggregate_type == scada::id::AggregateFunction_Total2)
+    return "Time Integral";
+  return "Last";
+}
+
+// True when a cell of this aggregate is in the signal's own units and range,
+// so comparing it with the signal's limits means something. A count, a time
+// integral and a consumption are not readings and are never marked.
+inline bool IsComparableWithLimits(const scada::NodeId& aggregate_type,
+                                   bool consumption) {
+  if (consumption)
+    return false;
+  return aggregate_type != scada::id::AggregateFunction_Count &&
+         aggregate_type != scada::id::AggregateFunction_Total &&
+         aggregate_type != scada::id::AggregateFunction_Total2;
 }
 
 inline std::ostream& operator<<(std::ostream& stream,

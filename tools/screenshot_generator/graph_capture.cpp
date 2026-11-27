@@ -10,10 +10,10 @@
 #include "screenshot_wait.h"
 #include "widget_capture.h"
 
+#include "aui/qt/trend_pens.h"
 #include "base/time_utils.h"
 #include "controller/selection_model.h"
 #include "graph/metrix_graph.h"
-#include "graph/trend_pens.h"
 #include "inspector/qt/inspector_panel.h"
 #include "profile/window_definition.h"
 #include "scada/node_id.h"

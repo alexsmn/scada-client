@@ -44,13 +44,6 @@ double DisplayFitFactor(QSize natural, QSize viewport);
 // 100). Rounds to the nearest percent.
 int DisplayZoomPercent(double zoom);
 
-// Where the equipment-state legend sits inside the diagram viewport: bottom
-// left, inset by the mockup's own margins, for a legend of `legend` size in a
-// viewport of `viewport` size. Pure so the placement can be tested without a
-// running QApplication; clamped to the origin so a viewport smaller than the
-// legend still shows its top-left corner rather than scrolling it off.
-QPoint DisplayLegendOrigin(QSize legend, QSize viewport);
-
 // Live-data sources for the display frame's bay strips. All optional: when a
 // pointer is null the corresponding strip is omitted, so the frame degrades to
 // just the toolbar + diagram.
@@ -72,6 +65,12 @@ struct DisplayFrameContext {
   // otherwise. Without one the pill reads "Live" unconditionally, which is
   // what every frame did until backlog 911 — so the host should supply it.
   scada::SessionService* session_service = nullptr;
+  // True when the renderer colours equipment by the single-line tokens
+  // (single_line_style.h), so the equipment-state legend describes what is on
+  // screen. False — every renderer today, whose drawing keeps its authored
+  // colours — hides the legend: a Modus mimic's yellow, green and red phases
+  // read against a key that names none of them (UX audit 2026-11-25, 5.5).
+  bool single_line_palette = false;
 };
 
 // A reshelled chrome frame around a schematic (single-line) display renderer.
@@ -116,7 +115,6 @@ class DisplayFrame : public QWidget, private EventObserver {
   void BuildToolbar(const QString& breadcrumb);
   QWidget* BuildBayStrips();
   void BuildLegend();
-  void PlaceLegend();
   QSize DiagramNaturalSize() const;
   void ApplyZoom();
   void RefitToViewport();

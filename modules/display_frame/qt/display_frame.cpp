@@ -43,11 +43,6 @@ constexpr double kZoomStep = 1.25;
 // Most recent events kept in the Recent-events strip.
 constexpr int kMaxRecentEvents = 50;
 
-// The legend's inset from the viewport's bottom-left corner, from the mockup's
-// `.legend` rule (left: 14px; bottom: 12px).
-constexpr int kLegendMarginLeft = 14;
-constexpr int kLegendMarginBottom = 12;
-
 // One legend swatch, from the mockup's `.legend .sw`.
 constexpr int kLegendSwatchSize = 12;
 
@@ -243,15 +238,6 @@ int DisplayZoomPercent(double zoom) {
   return static_cast<int>(std::lround(ClampDisplayZoom(zoom) * 100.0));
 }
 
-QPoint DisplayLegendOrigin(QSize legend, QSize viewport) {
-  // Clamped at the top: a viewport shorter than the legend would otherwise
-  // place it at a negative y, hiding the entries the operator most needs. It
-  // overlaps the diagram in that case, which is the lesser loss.
-  return {
-      kLegendMarginLeft,
-      std::max(viewport.height() - legend.height() - kLegendMarginBottom, 0)};
-}
-
 DisplayFrame::DisplayFrame(DisplayWidget* diagram,
                            QString breadcrumb,
                            DisplayFrameContext data_context,
@@ -406,15 +392,15 @@ void DisplayFrame::BuildLegend() {
 
   const scada::aui::ThemeTokens& tokens = FrameTokens();
 
-  // Parented to the VIEWPORT, not to the diagram: the diagram is resized by
-  // zoom and scrolls under the viewport, and a legend that scrolled away with
-  // it would stop being a legend. The mockup pins it to the diagram pane.
-  legend_ = new QWidget{scroll_->viewport()};
+  // A strip under the viewport, not a card floating over it: floating, it
+  // covered the bottom-left of every drawing it sat on (UX audit 2026-11-25,
+  // item 5.5). Outside the scroll area it stays put through zoom and scroll,
+  // which is what pinning it to the viewport was for.
+  legend_ = new QWidget{this};
   legend_->setObjectName(QStringLiteral("displayLegend"));
   legend_->setStyleSheet(
-      QStringLiteral("#displayLegend{background:%1;border:1px solid %2;"
-                     "border-radius:8px;}")
-          .arg(SoftRgba(tokens.surface, 0.88), tokens.border.name()));
+      QStringLiteral("#displayLegend{background:%1;border-top:1px solid %2;}")
+          .arg(tokens.surface.name(), tokens.border.name()));
 
   auto* layout = new QHBoxLayout{legend_};
   layout->setContentsMargins(10, 6, 10, 6);
@@ -445,17 +431,9 @@ void DisplayFrame::BuildLegend() {
                                     LegendSwatchKind::kSelection, tokens,
                                     legend_));
 
-  legend_->adjustSize();
-  legend_->raise();
-  PlaceLegend();
-}
-
-void DisplayFrame::PlaceLegend() {
-  if (!legend_ || !scroll_)
-    return;
-  legend_->adjustSize();
-  legend_->move(
-      DisplayLegendOrigin(legend_->size(), scroll_->viewport()->size()));
+  layout->addStretch(1);
+  legend_->setVisible(data_context_.single_line_palette);
+  qobject_cast<QVBoxLayout*>(this->layout())->addWidget(legend_);
 }
 
 QWidget* DisplayFrame::BuildBayStrips() {
@@ -640,10 +618,6 @@ void DisplayFrame::SetZoom(double zoom) {
 bool DisplayFrame::eventFilter(QObject* watched, QEvent* event) {
   if (scroll_ && watched == scroll_->viewport() &&
       event->type() == QEvent::Resize) {
-    // Unconditionally, unlike the refit: the legend is anchored to the
-    // viewport's bottom edge whether or not the page is being kept fitted, so
-    // gating it on `fit_` would strand it the moment the operator zoomed.
-    PlaceLegend();
     if (fit_)
       RefitToViewport();
   }

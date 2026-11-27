@@ -32,7 +32,11 @@ class TagSearchIndex {
  public:
   struct Tag {
     scada::NodeId node_id;
+    // The tag's own display name.
     std::u16string name;
+    // The folders above it from `root`, joined by « / »; empty for a tag
+    // directly under the root.
+    std::u16string path;
   };
 
   TagSearchIndex(AnyExecutor executor,

@@ -9,11 +9,11 @@
 #include "events/event_set.h"
 #include "events/node_event_provider.h"
 #include "model/data_items_node_ids.h"
-#include "modules/table/sparkline.h"
 #include "modules/table/table_model.h"
 #include "node_service/node_util.h"
 #include "profile/profile.h"
 #include "services/data_quality.h"
+#include "services/sparkline.h"
 #include "ui/common/client_utils.h"
 
 int g_time_format = TIME_FORMAT_DATE | TIME_FORMAT_TIME | TIME_FORMAT_MSEC;

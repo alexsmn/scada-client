@@ -27,6 +27,20 @@ enum class LimitBand { kNormal, kLo, kLoLo, kHi, kHiHi };
 // narrower one.
 LimitBand LimitBandFor(double value, const LimitValues& limits);
 
+// True for the alarm bands (LoLo, HiHi); the inner bands are warnings.
+inline bool IsAlarmBand(LimitBand band) {
+  return band == LimitBand::kLoLo || band == LimitBand::kHiHi;
+}
+
+// True for the bands above the normal range (Hi, HiHi).
+inline bool IsHighBand(LimitBand band) {
+  return band == LimitBand::kHi || band == LimitBand::kHiHi;
+}
+
+// Reads `item`'s configured limit bands as they are resident now. Bands that
+// are not resident read as unconfigured, so call FetchLimitBands() first.
+LimitValues ReadLimitValues(const NodeRef& item);
+
 // Makes `item`'s configured limit bands readable, completing once they are.
 //
 // Reading one band is `item[AnalogItemType_LimitHi].value()`, and three

@@ -1,4 +1,4 @@
-#include "modules/table/sparkline.h"
+#include "services/sparkline.h"
 
 #include <gtest/gtest.h>
 

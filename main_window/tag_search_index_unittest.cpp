@@ -9,7 +9,9 @@
 #include "scada/standard_reference_types.h"
 
 #include <gmock/gmock.h>
+
 #include <gtest/gtest.h>
+#include <map>
 
 #include <optional>
 #include <string>
@@ -33,12 +35,15 @@ class TagSearchIndexTest : public testing::Test {
   // A container the walk descends into. The fake mirrors `parent_id` onto the
   // parent's forward references, which is what GetTargets(parent, Organizes)
   // reads.
-  scada::NodeId AddGroup(const scada::NodeId& parent, unsigned id) {
+  scada::NodeId AddGroup(const scada::NodeId& parent,
+                         unsigned id,
+                         std::u16string name = {}) {
     const scada::NodeId group{id, 1};
-    node_service_.Add(
-        scada::NodeState{.node_id = group,
-                         .parent_id = parent,
-                         .reference_type_id = scada::id::Organizes});
+    node_service_.Add(scada::NodeState{
+        .node_id = group,
+        .parent_id = parent,
+        .reference_type_id = scada::id::Organizes,
+        .attributes = scada::NodeAttributes{.display_name = std::move(name)}});
     return group;
   }
 
@@ -107,6 +112,25 @@ TEST_F(TagSearchIndexTest, DescendsThroughNestedContainers) {
   Drain();
 
   EXPECT_THAT(TagNames(index), Contains(u"Deep"));
+}
+
+// A tag carries the folders above it, so the palette can tell a dozen
+// «Частота» apart (UX audit 2026-11-25, item 5.6).
+TEST_F(TagSearchIndexTest, ATagKnowsItsFolderPath) {
+  const scada::NodeId outer = AddGroup(kRoot, 10, u"Station");
+  const scada::NodeId inner = AddGroup(outer, 11, u"Pumps");
+  AddTag(inner, 100, u"Pressure");
+  AddTag(kRoot, 101, u"Top");
+
+  TagSearchIndex index{executor_, node_service_, kRoot};
+  index.EnsurePopulated();
+  Drain();
+
+  std::map<std::u16string, std::u16string> paths;
+  for (const TagSearchIndex::Tag& tag : index.tags())
+    paths[tag.name] = tag.path;
+  EXPECT_EQ(paths[u"Pressure"], u"Station / Pumps");
+  EXPECT_EQ(paths[u"Top"], u"");
 }
 
 TEST_F(TagSearchIndexTest, StopsAtMaxTags) {

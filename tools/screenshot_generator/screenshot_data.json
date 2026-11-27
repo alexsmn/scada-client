@@ -543,6 +543,10 @@
         "units": "Гц",
         "SCADA.158": 49.95,
         "SCADA.159": 50.05,
+        "limit_lolo": 49.96,
+        "limit_lo": 49.98,
+        "limit_hi": 50.03,
+        "limit_hihi": 50.04,
         "display_format": "0.00"
       }
     },
@@ -1523,7 +1527,7 @@
     "",
     "An item's optional `color` is honoured as given, as an operator's",
     "chosen colour is. Leave it out to show the default pen a new series",
-    "gets (ChooseNewPenColor in modules/graph/trend_pens.h), which is what",
+    "gets (ChooseNewPenColor in aui/qt/trend_pens.h), which is what",
     "every graph here does: the captures used to hard-code red and orange,",
     "the alarm hues, and the manual taught that as the trend's look",
     "(backlog 1124). limits-chart.png before that drew TIT.200 in #0000FF,",
@@ -2041,9 +2045,10 @@
       ]
     },
     {
+      "_comment": "1440 wide: the workspace (the Ретрансляция view) and the 300 px Inspector already need ~1380, and the Favorites dock is widened to 260 px for its names (SaveWindowScreenshot).",
       "type": "Favorites",
       "filename": "favorites.png",
-      "width": 1100,
+      "width": 1440,
       "height": 620,
       "expand": true,
       "min_rows": 2,
@@ -2125,9 +2130,10 @@
       "height": 34
     },
     {
+      "_comment": "The panel overlays the main window and is grabbed at the window's natural size. 1176 since 2026-11-27, when the Inspector dock began at 340 px (MainWindow::CreateSelectionPanels); it was 1088.",
       "capture": "settings",
       "filename": "settings.png",
-      "width": 1088,
+      "width": 1176,
       "height": 572
     }
   ],

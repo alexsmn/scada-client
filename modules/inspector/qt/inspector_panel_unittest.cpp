@@ -2,6 +2,7 @@
 
 #include "aui/color.h"
 #include "aui/qt/theme_qt.h"
+#include "aui/qt/trend_pens.h"
 #include "aui/severity_colors.h"
 #include "aui/test/app_environment.h"
 #include "aui/translation.h"
@@ -22,6 +23,7 @@
 #include <QPushButton>
 #include <QStackedWidget>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -161,6 +163,36 @@ TEST(LimitBreachTest, BreachedBandIsTheBreachedRows) {
   EXPECT_EQ(BreachedLimitBand({{.band = LimitBand::kHiHi},
                                {.band = LimitBand::kLo, .breached = true}}),
             LimitBand::kLo);
+}
+
+// «Выше уставки» did not say which setpoint (UX audit 2026-11-25, item 5.3):
+// the badge carries the crossed limit's own value.
+TEST(LimitBreachTest, TheBadgeNamesTheCrossedLimitsValue) {
+  EXPECT_TRUE(LimitBreachBadgeText({{.band = LimitBand::kHi}}).isEmpty());
+  EXPECT_EQ(LimitBreachBadgeText(
+                {{.band = LimitBand::kHiHi, .value = QStringLiteral("11,5")},
+                 {.band = LimitBand::kHi,
+                  .value = QStringLiteral("10,8"),
+                  .breached = true}}),
+            QStringLiteral("\u25B2 ") + LimitBreachText(LimitBand::kHi) +
+                QStringLiteral(" 10,8"));
+  EXPECT_TRUE(LimitBreachBadgeText({{.band = LimitBand::kLoLo,
+                                     .value = QStringLiteral("9,0"),
+                                     .breached = true}})
+                  .startsWith(QStringLiteral("\u25BC ")));
+}
+
+TEST(UpdatedAgeTest, SaysHowLongAgoInTheCoarsestWholeUnit) {
+  using namespace std::chrono;
+  EXPECT_EQ(FormatUpdatedAge(seconds{20}),
+            QString::fromStdU16String(Translate("just now")));
+  EXPECT_EQ(FormatUpdatedAge(minutes{5}),
+            QString::fromStdU16String(Translate("%1 min ago")).arg(5));
+  EXPECT_EQ(FormatUpdatedAge(hours{3} + minutes{59}),
+            QString::fromStdU16String(Translate("%1 h ago")).arg(3));
+  EXPECT_EQ(FormatUpdatedAge(hours{50}),
+            QString::fromStdU16String(Translate("%1 d ago")).arg(2));
+  EXPECT_TRUE(FormatUpdatedAge(seconds{-5}).isEmpty());
 }
 
 // The breach is text on the window, so it takes the ramp's text form.
@@ -360,25 +392,52 @@ TEST_F(InspectorPanelTest, SeriesSectionReportsThePresentation) {
   ASSERT_NE(series, nullptr);
   EXPECT_FALSE(series->isHidden());
 
-  // A swatch per offerable palette colour, and the plotted one says in words
-  // that it is the current one — a ring is not a signal a reader can see.
+  // A swatch per trend pen, plus one for a colour outside them — red here, as
+  // a window saved before the pens would carry — and the plotted one says in
+  // words that it is the current one: a ring is not a signal a reader can see.
   const auto swatches =
       panel.findChildren<QPushButton*>(QStringLiteral("inspectorSeriesSwatch"));
-  // Every palette colour but Transparent, which would hide the line.
-  ASSERT_EQ(static_cast<std::size_t>(swatches.size()),
-            scada::aui::GetColorCount() - 1);
-  for (const QPushButton* swatch : swatches) {
-    EXPECT_NE(swatch->property("seriesColor").value<QColor>().alpha(), 0);
-  }
+  const auto visible = std::ranges::count_if(
+      swatches, [](const QPushButton* swatch) { return !swatch->isHidden(); });
+  EXPECT_EQ(static_cast<std::size_t>(visible), TrendPenSequence().size() + 1);
   int described = 0;
   for (const QPushButton* swatch : swatches) {
     if (!swatch->accessibleDescription().isEmpty()) {
       ++described;
+      EXPECT_FALSE(swatch->isHidden());
       EXPECT_EQ(swatch->property("seriesColor").value<QColor>().rgba(),
                 plotted.rgba());
     }
   }
   EXPECT_EQ(described, 1);
+}
+
+// The picker offered pure red, yellow and green — the alarm hues — and none of
+// the pens a series is drawn in, so nothing was ever ringed (UX audit
+// 2026-11-25, item 5.7). It offers the pens, each named, and rings the one in
+// use.
+TEST_F(InspectorPanelTest, SeriesSwatchesAreTheTrendPensAndRingTheOneInUse) {
+  InspectorPanel panel{InspectorPanelContext{}};
+  panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
+  const QColor pen = TrendPenSequence()[1];
+  panel.ShowSeries(InspectorSeriesView{.color = pen});
+
+  const auto swatches =
+      panel.findChildren<QPushButton*>(QStringLiteral("inspectorSeriesSwatch"));
+  int shown = 0;
+  for (const QPushButton* swatch : swatches) {
+    if (swatch->isHidden())
+      continue;
+    ++shown;
+    EXPECT_FALSE(swatch->accessibleName().isEmpty());
+    const QColor color = swatch->property("seriesColor").value<QColor>();
+    EXPECT_TRUE(std::ranges::any_of(TrendPenSequence(), [&](const QColor& p) {
+      return p.rgba() == color.rgba();
+    }));
+    EXPECT_EQ(!swatch->accessibleDescription().isEmpty(),
+              color.rgba() == pen.rgba());
+  }
+  EXPECT_EQ(static_cast<std::size_t>(shown), TrendPenSequence().size());
 }
 
 // The swatch is the panel's one writing field, and it writes through the host

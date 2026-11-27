@@ -10,6 +10,7 @@
 #include "scada/standard_node_ids.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -44,9 +45,14 @@ Awaitable<void> BrowseTreeAsync(
     std::shared_ptr<std::vector<TagSearchIndex::Tag>> out,
     std::shared_ptr<std::set<scada::NodeId>> visited,
     size_t max_tags) {
+  // Each folder's path from the root (which itself has none), so a tag can
+  // be shown with where it lives: a dozen «Частота» are told apart only by it.
+  std::map<scada::NodeId, std::u16string> paths;
   std::vector<scada::NodeId> level;
-  if (visited->insert(root).second)
+  if (visited->insert(root).second) {
+    paths.emplace(root, std::u16string{});
     level.push_back(std::move(root));
+  }
 
   while (!level.empty() && out->size() < max_tags) {
     std::vector<scada::NodeId> next;
@@ -64,24 +70,30 @@ Awaitable<void> BrowseTreeAsync(
       // type definition. A parent's NodeAndChildren already pulls each child
       // NodeOnly today, so these are usually joins onto finished work -- but
       // the classification must not depend on that.
-      std::vector<NodeRef> children;
+      std::vector<std::pair<NodeRef, std::u16string>> children;
       for (size_t i = begin; i < end; ++i) {
+        const std::u16string& parent_path = paths[level[i]];
         for (NodeRef& child : node_service.GetTargets(
                  level[i], scada::id::Organizes, /*forward=*/true)) {
-          children.push_back(child);
+          children.emplace_back(child, parent_path);
         }
       }
-      for (NodeRef& child : children)
+      for (auto& [child, parent_path] : children)
         child.StartFetch(NodeFetchStatus::NodeOnly);
-      for (NodeRef& child : children)
+      for (auto& [child, parent_path] : children)
         co_await child.Fetch(NodeFetchStatus::NodeOnly);
 
-      for (NodeRef& child : children) {
+      for (auto& [child, parent_path] : children) {
         if (out->size() >= max_tags)
           break;
+        const std::u16string name = ToString16(child.display_name());
         if (IsInstanceOf(child, scada::data_items::id::DataItemType)) {
-          out->push_back({child.node_id(), GetFullDisplayName(child)});
+          out->push_back(
+              {.node_id = child.node_id(), .name = name, .path = parent_path});
         } else if (visited->insert(child.node_id()).second) {
+          paths.emplace(child.node_id(), parent_path.empty()
+                                             ? name
+                                             : parent_path + u" / " + name);
           next.push_back(child.node_id());
         }
       }

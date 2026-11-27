@@ -1,12 +1,14 @@
 #pragma once
 
 #include "aui/severity_colors.h"
-#include "modules/inspector/limit_band.h"
+#include "services/limit_band.h"
 
 #include <QColor>
 #include <QIcon>
 #include <QString>
 #include <QWidget>
+
+#include <chrono>
 
 #include <functional>
 #include <memory>
@@ -23,6 +25,7 @@ class QGridLayout;
 class QLabel;
 class QVBoxLayout;
 class QPushButton;
+class QScrollArea;
 class QStackedWidget;
 
 // One configured limit band in the Measurements section.
@@ -50,6 +53,16 @@ scada::aui::SeverityLevel LimitBreachSeverity(LimitBand band);
 // уставки», …), already translated; empty inside the normal band. The badge is
 // the breach's non-colour cue (principles §5).
 QString LimitBreachText(LimitBand band);
+
+// The breach badge in full: the arrow, the words, and the limit's own value
+// («▲ Выше уставки 10,8»), so it says which setpoint was crossed. Empty when
+// no row is breached.
+QString LimitBreachBadgeText(const std::vector<InspectorLimitRow>& limits);
+
+// How long ago a value changed, in the Inspector's words: «только что» under
+// a minute, then whole minutes, hours and days («5 мин назад»). Empty for a
+// negative age (a clock ahead of this one).
+QString FormatUpdatedAge(std::chrono::seconds age);
 
 // The band the readout is out of, read off the rows: the breached row's band,
 // or kNormal when no row is breached.
@@ -110,6 +123,13 @@ struct InspectorElementView {
   // cannot claim good quality for a readout it never received.
   std::optional<scada::aui::Quality> quality;
   QString updated_text;
+  // How long ago the value last changed («2 мин назад»), beside the time, so
+  // a stale reading reads as stale (UX audit 2026-11-25, item 5.3). Empty
+  // shows the time alone.
+  QString updated_age_text;
+  // The last hour's numeric samples, oldest first, drawn as a sparkline under
+  // the readout. Fewer than two hides it.
+  std::vector<double> trend;
   // The node's configured limit bands, most severe first. Empty when the node
   // configures none, which hides the limits block entirely.
   std::vector<InspectorLimitRow> limits;
@@ -177,7 +197,7 @@ struct InspectorPanelContext {
   //
   // The panel asks rather than fetching: the bands live on the node's property
   // children, which a selection never makes resident (see FetchLimitBands in
-  // modules/inspector/limit_band.h), and the fetch needs the host's executor.
+  // services/limit_band.h), and the fetch needs the host's executor.
   // Unwired, the Measurements block simply stays hidden — which is what every
   // operator selection produced until this existed.
   std::function<void(const NodeRef& node, std::function<void()> redraw)>
@@ -209,10 +229,16 @@ struct InspectorPanelContext {
 // change here, and the panel shows the element's live value and offers control.
 //
 // Opt-in: the host builds this only under the reshell UX theme.
+class QTimer;
+
 class InspectorPanel : public QWidget {
   Q_OBJECT
 
  public:
+  // At least the current card's own minimum width, so a narrow dock never
+  // clips it; see the definition.
+  QSize minimumSizeHint() const override;
+
   explicit InspectorPanel(InspectorPanelContext context,
                           QWidget* parent = nullptr);
   ~InspectorPanel() override;
@@ -267,6 +293,8 @@ class InspectorPanel : public QWidget {
 
   // [0] empty state, [1] element view, [2] event (alarm) card.
   QStackedWidget* stack_ = nullptr;
+  // Around `stack_`; minimumSizeHint() reads its scroll bar and frame.
+  QScrollArea* scroll_ = nullptr;
   QLabel* title_ = nullptr;
   QLabel* subtitle_ = nullptr;
   QLabel* value_ = nullptr;
@@ -274,6 +302,13 @@ class InspectorPanel : public QWidget {
   // The out-of-limit badge under the readout; hidden inside the normal band.
   QLabel* limit_badge_ = nullptr;
   QLabel* updated_ = nullptr;
+  // Under the readout: the last hour of the value.
+  class Sparkline;
+  Sparkline* sparkline_ = nullptr;
+  // After the pen swatches: the series' own colour when it is not a pen.
+  QPushButton* series_own_swatch_ = nullptr;
+  // Repaints the update age while an element is shown.
+  QTimer* age_timer_ = nullptr;
   QPushButton* control_ = nullptr;
   // Describes what the Control button does. Hidden while control is
   // unavailable, where it would only advertise an action the operator cannot

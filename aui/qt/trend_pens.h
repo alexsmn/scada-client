@@ -2,7 +2,9 @@
 
 #include <QColor>
 
+#include <cstddef>
 #include <span>
+#include <string_view>
 
 // The default colours a trend gives the series nobody has picked a colour for.
 //
@@ -21,6 +23,11 @@
 // each reaches at least 3:1 (WCAG 1.4.11's non-text minimum) against the dark
 // canvas (#171717), the light one (#ffffff) and high contrast (#000000).
 std::span<const QColor> TrendPenSequence();
+
+// The catalog key naming TrendPenSequence()[index] («Teal», …), for a pen
+// offered as a swatch: a swatch is a button, and its colour has to have a name
+// a screen reader can say. Pass the result through Translate().
+std::string_view TrendPenNameKey(std::size_t index);
 
 // True when `color` is distinguishable as a line on `background`.
 bool IsReadablePenOnBackground(const QColor& color, const QColor& background);

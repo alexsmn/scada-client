@@ -4,6 +4,7 @@
 #include "base/time_utils.h"
 
 #include "aui/dialog_service.h"
+#include "aui/qt/trend_pens.h"
 #include "base/check.h"
 #include "common/formula_util.h"
 #include "controller/controller_delegate.h"
@@ -13,7 +14,6 @@
 #include "graph/graph_setup_dialog.h"
 #include "graph/graph_view_loader.h"
 #include "graph/graph_view_saver.h"
-#include "graph/trend_pens.h"
 #include "modules/time_range/time_range_dialog.h"
 #include "node_service/node_service.h"
 #include "resources/common_resources.h"

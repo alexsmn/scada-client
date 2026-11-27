@@ -165,6 +165,54 @@ TEST_F(CommandPaletteTest, DetailIsARoleNotPartOfTheTitle) {
   EXPECT_FALSE(list->item(0)->data(CommandPalette::kDetailRole).isValid());
 }
 
+// Commands and signals were one ranked list, told apart by nothing but a
+// faint detail (UX audit 2026-11-25, item 5.6). Each kind now sits under its
+// own heading, which is never the selected row.
+TEST_F(CommandPaletteTest, CommandsAndSignalsAreGroupedUnderHeadings) {
+  CommandManager manager;
+  AddCommand(manager, 1, u"Pump Start");
+
+  RecordingHandler handler;
+  std::vector<CommandPalette::ExtraItem> extras;
+  extras.push_back({u"Pump Pressure", u"Station / Pumps", [] {}});
+  CommandPalette palette{nullptr, manager, ResolverFor(handler),
+                         std::move(extras)};
+
+  FilterOf(palette)->setText(QStringLiteral("pump"));
+  QListWidget* list = ListOf(palette);
+  ASSERT_EQ(list->count(), 4);
+  EXPECT_TRUE(list->item(0)->data(CommandPalette::kHeadingRole).toBool());
+  EXPECT_EQ(list->item(1)->text(), QStringLiteral("Pump Start"));
+  EXPECT_TRUE(list->item(2)->data(CommandPalette::kHeadingRole).toBool());
+  EXPECT_EQ(list->item(3)->text(), QStringLiteral("Pump Pressure"));
+  EXPECT_EQ(list->item(3)->data(CommandPalette::kDetailRole).toString(),
+            QStringLiteral("Station / Pumps"));
+
+  // The first entry, not the heading above it, is current; moving down steps
+  // over the signals' heading.
+  EXPECT_EQ(list->currentRow(), 1);
+  PressKey(palette, Qt::Key_Down);
+  EXPECT_EQ(list->currentRow(), 3);
+  PressKey(palette, Qt::Key_Up);
+  EXPECT_EQ(list->currentRow(), 1);
+}
+
+// The typed text is marked in each title, case-blind, for the delegate to draw
+// in bold.
+TEST_F(CommandPaletteTest, TheMatchedSpanIsMarked) {
+  CommandManager manager;
+  AddCommand(manager, 1, u"Write Value");
+
+  RecordingHandler handler;
+  CommandPalette palette{nullptr, manager, ResolverFor(handler)};
+  FilterOf(palette)->setText(QStringLiteral("VAL"));
+
+  QListWidget* list = ListOf(palette);
+  ASSERT_EQ(list->count(), 1);
+  EXPECT_EQ(list->item(0)->data(CommandPalette::kMatchRole).toPoint(),
+            QPoint(6, 3));
+}
+
 TEST_F(CommandPaletteTest, EnterRunsTheSelectedCommand) {
   CommandManager manager;
   AddCommand(manager, 1, u"Open Display");
