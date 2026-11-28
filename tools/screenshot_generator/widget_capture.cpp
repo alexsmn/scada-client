@@ -199,6 +199,24 @@ void SaveFramedScreenshot(QWidget* framed, const ScreenshotSpec& spec) {
   WriteCapture(pixmap.toImage(), path);
 }
 
+namespace {
+
+// The dock a widget is the content of, so a capture that detaches it can put it
+// back. `setParent(dock)` alone does not: a dock's content is placed by
+// QDockWidget::setWidget, and a plain child of a dock is never laid out.
+// Restoring with setParent left the Events journal an orphan inside its dock
+// after `events.png`, and every later full-window capture drew that dock empty
+// (UX audit 2026-11-25, item 5.4). Only docks: a workspace tab's page belongs
+// to the view manager's own stack, which tracks its pages by the child events
+// setParent already produces, and re-inserting a page there behind its back
+// desynchronised the tab bar.
+QDockWidget* ContentDockOf(QWidget* widget) {
+  auto* dock = qobject_cast<QDockWidget*>(widget->parentWidget());
+  return dock && dock->widget() == widget ? dock : nullptr;
+}
+
+}  // namespace
+
 void SaveScreenshot(QWidget* widget, const ScreenshotSpec& spec) {
   if (!widget)
     return;
@@ -211,6 +229,15 @@ void SaveScreenshot(QWidget* widget, const ScreenshotSpec& spec) {
   // its parent so the widget tree is left as we found it.
   QWidget* const parent = widget->parentWidget();
   const bool was_visible = widget->isVisible();
+  // A dock's content goes back with its own hidden flag, not isVisible(): the
+  // sweep keeps its main window hidden between captures, so isVisible() is
+  // false for every view there, and restoring "not visible" hid the journal
+  // inside the Events dock for good — the dock collapsed to a strip in every
+  // later window capture. Other parents keep the old rule: a page set back
+  // with setParent is not laid out by its container, and hiding it is what
+  // keeps it from drawing over the workspace at the container's origin.
+  const bool was_hidden = widget->isHidden();
+  QDockWidget* const dock = ContentDockOf(widget);
   if (parent)
     widget->setParent(nullptr);
 
@@ -223,8 +250,13 @@ void SaveScreenshot(QWidget* widget, const ScreenshotSpec& spec) {
   QPixmap pixmap = GrabWhenSettled(widget);
 
   if (parent) {
-    widget->setParent(parent);
-    widget->setVisible(was_visible);
+    if (dock) {
+      dock->setWidget(widget);
+      widget->setHidden(was_hidden);
+    } else {
+      widget->setParent(parent);
+      widget->setVisible(was_visible);
+    }
   }
 
   auto path = OutputPathFor(spec.filename);
