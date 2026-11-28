@@ -493,7 +493,7 @@ QPalette BuildThemePalette(const ThemeTokens& t) {
   return p;
 }
 
-QString BuildThemeStyleSheet(const ThemeTokens& t) {
+QString BuildThemeStyleSheet(const ThemeTokens& t, bool native_indicators) {
   // Everything this sheet used to do is now the platform style's job
   // (docs/client/ux/principles.md §9, backlog P6.2). What remains is only what
   // QPalette has no way to express.
@@ -550,15 +550,36 @@ QString BuildThemeStyleSheet(const ThemeTokens& t) {
   // alone keeps the platform's own tick and accent fill, which are correct
   // already. No width/height either — the indicator keeps the style's
   // PM_IndicatorWidth so it still follows platform metrics and DPI.
+  //
+  // Under the native macOS style the rule is left out: that style draws the
+  // indicator through AppKit under the application appearance
+  // (QMacApperanceStyle, qmacstyle_p.h), which ApplyTheme pins to the theme's
+  // colour scheme, so the empty box keeps its platform outline in both
+  // appearances — and any rule here would replace the native box with this
+  // flat one.
+  const QString danger =
+      QStringLiteral(
+          "QPushButton[role=\"danger\"]{background:%1;color:%2;"
+          "border-color:%1;}")
+          .arg(Css(t.bad), Css(t.accent_fg));
+  if (native_indicators)
+    return danger;
   const QColor frame =
       EnsureContrast(Flatten(t.bg, t.border_strong), t.bg, kNonTextContrast);
-  return QStringLiteral(
-             "QPushButton[role=\"danger\"]{background:%1;color:%2;"
-             "border-color:%1;}"
-             "QCheckBox::indicator:unchecked,"
-             "QAbstractItemView::indicator:unchecked{"
-             "border:1px solid %3;border-radius:3px;background:%4;}")
-      .arg(Css(t.bad), Css(t.accent_fg), Css(frame), Css(t.surface_muted));
+  return danger + QStringLiteral(
+                      "QCheckBox::indicator:unchecked,"
+                      "QAbstractItemView::indicator:unchecked{"
+                      "border:1px solid %1;border-radius:3px;background:%2;}")
+                      .arg(Css(frame), Css(t.surface_muted));
+}
+
+bool StyleDrawsLegibleIndicators() {
+  // objectName, not QStyle::name(): QStyleFactory sets both to the key, but a
+  // QProxyStyle over the native style (the screenshot generator's) carries
+  // only the objectName it copies from its base.
+  const QStyle* style = QApplication::style();
+  return style && style->objectName().compare(QStringLiteral("macos"),
+                                              Qt::CaseInsensitive) == 0;
 }
 
 namespace {
@@ -603,6 +624,25 @@ void ApplyTheme(Theme theme, ThemeScope scope) {
   // made it look the same — and equally foreign — on every OS. The style is
   // settled once at startup by InstalledStyle, which also honours an explicit
   // operator override; a theme change must not stomp it.
+#if defined(Q_OS_MACOS)
+  // The native macOS style draws its controls through AppKit under
+  // NSApp.effectiveAppearance, not from the palette (QMacApperanceStyle,
+  // qmacstyle_p.h). Request the theme's scheme so an explicit Dark theme on a
+  // Light desktop (or the reverse) does not draw light buttons on a dark
+  // window; the cocoa theme turns the request into NSApp.appearance
+  // (QCocoaTheme::requestColorScheme). `system` withdraws the request so the
+  // desktop's own appearance shows through. Windows is left alone: its styles
+  // react to the request differently and that has not been verified.
+  if (QStyleHints* hints = QGuiApplication::styleHints()) {
+    if (theme == Theme::kSystem) {
+      hints->unsetColorScheme();
+    } else {
+      hints->setColorScheme(theme == Theme::kLight ? Qt::ColorScheme::Light
+                                                   : Qt::ColorScheme::Dark);
+    }
+  }
+#endif
+
   if (theme == Theme::kSystem) {
     // Matching the OS means *not* installing a palette of our own: the one the
     // platform style already produced is the desktop's real colour scheme,
@@ -621,8 +661,17 @@ void ApplyTheme(Theme theme, ThemeScope scope) {
   if (auto* app = qApp) {
     // Palette-first: install the global stylesheet only for kFull. Clearing it
     // for kPaletteOnly keeps a live switch from leaving a stale sheet behind.
-    app->setStyleSheet(scope == ThemeScope::kFull ? BuildThemeStyleSheet(tokens)
-                                                  : QString());
+    //
+    // Cleared first in every case: while an application stylesheet is set,
+    // QApplication::style() is the QStyleSheetStyle Qt wraps around the real
+    // style (QApplication::setStyle, qapplication.cpp), which carries no name,
+    // so StyleDrawsLegibleIndicators() could not see that the real style is
+    // the native macOS one.
+    app->setStyleSheet(QString());
+    if (scope == ThemeScope::kFull) {
+      app->setStyleSheet(
+          BuildThemeStyleSheet(tokens, StyleDrawsLegibleIndicators()));
+    }
   }
 
   // Last, so the resolve below reads the palette we just installed: under

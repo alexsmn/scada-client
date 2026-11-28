@@ -87,6 +87,7 @@ add_executable(client_screenshot_generator
   "fixture_builder.h"
   "screenshot_fixture.cpp"
   "screenshot_fixture.h"
+  "screenshot_appearance.h"
   "screenshot_style.cpp"
   "screenshot_style.h"
   "screenshot_style_check.cpp"
@@ -98,6 +99,21 @@ add_executable(client_screenshot_generator
   "${CMAKE_CURRENT_SOURCE_DIR}/../../app/client_application_modules.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../app/client_application_modules.h"
 )
+
+# The native macOS capture style draws through AppKit cells, which need an
+# application appearance the offscreen platform never sets up
+# (screenshot_appearance.h).
+# Its own target, like client_app_nap_mac (services/CMakeLists.txt): the
+# generator's C++ precompiled header cannot apply to Objective-C++.
+if(APPLE)
+  enable_language(OBJCXX)
+  add_library(client_screenshot_appearance_mac STATIC
+    screenshot_appearance_mac.mm)
+  target_link_libraries(client_screenshot_appearance_mac
+    PUBLIC "-framework AppKit")
+  target_link_libraries(client_screenshot_generator PRIVATE
+    client_screenshot_appearance_mac)
+endif()
 
 # Compile client.qrc so LoadPixmap's :/res toolbar icons resolve in the
 # generated screenshots, matching the client_qt app. Separate exe from the
@@ -166,9 +182,10 @@ set_target_properties(client_screenshot_generator PROPERTIES
   AUTOMOC ON
 )
 
-# This generator only ever runs on the offscreen platform — every ctest
-# registration below and the macOS gallery run set QT_QPA_PLATFORM=offscreen —
-# but with a static Qt only the host's default platform plugins are linked in
+# Every ctest registration below runs this generator on the offscreen
+# platform (QT_QPA_PLATFORM=offscreen; the macOS gallery itself renders on
+# cocoa), but with a static Qt only the host's default platform plugins are
+# linked in
 # (cocoa on macOS, windows on Windows). Without naming it here the executable
 # aborts in QApplication's constructor with `Could not find the Qt platform
 # plugin "offscreen"`, so the checks below fail having captured nothing. Same
@@ -313,9 +330,13 @@ set(SCREENSHOT_DOCS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../screenshots")
 # out saying there is none. Not a bundle on any platform, so no DIRECTORY.
 client_stage_display_runtime(client_screenshot_generator)
 
-# On macOS force the offscreen platform: cocoa runs from headless/background
-# build contexts have livelocked in event dispatch, wedging the build at 100%
-# CPU. Windows keeps the native platform.
+# On macOS the regeneration renders on cocoa, the generator's own default
+# there, because the Mac gallery shows the native macOS style and that style
+# cannot draw offscreen (screenshot_style.h; decided 2026-11-28). Cocoa runs
+# from background build contexts livelocked in event dispatch once in two
+# full runs on 2026-08-16; docs/ops/client-screenshots.md records how often
+# that recurs now. The ctest nets above keep forcing offscreen. Windows keeps
+# its native platform.
 #
 # This said "the local gallery is validation-only there (published images come
 # from Windows)" until 2026-09-20, which stopped being true on 2026-09-12:
@@ -326,12 +347,7 @@ client_stage_display_runtime(client_screenshot_generator)
 # gallery"). The four images published to the manual in 813 were rendered here,
 # under this very branch, which is what a reader of the old comment would have
 # taken to be forbidden.
-if(APPLE)
-  set(SCREENSHOT_CAPTURE_LAUNCHER
-      ${CMAKE_COMMAND} -E env QT_QPA_PLATFORM=offscreen)
-else()
-  set(SCREENSHOT_CAPTURE_LAUNCHER)
-endif()
+set(SCREENSHOT_CAPTURE_LAUNCHER)
 
 # The gallery is rendered by a single pass, under the design-token appearance
 # the generator defaults to (dark). There used to be two: a default pass that

@@ -134,7 +134,20 @@ QPalette BuildThemePalette(const ThemeTokens& tokens);
 // through QStyle::PixelMetric/QFontMetrics. A rule earns its place only by
 // being impossible through both, and the implementation lists what was removed
 // so it does not creep back.
-QString BuildThemeStyleSheet(const ThemeTokens& tokens);
+//
+// `native_indicators` drops the unchecked check-box rule: pass it under a
+// style whose own indicator stays legible on the themed palette (the native
+// macOS style, see StyleDrawsLegibleIndicators()).
+QString BuildThemeStyleSheet(const ThemeTokens& tokens,
+                             bool native_indicators = false);
+
+// Whether the current application style draws a check-box indicator that
+// stays legible on the themed palette, so the sheet's indicator rule is not
+// needed. True for the native macOS style, which picks Aqua or Dark Aqua from
+// the palette; false for Fusion, whose dark indicator outline the rule exists
+// to fix. Reads QApplication::style(), which is an unnamed QStyleSheetStyle
+// wrapper while an application stylesheet is set — so ask with none set.
+bool StyleDrawsLegibleIndicators();
 
 // How much of the theme to install. Palette-first: `kPaletteOnly` recolours the
 // app through the QPalette alone (safest with ActiveX/embedded and

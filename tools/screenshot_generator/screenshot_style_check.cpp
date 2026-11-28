@@ -6,10 +6,12 @@
 #include <gtest/gtest.h>
 
 #include <QApplication>
+#include <QGuiApplication>
 #include <QImage>
 #include <QLineEdit>
 #include <QPalette>
 #include <QPixmap>
+#include <QStyle>
 
 #include <cstdlib>
 
@@ -32,6 +34,12 @@ bool Near(const QColor& a, const QColor& b) {
 // QLineEdit (workbench-login.png's password field was the one measured). The
 // capture style strokes it from QPalette::Mid, which the theme lifts to 3:1.
 TEST_F(ScreenshotGenerator, IdleLineEditFrameIsDrawnFromMid) {
+  // The correction is Fusion's; on cocoa the captures use the native macOS
+  // style, which draws its own frame (screenshot_style.h). Keyed on the
+  // platform, not the style's name: while the theme's stylesheet is set,
+  // QApplication::style() is an unnamed QStyleSheetStyle wrapper.
+  if (QGuiApplication::platformName() == QStringLiteral("cocoa"))
+    GTEST_SKIP() << "cocoa captures use the native macOS style";
   QLineEdit edit;
   edit.resize(160, 24);
   ASSERT_FALSE(edit.hasFocus());
@@ -49,4 +57,16 @@ TEST_F(ScreenshotGenerator, IdleLineEditFrameIsDrawnFromMid) {
   EXPECT_FALSE(
       Near(frame, QApplication::palette().color(QPalette::Window).darker(140)))
       << "the frame is still Fusion's own outline";
+}
+
+// On cocoa the captures use the native macOS style, whose check boxes stay
+// legible in both appearances; the theme's flat indicator rule must not
+// replace them (ApplyTheme, StyleDrawsLegibleIndicators).
+TEST_F(ScreenshotGenerator, NativeCaptureStyleKeepsPlatformCheckBoxes) {
+  if (QGuiApplication::platformName() != QStringLiteral("cocoa"))
+    GTEST_SKIP() << "only cocoa captures use the native macOS style";
+  auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+  ASSERT_NE(app, nullptr);
+  EXPECT_FALSE(app->styleSheet().contains(QLatin1String("indicator")))
+      << app->styleSheet().toStdString();
 }

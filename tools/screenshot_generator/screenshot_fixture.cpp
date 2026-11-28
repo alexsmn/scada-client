@@ -281,20 +281,20 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // no signal at all until `TranslatedUiTextResolvesToRussian` (task 376).
   InstallCoreUiText();
 
-  // Pin Fusion for captures. Unlike the client — which runs the platform style
-  // so it looks native (docs/client/ux/principles.md §9) — published
-  // screenshots must be byte-comparable across machines, so they deliberately
-  // do NOT follow the host style. Set directly rather than through
-  // InstalledStyle for the QSettings reason: that also writes back the live
-  // style's objectName on destruction, which would let the second TEST_F pick
-  // up whatever QStyleFactory returned instead of "Fusion".
+  // Pin the capture style (MakeScreenshotStyle): the native macOS style when
+  // the generator runs on cocoa — the Mac gallery shows what a Mac operator
+  // sees (decided 2026-11-28) — and Fusion everywhere else, including the
+  // offscreen ctest nets, where the native style cannot draw. Either way the
+  // style is a property of the fixture and the platform, never of the
+  // operator's settings. Set directly rather than through InstalledStyle for
+  // the QSettings reason: that also writes back the live style's objectName
+  // on destruction, which would let the second TEST_F pick up whatever
+  // QStyleFactory returned.
   //
-  // Consequence to keep in mind while the native migration runs
-  // (docs/client/ux/backlog.md P6): these captures show the Fusion rendering,
-  // not what an operator sees. Validate native-look changes by running the
-  // real client, not only by diffing generated PNGs. The one place Fusion
-  // misreports something the native styles show — the idle line-edit frame —
-  // is corrected in MakeScreenshotStyle (backlog 793).
+  // Captures from Windows still show Fusion, not the native Windows style;
+  // validate native-look changes there by running the real client. The one
+  // place Fusion misreports something the native styles show — the idle
+  // line-edit frame — is corrected in MakeScreenshotStyle (backlog 793).
   QApplication::setStyle(MakeScreenshotStyle());
 
   // A focused line edit blinks its caret on a wall-clock timer, so whether
@@ -306,10 +306,10 @@ ScreenshotGenerator::ScreenshotGenerator() {
   QApplication::setCursorFlashTime(0);
 
   // Render under the design-token appearance `--theme` names (dark by
-  // default), applied over the Fusion base exactly as the client applies it
+  // default), applied over the capture style exactly as the client applies it
   // over the platform style (see app/qt/installed_appearance.h). ApplyTheme
-  // settles the severity/quality ramp to match; this used to repeat that
-  // mapping by hand.
+  // settles the severity/quality ramp to match, and on macOS also pins the
+  // application appearance the native style draws under.
   //
   // Resolve `system` here: a capture must pin one concrete appearance, never
   // follow the machine that happens to render it. Resolving also stops
@@ -326,6 +326,13 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // PrintWindow(PW_RENDERFULLCONTENT) for that and it didn't reliably
   // capture child-widget content (see commit history).
   MainWindow::SetHideForTesting();
+  // A main window's default size is 3/4 of the desktop it opens on. Offscreen
+  // that is the 1920x1080 screen build-support/qt_offscreen_platform.json
+  // describes; on cocoa it would be the host's display — at the 1x scale
+  // factor, its full pixel size — so favorites, files and settings came out up
+  // to three times their tracked size (2026-11-28). Pin the same desktop
+  // everywhere.
+  MainWindow::SetDesktopSizeForTesting(1920, 1080);
 
   // Populate the address space with ns=1 instance nodes; everything
   // else (standard OPC UA / SCADA tree) was already built in code by

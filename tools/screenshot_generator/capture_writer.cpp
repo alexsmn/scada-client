@@ -60,6 +60,12 @@ bool AlreadyHolds(const std::filesystem::path& path, const QImage& image) {
 std::string_view Write(const QImage& image, const std::filesystem::path& path) {
   if (image.isNull())
     return "FAILED: empty image";
+  // Every capture is one image pixel per logical pixel. On the cocoa platform
+  // a grab comes back at the screen's backing scale unless QT_SCALE_FACTOR
+  // cancels it (ScreenshotGenerator::SetUpTestSuite), and a 2x image would
+  // double every published picture while keeping its manifest dimensions.
+  if (image.devicePixelRatio() != 1.0)
+    return "FAILED: devicePixelRatio is not 1";
 
   if (AlreadyHolds(path, image)) {
     std::error_code error;

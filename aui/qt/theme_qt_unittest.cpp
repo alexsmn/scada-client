@@ -118,6 +118,25 @@ TEST(ThemeQtTest, StyleSheetIsTokenDriven) {
   EXPECT_NE(BuildThemeStyleSheet(light), sheet);
 }
 
+// Under the native macOS style the sheet leaves check boxes to the platform:
+// its indicator is drawn by AppKit under the appearance ApplyTheme pins, and a
+// rule would replace the native box with the flat Fusion fix. The
+// destructive-action rule stays either way.
+TEST(ThemeQtTest, NativeIndicatorsDropOnlyTheIndicatorRule) {
+  for (Theme theme : {Theme::kDark, Theme::kLight, Theme::kHighContrast}) {
+    const ThemeTokens& tokens = GetThemeTokens(theme);
+    EXPECT_TRUE(BuildThemeStyleSheet(tokens).contains(
+        QLatin1String("::indicator:unchecked")));
+
+    const QString native =
+        BuildThemeStyleSheet(tokens, /*native_indicators=*/true);
+    EXPECT_FALSE(native.contains(QLatin1String("indicator")))
+        << ThemeToString(theme).toStdString();
+    EXPECT_TRUE(native.contains(QLatin1String("role=\"danger\"")));
+    EXPECT_TRUE(native.contains(tokens.bad.name()));
+  }
+}
+
 // Regression guard for the native look and feel (backlog P6.2): the generated
 // sheet must not restyle widgets the platform style already draws. Each of
 // these selectors was removed for a reason recorded in theme_qt.cpp — a

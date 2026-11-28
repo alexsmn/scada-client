@@ -126,6 +126,15 @@ class BaseMainWindow : protected MainWindowContext,
 
   static void SetHideForTesting(bool hide = true) { g_hide_for_testing = hide; }
 
+  // Makes a new window's default bounds (3/4 of the desktop, centred) come
+  // from a desktop of this size at the origin instead of the screen it opens
+  // on, so a test or capture does not depend on the host's display. 0x0
+  // restores the screen.
+  static void SetDesktopSizeForTesting(int width, int height) {
+    g_desktop_width_for_testing = width;
+    g_desktop_height_for_testing = height;
+  }
+
  protected:
   void AttachViewManager(ViewManager& view_manager);
   void Init(ViewManager& view_manager);
@@ -155,6 +164,8 @@ class BaseMainWindow : protected MainWindowContext,
   std::unique_ptr<scada::aui::MenuModel> tab_popup_menu_;
 
   static bool g_hide_for_testing;
+  static int g_desktop_width_for_testing;
+  static int g_desktop_height_for_testing;
 
  private:
   void SetActiveView(OpenedView* view);

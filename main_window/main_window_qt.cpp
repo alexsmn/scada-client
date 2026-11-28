@@ -76,13 +76,16 @@
 
 namespace {
 
-QRect GetDefaultBounds(const QWidget* window) {
+QRect GetDefaultBounds(const QWidget* window,
+                       const QSize& desktop_for_testing) {
   QScreen* screen =
       window ? window->screen() : QGuiApplication::primaryScreen();
   if (!screen)
     screen = QGuiApplication::primaryScreen();
-  const QRect desktop_bounds =
-      screen ? screen->availableGeometry() : QRect{0, 0, 1024, 768};
+  const QRect desktop_bounds = !desktop_for_testing.isEmpty()
+                                   ? QRect{QPoint{}, desktop_for_testing}
+                               : screen ? screen->availableGeometry()
+                                        : QRect{0, 0, 1024, 768};
   return {desktop_bounds.left() + desktop_bounds.width() / 8,
           desktop_bounds.top() + desktop_bounds.height() / 8,
           desktop_bounds.width() * 3 / 4, desktop_bounds.height() * 3 / 4};
@@ -207,7 +210,10 @@ MainWindow::MainWindow(MainWindowContext&& context)
     : BaseMainWindow{std::move(context), dialog_service_} {
   const MainWindowDef& prefs = GetPrefs();
 
-  setGeometry(prefs.bounds.isNull() ? GetDefaultBounds(this) : prefs.bounds);
+  setGeometry(prefs.bounds.isNull()
+                  ? GetDefaultBounds(this, QSize{g_desktop_width_for_testing,
+                                                 g_desktop_height_for_testing})
+                  : prefs.bounds);
 
   dialog_service_.parent_widget = this;
 

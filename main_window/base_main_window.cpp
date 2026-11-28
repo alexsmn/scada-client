@@ -26,6 +26,8 @@
 #endif
 
 bool BaseMainWindow::g_hide_for_testing = false;
+int BaseMainWindow::g_desktop_width_for_testing = 0;
+int BaseMainWindow::g_desktop_height_for_testing = 0;
 
 namespace {
 
