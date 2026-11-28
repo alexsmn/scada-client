@@ -327,12 +327,13 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // capture child-widget content (see commit history).
   MainWindow::SetHideForTesting();
   // A main window's default size is 3/4 of the desktop it opens on. Offscreen
-  // that is the 1920x1080 screen build-support/qt_offscreen_platform.json
-  // describes; on cocoa it would be the host's display — at the 1x scale
-  // factor, its full pixel size — so favorites, files and settings came out up
-  // to three times their tracked size (2026-11-28). Pin the same desktop
-  // everywhere.
-  MainWindow::SetDesktopSizeForTesting(1920, 1080);
+  // that is the plugin's built-in 800x800 screen — this target is not given
+  // build-support/qt_offscreen_platform.json, measured 2026-11-28 — and the
+  // tracked sizes (settings.png's 1176x572) come from it. On cocoa it would be
+  // the host's display, at the 1x scale factor its full pixel size, so
+  // favorites, files and settings came out up to three times their tracked
+  // size. Pin the offscreen desktop everywhere.
+  MainWindow::SetDesktopSizeForTesting(800, 800);
 
   // Populate the address space with ns=1 instance nodes; everything
   // else (standard OPC UA / SCADA tree) was already built in code by
