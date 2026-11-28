@@ -10,42 +10,12 @@ Licensed under GPL-3.0 (see `LICENSE`).
 
 ## Repository Structure
 
-```
-scada-client/
-├── app/                    # Application entry point (qt/ subdir)
-│   ├── qt/                 # Qt desktop application main()
-│   ├── client_application.h/.cpp  # Core application orchestrator
-│   └── ...
-├── aui/                    # Abstract UI layer (platform-agnostic models)
-│   ├── models/             # Grid, tree, table data models
-│   ├── qt/                 # Qt-specific UI implementations
-│   └── test/
-├── base/                   # Foundation utilities (command line, blinker, JSON, filesystem)
-├── clipboard/              # Clipboard and node serialization
-├── modules/                # 45 feature modules: events, graph, table, watch, write,
-│                           #   configuration, favorites, filesystem, login, print,
-│                           #   settings, modus + vidicon (Qt/Windows only), ...
-├── controller/             # MVC controller layer, view management, command registry
-│   └── test/
-├── core/                   # Core module: command registries, tracer, progress host
-├── main_window/            # Main window management and page/view lifecycle
-├── profile/                # User profiles, window definitions, page layouts
-├── properties/             # Property management and dialogs
-├── services/               # Shared services (speech, task management, telemetry)
-├── timed_data/             # Time-series data service
-├── web/                    # Web component
-├── res/                    # Resources and settings
-├── test/                   # Integration tests and display tester
-├── screenshots/            # Doc screenshot gallery + image_manifest.json
-├── .github/workflows/      # CI: ci.yml (cppcheck + build matrix; see CI/CD below)
-├── .cppcheck-suppressions  # This product's own cppcheck suppressions
-├── CMakeLists.txt          # Root CMake build file
-├── aui/client_module.cmake # Custom CMake helpers for `_qt` target creation (aui-owned)
-├── app/qt/client_ru.ts     # The whole Russian catalog; the only .ts that ships
-├── app/client_icon.rc      # Windows resource script: the app icon, nothing else
-├── resources/              # Command ids (common_resources.h) + icon-strip paths
-└── client_utils.cpp/.h     # Global utility functions
-```
+Each module with UI keeps toolkit-free model code in its root and the Qt
+implementation in a `qt/` subdirectory. `aui/` is the abstract UI layer and owns
+`aui/client_module.cmake`; `modules/` holds the feature modules (`modus` and
+`vidicon` are Qt/Windows only); `app/qt/client_ru.ts` is the whole Russian
+catalog and the only `.ts` that ships. The annotated tree is in
+`CLAUDE.reference.md`.
 
 **The client backlog is not in this repo.** It is the superproject's one
 `tasks.md` at `/scada/tasks.md`, **Client** section. Do not re-create
@@ -225,74 +195,39 @@ and the code is worse than no doc.
 Client diagrams live in the superproject's `docs/diagrams/`, prefixed
 `client-`. Paths are relative to the superproject root.
 
-| File | Renders to | Used in |
-|---|---|---|
-| `docs/diagrams/client-use-cases.puml` | `client-use-cases.svg` | `docs/client/requirements.md` §2 (use cases) |
-| `docs/diagrams/client-architecture-layers.puml` | `client-architecture-layers.svg` | `docs/client/design.md` §3 (component overview) |
-| `docs/diagrams/client-module-graph.puml` | `client-module-graph.svg` | `docs/client/design.md` §3.6 (domain modules) |
-| `docs/diagrams/client-bootstrap-sequence.puml` | `client-bootstrap-sequence.svg` | `docs/client/design.md` §3.1 (startup sequence) |
-| `docs/diagrams/client-opcua-discovery-flow.puml` | `client-opcua-discovery-flow.svg` | `docs/client/opcua-client-interop.md` |
-
-**To update a diagram:** edit the `.puml`, regenerate, **look at a rendered
-PNG** before committing, and commit `.puml` and `.svg` together.
+The five diagrams and the doc section each one illustrates are named in "When
+to update the docs" above. To update one: edit the `.puml`, regenerate, **look
+at a rendered PNG** before committing, and commit `.puml` and `.svg` together.
 
 ```bash
 plantuml -tsvg docs/diagrams/client-<name>.puml
 plantuml -tpng docs/diagrams/client-<name>.puml -o /tmp   # to look at
 ```
 
-Start every diagram with `!include _style.puml` (house style: superproject
-`CLAUDE.md`, "PlantUML house style"); colour with `:text; <<$tier>>` after the
-semicolon; no `<style>` stereotype blocks; no trailing `' comment` on a
-`!$var` line; end with a newline. A new diagram is referenced from
-`docs/client/design.md` as `![alt](../diagrams/client-<name>.svg)` with a
-"Source: …" caption, and added to the table above.
+Start every diagram with `!include _style.puml`; the house style and its
+gotchas are the superproject's (`.claude/rules/plantuml.md`). A new diagram is
+referenced from `docs/client/design.md` as `![alt](../diagrams/client-<name>.svg)`
+with a "Source: …" caption.
 
 ## Build System
 
 ### CMake (Primary — Cross-Platform)
 
-Hierarchical CMake; each module directory has its own `CMakeLists.txt`.
-
-**CMake Presets:**
-
 `CMakePresets.json` is self-contained and carries the same preset names as every other product in the tree (ADR 0011). Machine-specific settings go in `.scada-local.cmake` beside `build-support/`, never in a per-repo `CMakeUserPresets.json`.
-
-| Type | Preset | Description |
-| ---- | ------ | ----------- |
-| Configure | `ninja` | Ninja Multi-Config, vcpkg toolchain |
-| Build | `debug` / `release` / `relwithdebinfo` | |
-| Test | `test-debug` / `test-release` | |
 
 ```bash
 cmake --preset ninja                        # Configure (once)
-cmake --build --preset release              # Build (Release)
-cmake --build --preset relwithdebinfo       # Build (RelWithDebInfo)
-cmake --build --preset debug                # Build (Debug)
-ctest --preset test-release                 # Test (Release)
-ctest --preset test-debug                   # Test (Debug)
+cmake --build --preset release              # or: relwithdebinfo, debug
+ctest --preset test-release                 # or: test-debug
 ```
 
 ### Custom CMake Module System
 
-`aui/client_module.cmake` (owned by aui; the client gets it via `find_package(ScadaClientAui)`) creates one Qt target per module, `<name>_qt`:
-
-- `client_module(name)` — Creates the Qt library target
-- `client_module_sources(name PUBLIC|PRIVATE dirs...)` — Adds sources from directories (auto-includes the `dir/qt/` subdir)
-- `client_module_link_libraries(name PUBLIC|PRIVATE libs...)` — Links libraries, auto-resolving `_qt` suffixed targets
-- `client_module_include_directories(name PUBLIC|PRIVATE dirs...)` — Adds include directories
-
-Qt targets get `AUTOMOC`, `AUTOUIC`, `AUTORCC` and `.ts` processing automatically.
+`aui/client_module.cmake` (owned by aui; the client gets it via `find_package(ScadaClientAui)`) creates one Qt target per module, `<name>_qt`, through `client_module()` and its `client_module_sources` / `_link_libraries` / `_include_directories` companions. `client_module_sources` auto-includes the `dir/qt/` subdir, and `client_module_link_libraries` resolves `_qt`-suffixed targets. Qt targets get `AUTOMOC`, `AUTOUIC`, `AUTORCC` and `.ts` processing automatically.
 
 ### Key Dependencies
 
-Managed via `vcpkg.json` manifest:
-
-- **Qt 6** — `qtbase` (Widgets, PrintSupport), `qttools` (LinguistTools), `qtactiveqt` (Windows)
-- **Boost** — `boost-asio`, `boost-beast`, `boost-signals2`, `boost-locale`, `boost-range`, `boost-algorithm`
-- **Google Test** — `gtest`
-
-Not managed by vcpkg:
+`vcpkg.json` is the list (Qt 6, Boost, GoogleTest). Not managed by vcpkg:
 
 - **OPC UA SDK** — the `opcuapp` product at `third_party/opcuapp`, resolved by
   name through `scada_find_products`, not by path
@@ -370,17 +305,8 @@ and reproduce CI with the pinned version (`ubuntu-latest` is `ubuntu:24.04`).
 
 ## Architecture
 
-### Module-Based MVC with Dependency Injection
-
-Modular MVC with explicit context-based dependency injection.
-
-**Bootstrap flow:**
-```
-main() → AppInit → ClientApplication → [CoreModule, EventModule, MainWindowModule, ...]
-```
-
-**Core pattern — Context structs for DI:**
-
+Modular MVC with explicit context-based dependency injection:
+`main() → AppInit → ClientApplication → [CoreModule, EventModule, MainWindowModule, ...]`.
 Each module defines a `*Context` struct and privately inherits from it:
 
 ```cpp
@@ -398,45 +324,11 @@ class EventModule : private EventModuleContext {
 };
 ```
 
-### Key Subsystems
-
-| Subsystem | Entry Point | Responsibility |
-|-----------|-------------|----------------|
-| `ClientApplication` | `app/client_application.h` | Top-level orchestrator; owns all modules |
-| `CoreModule` | `core/core_module.h` | Command registries, tracer, progress host |
-| `MainWindowModule` | `main_window/` | Window lifecycle, view management, page navigation |
-| `EventModule` | `modules/events/event_module.h` | Event fetching, journaling, local events |
-| `ControllerRegistry` | `controller/controller_registry.h` | Maps command IDs to controller factories |
-| `Profile` | `profile/profile.h` | User preferences, window layouts, page definitions |
-| `NodeService` | via factory | Device/node browsing and monitoring |
-| `TimedDataService` | via factory | Historical and real-time time-series data |
-| `TaskManager` | `services/` | Async task execution and progress |
-
-### Data Service Backends
-
-Three pluggable backends registered via `REGISTER_DATA_SERVICES` macro:
-
-- **Scada** ("Telecontrol") — Default, connects to `localhost`
-- **OPC UA** — Standard industrial protocol, `opc.tcp://localhost:4840`
-- **Vidicon** — Custom protocol, connects to `localhost`
-
-### Controller Registration
-
-Controllers are registered statically via macros:
-
-```cpp
-REGISTER_CONTROLLER(MyController, my_window_info);
-```
-
-Or dynamically via `ControllerRegistry::AddControllerFactory()`.
-
-### Platform Abstraction
-
-Each module that has UI splits code into:
-- **Shared model code** — in the module root directory, free of any widget toolkit
-- **`qt/` subdirectory** — Qt-specific implementation
-
-`aui_qt` publishes the `UI_QT` define. Keep new model code on the toolkit-free side so it stays unit-testable without a `QApplication`.
+Three data-service back-ends register through `REGISTER_DATA_SERVICES`: Scada
+("Telecontrol", the default), OPC UA and Vidicon. `aui_qt` publishes the `UI_QT`
+define; keep new model code on the toolkit-free side so it stays unit-testable
+without a `QApplication`. The subsystem table is in `CLAUDE.reference.md`; the
+rules that follow from this shape are "Key Patterns" at the end.
 
 ## Coding Conventions
 
@@ -473,36 +365,20 @@ Ordered as: project headers, then third-party/standard headers, separated by bla
 
 ### Modern C++ (C++23)
 
-The client builds at **C++23** (`scada_product_base()`'s default). Use smart
-pointers (no raw `new`/`delete`); designated initializers for context structs
-(`.field_ = value`); `std::optional<T>`; `std::string_view` for non-owning
-string parameters; `std::ranges`/`std::views`; structured bindings;
-`[[nodiscard]]` on functions returning promises/important values; `= delete`
-for non-copyable classes; `std::function` callbacks; `std::bind_front`;
-`explicit Module(Context&& context)`; `std::chrono_literals` (`1min`).
+The client builds at **C++23** (`scada_product_base()`'s default). Designated
+initializers for context structs (`.field_ = value`); `[[nodiscard]]` on
+functions returning promises; no raw `new`/`delete`. Singleton-like modules are
+stored in `std::stack<std::shared_ptr<void>> singletons_` for ordered
+destruction, and destructors reset members in dependency-safe order.
 
-### Memory Management
+### Error Handling and Concurrency
 
-- Owned resources use `std::unique_ptr`
-- Shared resources use `std::shared_ptr`
-- Singleton-like modules stored in `std::stack<std::shared_ptr<void>> singletons_` for ordered destruction
-- Destructor resets members in dependency-safe order
-
-### Error Handling
-
-- Async operations use coroutine bodies; legacy/public boundaries may still
-  return `promise<T>` from `scada-core`.
-- Exceptions for fatal errors (`std::runtime_error`)
-- Local event system (`LocalEvents`) for user-visible errors/warnings
-
-### Concurrency
-
-- `boost::asio::io_context` for async I/O
-- `Executor` abstraction for task scheduling
-- Public and module-crossing async APIs may keep returning `promise<T>`, but
-  client implementation code is coroutine-first.
-- Use `AwaitPromise(...)` and `ToPromise(...)` only at legacy boundaries
+- Client implementation code is coroutine-first. Public and module-crossing
+  async APIs may keep returning `promise<T>` from `scada-core`; use
+  `AwaitPromise(...)` and `ToPromise(...)` only at those legacy boundaries
   instead of adding `.then()` chains.
+- Exceptions for fatal errors (`std::runtime_error`); the local event system
+  (`LocalEvents`) for user-visible errors and warnings.
 
 ### Localization
 
@@ -555,61 +431,32 @@ for non-copyable classes; `std::function` callbacks; `std::bind_front`;
 
 ## Testing
 
-### Test Framework
-
-Unit tests are `*_unittest.cpp`, alongside the code they test, run with CTest.
-
-### Test Locations (examples)
-
-- `app/client_application_unittest.cpp`
-- `modules/table/table_model_unittest.cpp`
-- `modules/events/event_table_model_unittest.cpp`
-- `main_window/main_window_unittest.cpp`
-- `profile/page_layout_unittest.cpp`
-
-### Reusable Test Helpers
+Unit tests are `*_unittest.cpp`, alongside the code they test, run with
+`ctest --preset test-release` (or `test-debug`).
 
 Put reusable test helpers — shared fakes, fixture bases, mock-factory
 functions, test-only utilities used by more than one module — under
 `client/test/`. When a helper starts getting copy-pasted across modules, move
 it there and link the module's test target against it.
 
-### Running Tests
-
-```bash
-ctest --preset test-release                 # Release
-ctest --preset test-debug                   # Debug
-```
-
 ## Command-Line Switches
 
-Logging-related switches (pass as `--switch-name`):
-
-- `verbose-logging`
-- `log-service-read`
-- `log-service-browse`
-- `log-service-history`
-- `log-service-event`
-- `log-service-model-change-event`
-- `log-service-node-semantics-change-event`
+`docs/client/command-line.md` lists them, including the `--log-service-*`
+family and `--verbose-logging`.
 
 ## Key Patterns for AI Assistants
 
 1. **New modules** follow the Context + private inheritance pattern: a `*Context` struct, privately inherited, `Context&&` in the constructor.
 2. **New UI components** keep toolkit-specific code in a `qt/` subdirectory; shared logic in the module root. Use `client_module()` in CMake.
 3. **New controllers** are registered via `REGISTER_CONTROLLER(ControllerClass, window_info)` or through `ControllerRegistry`.
-4. **Tests** go alongside source as `*_unittest.cpp` files.
-5. **Member variables** always end with a trailing underscore.
-6. **Headers** always use `#pragma once`.
-7. **Dependencies** between modules are explicit through Context struct fields — avoid hidden globals.
-8. **Destruction order matters** — `ClientApplication::~ClientApplication()` resets members in dependency order; follow it when adding modules.
-9. **Conditional compilation** — `#if defined(UI_QT)` for code needing the Qt UI config; `#if defined(_WIN32)` for Windows-only code such as the Modus/Vidicon ActiveX paths.
-10. **Async code** keeps `promise<T>` at public/module boundaries; new or touched implementation code uses coroutine bodies with `co_await`. `AwaitPromise(...)` awaits legacy promises, `ToPromise(...)` only at compatibility boundaries; no new `.then()` chains.
-11. **Modus/Vidicon ActiveX parameter names** — Never rename OLESTR parameter names in `modules/modus/` (e.g., `"ключ_привязки"`, `"положение"`, `"уставки"`); they are the external Vidicon ActiveX protocol interface.
-12. **Add a regression unit test for every fixed bug** — one that fails against the pre-fix code. If it would need a major redesign (new mock layer, restructuring the class, splitting a module), confirm scope with the user first; prefer a targeted test on existing seams.
-13. **`aui/` is slated for extraction into its own repository.** Never add
-    includes of client-repo headers (`profile/`, `resources/`, `ui/`,
-    `modules/`, `main_window/`, …) or scada-common dependencies inside
-    `aui/` — invert the dependency instead. Allowed dependencies:
-    `scada_base`, `graph_qt`, `view_manager_qt`, Qt — see
-    `docs/client/aui-extraction.md`.
+4. **Dependencies** between modules are explicit through Context struct fields — avoid hidden globals.
+5. **Destruction order matters** — `ClientApplication::~ClientApplication()` resets members in dependency order; follow it when adding modules.
+6. **Conditional compilation** — `#if defined(UI_QT)` for code needing the Qt UI config; `#if defined(_WIN32)` for Windows-only code such as the Modus/Vidicon ActiveX paths.
+7. **Modus/Vidicon ActiveX parameter names** — Never rename OLESTR parameter names in `modules/modus/` (e.g., `"ключ_привязки"`, `"положение"`, `"уставки"`); they are the external Vidicon ActiveX protocol interface.
+8. **Add a regression unit test for every fixed bug** — one that fails against the pre-fix code. If it would need a major redesign (new mock layer, restructuring the class, splitting a module), confirm scope with the user first; prefer a targeted test on existing seams.
+9. **`aui/` is slated for extraction into its own repository.** Never add
+   includes of client-repo headers (`profile/`, `resources/`, `ui/`,
+   `modules/`, `main_window/`, …) or scada-common dependencies inside
+   `aui/` — invert the dependency instead. Allowed dependencies:
+   `scada_base`, `graph_qt`, `view_manager_qt`, Qt — see
+   `docs/client/aui-extraction.md`.
