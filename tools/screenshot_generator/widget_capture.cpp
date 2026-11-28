@@ -1,6 +1,7 @@
 #include "widget_capture.h"
 
 #include "capture_writer.h"
+#include "screenshot_appearance.h"
 #include "screenshot_config.h"
 #include "screenshot_output.h"
 #include "screenshot_wait.h"
@@ -12,6 +13,7 @@
 #include <QApplication>
 #include <QDockWidget>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QImage>
 #include <QLayout>
 #include <QMainWindow>
@@ -73,6 +75,26 @@ QPixmap GrabWhenSettled(QWidget* widget) {
 
   QElapsedTimer elapsed;
   elapsed.start();
+
+  // On cocoa an inactive window draws its default button and focus ring
+  // without the accent, so whether a dialog's «OK» was blue depended on
+  // whether the host had focus elsewhere during the run (2026-11-28). Bring
+  // the captured window forward first. Popups (menus) are left alone: they
+  // show over the active window and must not take it.
+  if (QGuiApplication::platformName() == QStringLiteral("cocoa")) {
+    QWidget* window = widget->window();
+    if (window->isVisible() && !(window->windowFlags() & Qt::Popup)) {
+      sg::ActivateApplicationForCapture();
+      window->raise();
+      window->activateWindow();
+      QElapsedTimer activation;
+      activation.start();
+      while (QApplication::activeWindow() != window &&
+             activation.elapsed() < 1000) {
+        sg::PumpEventLoopFor(std::chrono::milliseconds{20});
+      }
+    }
+  }
 
   QPixmap pixmap;
   const sg::SettleResult result = sg::RunSettleLoop(

@@ -4,6 +4,12 @@
 
 namespace scada::screenshot_generator {
 
+void ActivateApplicationForCapture() {
+  @autoreleasepool {
+    [NSApp activate];
+  }
+}
+
 double MainScreenBackingScale() {
   @autoreleasepool {
     NSScreen* screen = [NSScreen mainScreen];
