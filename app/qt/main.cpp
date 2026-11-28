@@ -206,6 +206,11 @@ int main(int argc, char* argv[]) {
             [] {
               return ReadConnectionDefinitions(*CreateUserSettingsStore());
             },
+        .write_connections_ =
+            [](const std::vector<ConnectionDefinition>& definitions) {
+              WriteConnectionDefinitions(*CreateUserSettingsStore(),
+                                         definitions);
+            },
         .connection_security_ =
             [](const ConnectionDefinition& definition) {
               return MakeClientSecuritySettings(definition.security_mode);

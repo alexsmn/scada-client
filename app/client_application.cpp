@@ -2,16 +2,19 @@
 
 #include "administration/administration_module.h"
 #include "aui/dialog_service.h"
+#include "aui/prompt_dialog.h"
 #include "aui/qt/dialog_service_impl_qt.h"
 #include "aui/translation.h"
 #include "base/any_executor.h"
 #include "base/blinker.h"
 #include "base/boost_log.h"
 #include "base/program_options.h"
+#include "base/u16format.h"
 #include "common/audit.h"
 #include "common/master_data_services.h"
 #include "common/routing_data_services.h"
 #include "configuration/tree/node_service_tree_impl.h"
+#include "controller/command_registry.h"
 #include "controller/command_ui_registry.h"
 #include "controller/controller_factory_impl.h"
 #include "controller/controller_registry.h"
@@ -36,6 +39,7 @@
 #include "model/node_id_util.h"
 #include "model/security_node_ids.h"
 #include "modules/limits/limits_module.h"
+#include "modules/login/connections_dialog.h"
 #include "modules/node_service_progress_tracker/node_service_progress_tracker.h"
 #include "modules/write/write_module.h"
 #include "modules/write/write_service_impl.h"
@@ -645,6 +649,7 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   CreateUserServices(ctx);
   CreateFeatureComponents(ctx);
   RunModuleConfigurator(ctx);
+  RegisterConnectionsCommand();
   CreateMainWindow(ctx);
 
   // TODO: Move selection command registry out of `MainWindowModule`.
@@ -654,6 +659,33 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   filesystem_component_->StartUp();
   StartOtherConnections();
   co_return;
+}
+
+void ClientApplication::RegisterConnectionsCommand() {
+  if (!write_connections_ || !read_connections_)
+    return;
+  core_module_->global_commands().AddCommand(BasicCommand<GlobalCommandContext>{
+      .command_id = ID_CONNECTIONS,
+      .title = Translate("Connections..."),
+      .execute_handler = [this](const GlobalCommandContext&) {
+        CoSpawn(executor_, [this] { return EditConnectionsAsync(); });
+      }});
+  if (!connections_menu_item_added_) {
+    ui_command_registry_->AddMenuItem({.menu_id = MainMenuId::Settings,
+                                       .order = 410,
+                                       .command_id = ID_CONNECTIONS});
+    connections_menu_item_added_ = true;
+  }
+}
+
+Awaitable<void> ClientApplication::EditConnectionsAsync() {
+  std::optional<std::vector<ConnectionDefinition>> edited =
+      co_await RunConnectionsDialog(GetSessionEndDialogService(),
+                                    read_connections_());
+  if (!edited)
+    co_return;
+  write_connections_(*edited);
+  StartOtherConnections();
 }
 
 void ClientApplication::StartOtherConnections() {
@@ -682,7 +714,17 @@ void ClientApplication::StartOtherConnections() {
                 return std::nullopt;
               return services;
             },
-            .security_settings_ = connection_security_});
+            .security_settings_ = connection_security_,
+            // Decision C: a password is asked for at each sign-in, never
+            // kept on disk.
+            .ask_password_ =
+                [this](const ConnectionDefinition& definition) {
+                  return RunPasswordDialog(
+                      GetSessionEndDialogService(),
+                      u16format(Translate("Password for {} on {}:"),
+                                definition.user_name, definition.display_name),
+                      Translate("Connect to Server"));
+                }});
   }
   LOG_INFO(*logger_) << "Connecting to other servers"
                      << LOG_TAG("Count", definitions.size());
@@ -935,7 +977,20 @@ void ClientApplication::CreateMainWindow(const PostLoginContext& ctx) {
           .opened_view_commands_ = *opened_view_command_registry_,
           .controller_factory_ = std::bind_front(
               &ControllerFactoryImpl::CreateController, controller_factory),
-          .selection_panel_registry_ = selection_panel_registry_.get()});
+          .selection_panel_registry_ = selection_panel_registry_.get(),
+          .other_servers_ =
+              [this] {
+                SessionStatusProvider::OtherServers others;
+                if (!connection_manager_)
+                  return others;
+                for (const ConnectionManager::State& state :
+                     connection_manager_->states()) {
+                  ++others.total;
+                  if (state.connected)
+                    ++others.connected;
+                }
+                return others;
+              }});
   shutdown_stack_.Push([this] { main_window_module_.reset(); });
 }
 

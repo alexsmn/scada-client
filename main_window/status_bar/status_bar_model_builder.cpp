@@ -77,7 +77,7 @@ std::shared_ptr<scada::aui::StatusBarModel> StatusBarModelBuilder::Build() {
   // Connection state and pings.
 
   auto session_status_provider = std::make_shared<SessionStatusProvider>(
-      executor_, session_service_, local_events_);
+      executor_, session_service_, local_events_, other_servers_);
 
   int connection_pane_index =
       model->AddPane({.text_provider = std::bind_front(

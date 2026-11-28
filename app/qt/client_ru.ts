@@ -636,6 +636,59 @@
         <source>Sign and encrypt</source>
         <translation>Подпись и шифрование</translation>
     </message>
+    <!-- services/connection_manager.h: the Connections dialog, its password prompt and the status bar's server count -->
+    <message>
+        <source>Connections...</source>
+        <translation>Подключения...</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Подключения</translation>
+    </message>
+    <message>
+        <source>Servers to connect to besides the one you sign in to. Each appears as a root in the Nodes pane once it is connected.</source>
+        <translation>Серверы, к которым Клиент подключается помимо того, к которому выполнен вход. Каждый из них появляется отдельным корнем в панели «Узлы», когда подключится.</translation>
+    </message>
+    <message>
+        <source>Server URI</source>
+        <translation>URI сервера</translation>
+    </message>
+    <message>
+        <source>Endpoint</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>Безопасность</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Every connection needs an endpoint and a server URI.</source>
+        <translation>У каждого подключения должны быть адрес и URI сервера.</translation>
+    </message>
+    <message>
+        <source>Two connections have the server URI {}.</source>
+        <translation>URI сервера {} задан у двух подключений.</translation>
+    </message>
+    <message>
+        <source>Password for {} on {}:</source>
+        <translation>Пароль пользователя {} на сервере {}:</translation>
+    </message>
+    <message>
+        <source>Connect to Server</source>
+        <translation>Подключение к серверу</translation>
+    </message>
+    <message>
+        <source>{}, {} of {} servers</source>
+        <translation>{}, серверов: {} из {}</translation>
+    </message>
     <!-- modules/events/event_table_model.cpp (journal alarm surface) -->
     <message>
         <source>— pending —</source>

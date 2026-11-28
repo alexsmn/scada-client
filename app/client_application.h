@@ -13,8 +13,8 @@
 #include "scada/co_result.h"
 #include "scada/data_services_factory.h"
 #include "scada/node_id.h"
-#include "scada/session_service.h"
 #include "scada/services.h"
+#include "scada/session_service.h"
 #include "scada/status.h"
 #include "scada/string.h"
 #include "services/display_selection_registry.h"
@@ -129,6 +129,9 @@ struct ClientApplicationContext {
   // none. `connection_security_` gives each its security; null signs in with
   // the definition's mode and no certificate.
   std::function<std::vector<ConnectionDefinition>()> read_connections_;
+  // Saves the list the Connections dialog edited; null hides the dialog.
+  std::function<void(const std::vector<ConnectionDefinition>&)>
+      write_connections_;
   std::function<scada::SessionSecuritySettings(const ConnectionDefinition&)>
       connection_security_;
 
@@ -219,6 +222,13 @@ class ClientApplication : private ClientApplicationContext {
   // Connects the servers `read_connections_` lists besides the primary, in
   // the background; their roots and nodes appear as they sign in.
   void StartOtherConnections();
+
+  // Adds Settings → Connections... for this session's main window.
+  void RegisterConnectionsCommand();
+
+  // Shows the Connections dialog and, when it is accepted, saves the list and
+  // connects to what it names.
+  Awaitable<void> EditConnectionsAsync();
 
   // Creates `profile_` and fills it from exactly ONE source: the server's copy
   // when it carries a Qt section; a fresh default when the server answers for
@@ -359,6 +369,8 @@ class ClientApplication : private ClientApplicationContext {
   // nodes their local indexes) across sign-outs. Declared after the router,
   // which it unregisters from as it is destroyed.
   std::unique_ptr<ConnectionManager> connection_manager_;
+  // The Settings menu item is the application's; the command, each session's.
+  bool connections_menu_item_added_ = false;
 
   // The signed-in session, wrapped so that `IsScada()` answers whether the
   // server is ours. Set at login, decided at the top of PostLoginAsync, before

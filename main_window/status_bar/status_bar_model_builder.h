@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/any_executor.h"
+#include "main_window/status_bar/session_status_provider.h"
 
 #include <memory>
 
@@ -31,4 +32,6 @@ struct StatusBarModelBuilder {
   Profile& profile_;
   FrameCaptureRegistry& frame_capture_registry_;
   DisplaySelectionRegistry& display_selection_registry_;
+  // The servers besides the primary, for the connection cell; null when none.
+  SessionStatusProvider::OtherServersProvider other_servers_;
 };

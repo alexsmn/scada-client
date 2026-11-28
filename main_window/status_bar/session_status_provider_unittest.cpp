@@ -111,4 +111,21 @@ TEST_F(SessionStatusStallTest, DisconnectDoesNotReportRecovery) {
   EXPECT_EQ(provider_.GetPingColor(), std::nullopt);
 }
 
+TEST_F(SessionStatusStallTest, OneServerSaysOnlyItsState) {
+  SetSession(true, kHealthy);
+  EXPECT_EQ(provider_.GetConnectionStateText(), u"Connected");
+}
+
+TEST_F(SessionStatusStallTest, OtherServersAreCountedWithThePrimary) {
+  SessionStatusProvider::OtherServers others{.connected = 1, .total = 2};
+  SessionStatusProvider provider{AnyExecutor{}, session_service_, local_events_,
+                                 [&] { return others; }};
+  SetSession(true, kHealthy);
+  EXPECT_EQ(provider.GetConnectionStateText(), u"Connected, 2 of 3 servers");
+  SetSession(false, kHealthy);
+  EXPECT_EQ(provider.GetConnectionStateText(), u"Disconnected, 1 of 3 servers");
+  others = {};
+  EXPECT_EQ(provider.GetConnectionStateText(), u"Disconnected");
+}
+
 }  // namespace

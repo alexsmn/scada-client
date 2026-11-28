@@ -504,7 +504,8 @@ MainWindowContext MainWindowModule::MakeMainWindowContext(int window_id) {
                             node_service_,
                             profile_,
                             frame_capture_registry_,
-                            display_selection_registry_}
+                            display_selection_registry_,
+                            other_servers_}
           .Build();
 
   auto connection_info_provider = [this] {

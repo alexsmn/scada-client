@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/any_executor.h"
+#include "main_window/status_bar/session_status_provider.h"
 
 #include "controller/controller_factory.h"
 #include "core/node_command_context.h"
@@ -83,6 +84,9 @@ struct MainWindowModuleContext {
   // Optional: the right dock's specialist panels. Null gives each main window
   // the Inspector alone.
   const SelectionPanelRegistry* selection_panel_registry_ = nullptr;
+  // The servers besides the primary, for the status bar; null when none
+  // (services/connection_manager.h).
+  SessionStatusProvider::OtherServersProvider other_servers_;
 };
 
 class MainWindowModule : private MainWindowModuleContext {

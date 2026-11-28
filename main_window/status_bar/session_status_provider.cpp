@@ -77,7 +77,14 @@ std::optional<scada::Duration> SessionStatusProvider::PingDelay() const {
 std::u16string SessionStatusProvider::GetConnectionStateText() const {
   scada::Duration ping_delay{};
   auto connected = session_service_.IsConnected(&ping_delay);
-  return connected ? Translate("Connected") : Translate("Disconnected");
+  std::u16string text =
+      connected ? Translate("Connected") : Translate("Disconnected");
+  const OtherServers others =
+      other_servers_ ? other_servers_() : OtherServers{};
+  if (others.total == 0)
+    return text;
+  return u16format(Translate("{}, {} of {} servers"), text,
+                   others.connected + (connected ? 1 : 0), others.total + 1);
 }
 
 std::u16string SessionStatusProvider::GetPingText() const {

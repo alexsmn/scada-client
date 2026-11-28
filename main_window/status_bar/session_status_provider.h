@@ -32,6 +32,14 @@ class SessionStatusProvider {
  public:
   using ChangeNotifier = std::function<void()>;
 
+  // How many of the servers besides the primary are connected, and how many
+  // there are (services/connection_manager.h).
+  struct OtherServers {
+    std::size_t connected = 0;
+    std::size_t total = 0;
+  };
+  using OtherServersProvider = std::function<OtherServers()>;
+
   // A ping round trip at or above this is reported as "no response". The
   // session pings once a second, so a few seconds means at least one ping went
   // unanswered rather than merely a slow link.
@@ -40,9 +48,11 @@ class SessionStatusProvider {
 
   SessionStatusProvider(const AnyExecutor executor,
                         scada::SessionService& session_service,
-                        LocalEvents& local_events)
+                        LocalEvents& local_events,
+                        OtherServersProvider other_servers = {})
       : session_service_{session_service},
         local_events_{local_events},
+        other_servers_{std::move(other_servers)},
         session_poll_timer_{executor} {}
 
   void Init(const ChangeNotifier& change_notifier);
@@ -52,6 +62,8 @@ class SessionStatusProvider {
   // than standing up an executor that can service an asio timer.
   void Poll();
 
+  // "Connected" or "Disconnected"; with servers besides the primary, also how
+  // many of all of them are connected ("Connected, 2 of 3 servers").
   std::u16string GetConnectionStateText() const;
   std::u16string GetPingText() const;
   // Severity colour for the ping cell once the round trip crosses the stall
@@ -66,6 +78,7 @@ class SessionStatusProvider {
 
   scada::SessionService& session_service_;
   LocalEvents& local_events_;
+  const OtherServersProvider other_servers_;
 
   ChangeNotifier change_notifier_;
 
