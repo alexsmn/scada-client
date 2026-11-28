@@ -18,6 +18,13 @@ void ActivateApplicationForCapture() {
   }
 }
 
+bool IsKeyWindowForCapture(void* native_view) {
+  @autoreleasepool {
+    NSView* view = (__bridge NSView*)native_view;
+    return NSApp.isActive && view && view.window && view.window.isKeyWindow;
+  }
+}
+
 double MainScreenBackingScale() {
   @autoreleasepool {
     NSScreen* screen = [NSScreen mainScreen];

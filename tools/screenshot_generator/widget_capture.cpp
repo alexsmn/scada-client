@@ -24,6 +24,7 @@
 #include <QWidget>
 
 #include <chrono>
+#include <optional>
 
 namespace {
 
@@ -60,6 +61,35 @@ void FinishRunningAnimations(QWidget* widget) {
 
 }  // namespace
 
+namespace {
+
+// How many times a capture re-activates its window and grabs again before
+// failing (GrabWhenSettled).
+constexpr int kActivationAttempts = 3;
+
+// Whether `window` is the active window of the active application — the
+// state in which cocoa draws accents and focus rings — as AppKit sees it, not
+// only as Qt does.
+bool IsActiveForGrab(const QWidget& window) {
+  return QApplication::activeWindow() == &window &&
+         scada::screenshot_generator::IsKeyWindowForCapture(
+             reinterpret_cast<void*>(window.winId()));
+}
+
+// Makes `window` the active window, waiting up to a second for cocoa to say so.
+void ActivateForGrab(QWidget& window) {
+  namespace sg = scada::screenshot_generator;
+  sg::ActivateApplicationForCapture();
+  window.raise();
+  window.activateWindow();
+  QElapsedTimer activation;
+  activation.start();
+  while (!IsActiveForGrab(window) && activation.elapsed() < 1000)
+    sg::PumpEventLoopFor(std::chrono::milliseconds{20});
+}
+
+}  // namespace
+
 // Works only because nothing in a capture animates on its own: blink phase is
 // derived from the clock (see BlinkPhaseAt) and the generator freezes the
 // clock, and Qt's own animations are jumped to their end before every frame
@@ -76,40 +106,54 @@ QPixmap GrabWhenSettled(QWidget* widget) {
   QElapsedTimer elapsed;
   elapsed.start();
 
-  // On cocoa an inactive window draws its default button and focus ring
-  // without the accent, so whether a dialog's «OK» was blue depended on
-  // whether the host had focus elsewhere during the run (2026-11-28). Bring
-  // the captured window forward first. Popups (menus) are left alone: they
-  // show over the active window and must not take it.
-  if (QGuiApplication::platformName() == QStringLiteral("cocoa")) {
-    QWidget* window = widget->window();
-    if (window->isVisible() && !(window->windowFlags() & Qt::Popup)) {
-      sg::ActivateApplicationForCapture();
-      window->raise();
-      window->activateWindow();
-      QElapsedTimer activation;
-      activation.start();
-      while (QApplication::activeWindow() != window &&
-             activation.elapsed() < 1000) {
-        sg::PumpEventLoopFor(std::chrono::milliseconds{20});
-      }
-    }
-  }
+  // On cocoa an inactive window draws its default button, its checkboxes and
+  // its focus ring without the accent — and the checkboxes are AppKit cells
+  // tinted from whether the real window is key, so no style option can fake
+  // it. A capture must therefore be taken while its window really is active,
+  // and must never be published inactive without anyone noticing: a full run
+  // while something else on the Mac took focus published grey default buttons
+  // twice (2026-11-28). So: activate, grab, check the window was still active,
+  // retry, and fail the capture by name if it never was. Popups (menus) are
+  // left alone: they show over the active window and never hold it.
+  QWidget* const window = widget->window();
+  const bool needs_active =
+      QGuiApplication::platformName() == QStringLiteral("cocoa") &&
+      window->isVisible() && window->windowType() != Qt::Popup;
 
   QPixmap pixmap;
-  const sg::SettleResult result = sg::RunSettleLoop(
-      [&] {
-        FinishRunningAnimations(widget);
-        widget->repaint();
-        pixmap = widget->grab();
-        return pixmap.toImage();
-      },
-      [] { sg::PumpEventLoopFor(sg::kFrameInterval); });
+  std::optional<sg::SettleResult> result;
+  for (int attempt = 0; attempt < kActivationAttempts; ++attempt) {
+    if (needs_active)
+      ActivateForGrab(*window);
+    result = sg::RunSettleLoop(
+        [&] {
+          FinishRunningAnimations(widget);
+          widget->repaint();
+          pixmap = widget->grab();
+          return pixmap.toImage();
+        },
+        [] { sg::PumpEventLoopFor(sg::kFrameInterval); });
+    if (!needs_active || IsActiveForGrab(*window))
+      break;
+  }
+  if (needs_active && !IsActiveForGrab(*window)) {
+    ADD_FAILURE() << "the captured window was not the active window when it "
+                     "was grabbed, in "
+                  << kActivationAttempts
+                  << " attempts: something else on this Mac keeps taking "
+                     "focus, so the capture shows inactive chrome (grey "
+                     "default buttons and checkboxes, no focus ring). "
+                     "Re-render with nothing else running on screen.";
+    // Hand back nothing rather than the inactive frame: WriteCapture refuses
+    // an empty image, so the tracked capture is left as it was instead of
+    // being overwritten with one known to be wrong.
+    return QPixmap{};
+  }
 
-  if (!result.settled) {
+  if (!result->settled) {
     ADD_FAILURE()
-        << "Widget never stopped changing over " << result.frames << " frames ("
-        << elapsed.elapsed()
+        << "Widget never stopped changing over " << result->frames
+        << " frames (" << elapsed.elapsed()
         << " ms). The capture is not reproducible: something is changing "
            "independently of the frozen fixture clock, or data is still "
            "arriving. Machine load is NOT the cause — the budget is counted "
