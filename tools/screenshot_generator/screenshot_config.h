@@ -87,6 +87,9 @@ struct ScreenshotSpec {
   // Expand every row of a tree-backed window before grabbing. A collapsed
   // tree captures its folders and hides everything the capture is about.
   bool expand = false;
+  // With `expand`, how many levels to open; 0 opens every level. A debug tree
+  // opened all the way buries its second top-level branch under the first.
+  int expand_depth = 0;
   // How much of the surrounding chrome the capture keeps.
   //
   // A pane captured bare is a rectangle of content with nothing saying what

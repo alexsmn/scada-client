@@ -29,6 +29,12 @@ project(scada-client
 
 scada_product_base()
 
+# The client's own version, for what it says about itself (the About box,
+# QApplication::applicationVersion). Not common's PROJECT_VERSION_DOTTED_STRING
+# from project.h: that is scada-common's project() version, and it is what the
+# client printed until 2026-11-28 — 2.6.11 called itself «Версия 2.6.0».
+add_compile_definitions(SCADA_CLIENT_VERSION="${PROJECT_VERSION}")
+
 # The products this one consumes. `common` and `opcuapp` are the client's own;
 # `core`, `graph_qt` and `view_manager_qt` are aui's — aui is added as a
 # subdirectory of this build, so its find_package calls read THIS directory's

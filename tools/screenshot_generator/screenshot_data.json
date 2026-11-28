@@ -484,6 +484,10 @@
       "type_definition": "analog_item",
       "base_value": -32.1,
       "properties": {
+        "limit_lolo": -38.0,
+        "limit_lo": -36.0,
+        "limit_hi": -26.0,
+        "limit_hihi": -24.0,
         "units": "Мвар",
         "SCADA.158": -40.0,
         "SCADA.159": -20.0,
@@ -557,6 +561,8 @@
       "type_definition": "analog_item",
       "base_value": 0.95,
       "properties": {
+        "limit_lolo": 0.85,
+        "limit_lo": 0.9,
         "SCADA.145": "{TS.104!INT16:30005}"
       }
     },
@@ -1662,7 +1668,7 @@
       "capture": "users-grid",
       "filename": "users-admin.png",
       "width": 740,
-      "height": 440,
+      "height": 480,
       "min_rows": 9
     },
     {
@@ -1795,7 +1801,10 @@
       "type": "Nodes",
       "filename": "object-tree.png",
       "width": 300,
-      "height": 500
+      "height": 500,
+      "expand": true,
+      "expand_depth": 1,
+      "min_rows": 6
     },
     {
       "type": "Struct",

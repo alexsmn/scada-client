@@ -245,10 +245,50 @@ TEST_F(ScreenshotGenerator, CaptureOverviewPage) {
     ASSERT_NE(struct_view, nullptr);
     ASSERT_NE(tree, nullptr);
 
+    // Give the Explorer room for its names, as the workbench window capture
+    // does: left at the page's default the dock came out ~100 px wide, so
+    // every object read «Smart Te», «Диагнос».
+    if (auto* tree_dock =
+            qobject_cast<QDockWidget*>(struct_view->view()->parentWidget())) {
+      if (auto* main = qobject_cast<QMainWindow*>(qmain))
+        main->resizeDocks({tree_dock}, {300}, Qt::Horizontal);
+      for (int i = 0; i < 10; ++i)
+        QApplication::processEvents();
+    }
+
     SelectSignalForInspector(main_window, *struct_view, *tree, executor_,
                              app_.node_service(), *qmain);
     for (int i = 0; i < 10; ++i)
       QApplication::processEvents();
+
+    // Then do what the empty trend asks — «Отметьте сигнал флажком в дереве
+    // «Объекты»» — so the hero shows a trend rather than a bare time axis.
+    // Ticked through the tree's own model, which runs the Explorer's checked
+    // handler exactly as an operator's click does. The handler adds to the
+    // ACTIVE view's contents, so the trend is activated first, as an operator
+    // working in it would have it; the empty state asserted above stays the
+    // guard for the fresh-profile landing itself.
+    OpenedView* graph_view = nullptr;
+    for (OpenedView* view : main_window.opened_views()) {
+      if (view->window_info().name == "Graph")
+        graph_view = view;
+    }
+    ASSERT_NE(graph_view, nullptr);
+    main_window.ActivateView(*graph_view);
+    QApplication::processEvents();
+    const QModelIndex inspected = tree->currentIndex();
+    ASSERT_TRUE(inspected.isValid());
+    ASSERT_TRUE(
+        tree->model()->setData(inspected, Qt::Checked, Qt::CheckStateRole));
+    EXPECT_TRUE(WaitUntil([&] { return !graph_empty_state->isVisible(); }))
+        << "ticking the selected signal did not put it on the Overview trend";
+
+    // The Inspector reads the active view's selection; hand it back to the
+    // Explorer row, which also re-waits for the card to fill.
+    SelectSignalForInspector(main_window, *struct_view, *tree, executor_,
+                             app_.node_service(), *qmain);
+    scada::screenshot_generator::PumpEventLoopFor(
+        std::chrono::milliseconds(300));
   }
 
   if (!publish_guard.ShouldPublish()) {

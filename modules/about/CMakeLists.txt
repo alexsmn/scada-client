@@ -32,6 +32,8 @@ if(TARGET client_component_about_qt_unittests)
   target_link_libraries(client_component_about_qt_unittests PRIVATE
     aui_test_qt
     client_ui_common_qt
+    # CollectAboutInfo's parameters, mocked (node_service_mock.h).
+    node_service
   )
   target_include_directories(client_component_about_qt_unittests PRIVATE
     "${_about_stamp_dir}")

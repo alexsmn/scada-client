@@ -6,7 +6,6 @@
 #include "modules/about/about_info.h"
 #include "node_service/node_ref.h"
 #include "node_service/node_service.h"
-#include "project.h"
 #include "scada/session_service.h"
 
 #include "client_build_stamp.h"
@@ -72,12 +71,13 @@ class AboutDialog : public QDialog {
     // dots are the severity ramp (iconography.md §5.4).
     //
     // `QIcon{":/….svg"}` drew NOTHING here, in every build since the mark was
-    // added: the qsvgicon icon-engine plugin is not built (client/CMakeLists.txt
-    // — qtsvg needs a full Xcode, which is what kept the client from building
-    // standalone from its export), and QIcon answers a type it has no engine
-    // for with an empty pixmap rather than an error, so the dialog reserved
-    // space for a mark it never painted. lunasvg is how every other SVG in this
-    // client reaches the screen; this one now takes the same route.
+    // added: the qsvgicon icon-engine plugin is not built
+    // (client/CMakeLists.txt — qtsvg needs a full Xcode, which is what kept the
+    // client from building standalone from its export), and QIcon answers a
+    // type it has no engine for with an empty pixmap rather than an error, so
+    // the dialog reserved space for a mark it never painted. lunasvg is how
+    // every other SVG in this client reaches the screen; this one now takes the
+    // same route.
     ui.icon->setPixmap(
         LoadSvgPixmap(":/icons/app-mark.svg", 64, devicePixelRatioF()));
 
@@ -133,16 +133,15 @@ class AboutDialog : public QDialog {
     // nothing while its marker block is present, and COPYRIGHT says so in as
     // many words: "Until it is adopted, this program is licensed under the GPL
     // alone." Widen this line when the copyright holder adopts it, not before.
-    ui.legal->setText(
-        QStringLiteral("%1<br>%2")
-            .arg(tr("© %1 <a href=\"https://%2\">%3</a>")
-                     .arg(QStringLiteral("2012–2026"),
-                          QApplication::organizationDomain(),
-                          tr("Telecontrol, Ltd.")),
-                 tr("GPL-3.0 — see LICENSE beside the program")));
+    ui.legal->setText(QStringLiteral("%1<br>%2")
+                          .arg(tr("© %1 <a href=\"https://%2\">%3</a>")
+                                   .arg(QStringLiteral("2012–2026"),
+                                        QApplication::organizationDomain(),
+                                        tr("Telecontrol, Ltd.")),
+                               tr("GPL-3.0 — see LICENSE beside the program")));
 
-    copy_button_ =
-        ui.buttonBox->addButton(tr("Copy details"), QDialogButtonBox::ActionRole);
+    copy_button_ = ui.buttonBox->addButton(tr("Copy details"),
+                                           QDialogButtonBox::ActionRole);
     connect(copy_button_, &QPushButton::clicked, this,
             &AboutDialog::CopyDetails);
 
@@ -164,9 +163,13 @@ class AboutDialog : public QDialog {
     // Every value here exists to be read out or copied, so it is selectable;
     // the long ones wrap rather than widening the dialog.
     field->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    field->setWordWrap(true);
+    field->setWordWrap(!machine_text);
     if (machine_text) {
-      // A commit hash and an endpoint are read character by character.
+      // A commit hash and an endpoint are read character by character, so
+      // they stay on one line and the fixed-size dialog widens to them. When
+      // they wrapped, the form sized the row from the label's one-line hint
+      // and the native macOS style cut the second line off: «Сборка» and
+      // «Сервер» showed the top half of their text (2026-11-28).
       field->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     }
     ui.rows->addRow(label, field);
@@ -212,9 +215,8 @@ class AboutDialog : public QDialog {
     QApplication::clipboard()->setText(ToQString(payload));
 
     copy_button_->setText(tr("Copied"));
-    QTimer::singleShot(kCopiedForMs, this, [this] {
-      copy_button_->setText(tr("Copy details"));
-    });
+    QTimer::singleShot(kCopiedForMs, this,
+                       [this] { copy_button_->setText(tr("Copy details")); });
   }
 
   const AboutInfo info_;
@@ -228,7 +230,7 @@ AboutInfo CollectAboutInfo(scada::SessionService& session_service,
                            NodeService& node_service) {
   AboutInfo info;
   info.product = ToU16String(QApplication::applicationDisplayName());
-  info.version = ToU16String(QString::fromLatin1(PROJECT_VERSION_DOTTED_STRING));
+  info.version = ToU16String(QString::fromLatin1(SCADA_CLIENT_VERSION));
 
   // Empty whenever git could not answer at build time — an export, a source
   // tarball, a container with no `.git`. Never filled in from the build clock:
@@ -240,11 +242,10 @@ AboutInfo CollectAboutInfo(scada::SessionService& session_service,
 
   // `qVersion()` rather than QT_VERSION_STR: what a fault report needs is the
   // Qt that is actually loaded, and the two differing is itself a finding.
-  info.runtime =
-      ToU16String(QStringLiteral("Qt %1 · %2 · %3")
-                      .arg(QString::fromLatin1(qVersion()),
-                           QSysInfo::prettyProductName(),
-                           QSysInfo::currentCpuArchitecture()));
+  info.runtime = ToU16String(QStringLiteral("Qt %1 · %2 · %3")
+                                 .arg(QString::fromLatin1(qVersion()),
+                                      QSysInfo::prettyProductName(),
+                                      QSysInfo::currentCpuArchitecture()));
 
   // A session exists once the client has a user id to describe — which is what
   // separates "opened from the login window" from "opened while disconnected",
@@ -255,8 +256,8 @@ AboutInfo CollectAboutInfo(scada::SessionService& session_service,
     return info;
 
   info.connected = session_service.IsConnected();
-  info.server = ToU16String(
-      QString::fromStdString(session_service.GetHostName()));
+  info.server =
+      ToU16String(QString::fromStdString(session_service.GetHostName()));
   if (!session_service.IsAnonymous()) {
     // Whatever the node service already holds. The status strip resolves the
     // same node and keeps it fetched, so this is warm in practice; when it is

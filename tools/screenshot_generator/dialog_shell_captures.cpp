@@ -38,6 +38,8 @@
 #include <QApplication>
 #include <QListWidget>
 #include <QShortcut>
+#include <QString>
+#include <QSysInfo>
 #include <gtest/gtest.h>
 
 #include <optional>
@@ -174,16 +176,28 @@ bool CaptureAboutDialog(const DialogCaptureContext& context) {
   //
   // Eagerly-shown self-owned modal; the generic grab rejects it and the dialog
   // deleteLater's itself.
-  ShowAboutDialog(context.dialog_service,
-                  AboutInfo{.product = u"Telecontrol SCADA",
-                            .version = u"2.6.0",
-                            .build_commit = u"9f3c21a",
-                            .build_date = u"2026-09-18T10:00:00+03:00",
-                            .runtime = u"Qt 6.8.2 · macOS 15.6 · arm64",
-                            .server = u"opc.tcp://sub-north.tc.local:4840",
-                            .user = u"operator1",
-                            .has_session = true,
-                            .connected = true});
+  //
+  // Version and runtime are the build's own, as CollectAboutInfo reads them:
+  // they are fixed for a given build, and a hand-typed «2.6.0 · Qt 6.8.2»
+  // went on being published beside a 2.6.11 client on Qt 6.11.3. Only the
+  // build stamp stays a sample, since it moves on every landing.
+  const std::u16string runtime =
+      QStringLiteral("Qt %1 · %2 · %3")
+          .arg(QString::fromLatin1(qVersion()), QSysInfo::prettyProductName(),
+               QSysInfo::currentCpuArchitecture())
+          .toStdU16String();
+  ShowAboutDialog(
+      context.dialog_service,
+      AboutInfo{
+          .product = u"Telecontrol SCADA",
+          .version = QStringLiteral(SCADA_CLIENT_VERSION).toStdU16String(),
+          .build_commit = u"9f3c21a",
+          .build_date = u"2026-09-18T10:00:00+03:00",
+          .runtime = runtime,
+          .server = u"opc.tcp://sub-north.tc.local:4840",
+          .user = u"operator1",
+          .has_session = true,
+          .connected = true});
   return GrabShownDialog(context);
 }
 

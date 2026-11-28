@@ -140,6 +140,16 @@ void SaveWindowScreenshot(QWidget* window,
     layout->activate();
   for (int i = 0; i < 20; ++i)
     QApplication::processEvents();
+  // On cocoa the resize before show() did not hold: favorites.png came out at
+  // 2432 px, the host display's default window width, against a 1440 spec and
+  // an 802 px minimum (2026-11-28). Drop any window state the platform applied
+  // and size the shown window again.
+  if (window->size() != QSize{spec.width, spec.height}) {
+    window->setWindowState(Qt::WindowNoState);
+    window->resize(spec.width, spec.height);
+    for (int i = 0; i < 20; ++i)
+      QApplication::processEvents();
+  }
 
   // A full-window capture is about its view, so the view's dock gets room for
   // its content. Left at its size hint, the Favorites dock came out 130 px wide
@@ -163,7 +173,6 @@ void SaveWindowScreenshot(QWidget* window,
   }
 
   QPixmap pixmap = GrabWhenSettled(window);
-
   if (!was_visible)
     window->hide();
   window->resize(previous_size);

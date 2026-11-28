@@ -13,6 +13,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QTableWidget>
 
@@ -281,6 +282,45 @@ TEST_F(DeviceParameterFormTest, PlainFieldsComeBeforeSections) {
                                 QStringLiteral("Control condition"),
                                 QStringLiteral("Backup input"),
                                 QStringLiteral("Backup channel")}));
+}
+
+// A style that lays forms out the native macOS way: fields at their size hint,
+// the form centred. What the parameter form must not inherit.
+class SizeHintFormStyle : public QProxyStyle {
+ public:
+  int styleHint(StyleHint hint,
+                const QStyleOption* option,
+                const QWidget* widget,
+                QStyleHintReturn* data) const override {
+    if (hint == SH_FormLayoutFieldGrowthPolicy)
+      return QFormLayout::FieldsStayAtSizeHint;
+    if (hint == SH_FormLayoutFormAlignment)
+      return int{Qt::AlignHCenter | Qt::AlignTop};
+    return QProxyStyle::styleHint(hint, option, widget, data);
+  }
+};
+
+// The native macOS style keeps form fields at their size hint, which left the
+// Channels page's combos 40 px wide, clipping «Нет» to «-ет» (2026-11-28). The
+// form states its own policy rather than taking the style's.
+TEST_F(DeviceParameterFormTest, FieldsTakeThePageWidthUnderAnyStyle) {
+  auto channels = std::make_unique<FakeGroup>();
+  channels->AddLeaf(u"Lock", u"No");
+  auto root = std::make_unique<FakeGroup>();
+  root->AddSection(u"Channels", std::move(channels));
+  FakeModel model{std::move(root)};
+
+  SizeHintFormStyle style;
+  DeviceParameterForm form{model, QStringLiteral("TIT.212")};
+  form.setStyle(&style);
+  for (QWidget* child : form.findChildren<QWidget*>())
+    child->setStyle(&style);
+
+  auto* form_layout = form.findChild<QFormLayout*>();
+  ASSERT_NE(form_layout, nullptr);
+  EXPECT_EQ(form_layout->fieldGrowthPolicy(),
+            QFormLayout::AllNonFixedFieldsGrow);
+  EXPECT_EQ(form_layout->formAlignment(), Qt::AlignLeft | Qt::AlignTop);
 }
 
 // UX audit 2026-11-25, item 4.1: the address map flags two signals at one

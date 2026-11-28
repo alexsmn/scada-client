@@ -178,14 +178,20 @@ bool CaptureViewSpec(const ScreenshotSpec& spec,
   // a lazy tree has only materialized its root until something expands it.
   if (spec.expand) {
     if (scada::aui::Tree* tree = FindTreeWidget(widget)) {
-      tree->expandAll();
+      const auto expand = [&] {
+        if (spec.expand_depth > 0)
+          tree->expandToDepth(spec.expand_depth - 1);
+        else
+          tree->expandAll();
+      };
+      expand();
       QApplication::processEvents();
-      // expandAll fetches the next level lazily, so each newly shown row can
+      // Expansion fetches the next level lazily, so each newly shown row can
       // start its own child browse; settle those before counting or grabbing.
       EXPECT_TRUE(
           WaitForPendingNodeLoads(context.executor, context.node_service))
           << spec.filename;
-      tree->expandAll();
+      expand();
       QApplication::processEvents();
     } else {
       ADD_FAILURE() << spec.filename << ": expand was requested but "

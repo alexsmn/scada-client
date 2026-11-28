@@ -176,6 +176,8 @@ void ScreenshotConfig::Load(const std::filesystem::path& path) {
       spec.click_object = std::string(click_object->as_string());
     if (const auto* expand = js.as_object().if_contains("expand"))
       spec.expand = expand->as_bool();
+    if (const auto* depth = js.as_object().if_contains("expand_depth"))
+      spec.expand_depth = static_cast<int>(depth->as_int64());
     if (const auto* frame = js.as_object().if_contains("frame")) {
       // A string rather than a bool, because there are three answers and the
       // two chrome levels are not "more" and "less" of one thing: a dock frame

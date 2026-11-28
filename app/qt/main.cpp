@@ -18,7 +18,6 @@
 #include "base/win/gdiplus_initializer.h"
 #endif
 #include "modules/login/login_dialog.h"
-#include "project.h"
 #include "services/atl_module.h"
 
 #ifdef _WIN32
@@ -146,7 +145,7 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationName("Telecontrol SCADA Client");
     QApplication::setOrganizationName("Telecontrol");
     QApplication::setOrganizationDomain("telecontrol.ru");
-    QApplication::setApplicationVersion(PROJECT_VERSION_DOTTED_STRING);
+    QApplication::setApplicationVersion(QStringLiteral(SCADA_CLIENT_VERSION));
     QApplication::setApplicationDisplayName(
         QObject::tr("Telecontrol SCADA Client"));
     QApplication::setWindowIcon(QIcon{":/client.ico"});

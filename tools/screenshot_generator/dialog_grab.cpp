@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
+#include <QLayout>
 #include <QListWidget>
 #include <QPainter>
 #include <QString>
@@ -18,10 +19,35 @@
 #include <QWidget>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <sstream>
 
 namespace scada::screenshot_generator {
+
+namespace {
+
+// The spec's size, grown to what the dialog's layout needs at that width. A
+// spec is measured on one platform's metrics; under another a wrapped label
+// needs more height than the spec left it, and resizing to the spec then cut
+// the label off mid-text — the Control dialog's «Требуется: TIT.211 > 70;
+// сейчас: Температура (TIT.211) = 42.3 °C» lost everything after
+// «Температура» under the native macOS style (2026-11-28).
+QSize SizeForSpec(const QDialog& dialog, const DialogSpec& spec) {
+  QSize size{spec.width, spec.height};
+  QLayout* layout = dialog.layout();
+  if (!layout)
+    return size;
+  layout->activate();
+  size = size.expandedTo(layout->totalMinimumSize());
+  if (layout->hasHeightForWidth()) {
+    size.setHeight(
+        std::max(size.height(), layout->totalHeightForWidth(size.width())));
+  }
+  return size;
+}
+
+}  // namespace
 
 QDialog* FindVisibleDialog() {
   for (QWidget* widget : QApplication::topLevelWidgets()) {
@@ -91,7 +117,7 @@ bool GrabAndCloseVisibleDialog(const DialogSpec& spec) {
   }
 
   if (spec.width > 0 && spec.height > 0) {
-    dialog->resize(spec.width, spec.height);
+    dialog->resize(SizeForSpec(*dialog, spec));
     QApplication::processEvents();
   }
   dialog->repaint();

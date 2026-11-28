@@ -203,6 +203,14 @@ QWidget* DeviceParameterForm::BuildSectionPage(
   outer->setContentsMargins(18, 16, 18, 16);
 
   auto* form = new QFormLayout;
+  // Stated rather than left to the style. The native macOS style keeps form
+  // fields at their size hint and centres the form (SH_FormLayoutFieldGrowth-
+  // Policy, SH_FormLayoutFormAlignment), which in this page — a combo per row,
+  // most of them styled per widget — left 40 px combos clipping «Нет» to «-ет»
+  // and a channel «INT16:40770» to «10770». An engineering form reads by
+  // scanning the value column, so the values get the page's width everywhere.
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  form->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
   form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
   form->setHorizontalSpacing(16);
   form->setVerticalSpacing(10);
