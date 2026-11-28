@@ -23,7 +23,7 @@ class UserAccessSelectionPanel final : public SelectionPanel {
   std::u16string title() const override { return Translate("Access rights"); }
   QWidget& widget() override { return panel_; }
 
-  void ShowSelection(const SelectionModel* selection) override {
+  bool ShowSelection(const SelectionModel* selection) override {
     // A single user-node selection fills the RBAC panel; anything else
     // clears. Without a node service and an attribute service there is no way
     // to read what the Roles grant, and the panel must not fall back to
@@ -37,8 +37,10 @@ class UserAccessSelectionPanel final : public SelectionPanel {
       // published RolePermissions.
       panel_.ShowUser(selection->node(), *context_.node_service,
                       *context_.attribute_service, context_.executor);
+      return true;
     } else {
       panel_.Clear();
+      return false;
     }
   }
 

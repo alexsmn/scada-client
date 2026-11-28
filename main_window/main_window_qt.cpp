@@ -68,7 +68,6 @@
 #include <QShortcut>
 #include <QStatusBar>
 #include <QStyle>
-#include <QTabBar>
 #include <QTabWidget>
 
 #include <ranges>
@@ -240,7 +239,6 @@ MainWindow::MainWindow(MainWindowContext&& context)
   CreateContextBar();
   CreateInspectorPanel();
   CreateSelectionPanels();
-  TabifySpecialistDocks();
   palette_ =
       std::make_unique<CommandPaletteLauncher>(CommandPaletteLauncherContext{
           .executor_ = executor_,
@@ -765,78 +763,23 @@ void MainWindow::CreateSelectionPanels() {
     if (!panel)
       continue;
 
-    auto* dock =
-        new QDockWidget(QString::fromStdU16String(panel->title()), this);
-    dock->setObjectName(QString::fromStdString(panel->object_name()));
-    dock->setWidget(&panel->widget());
-    addDockWidget(Qt::RightDockWidgetArea, dock);
-    // Shares the right dock with the Inspector; a panel's tab comes to the
-    // front only when the operator picks it.
-    if (inspector_dock_)
-      tabifyDockWidget(inspector_dock_, dock);
-
+    // A section of the Inspector card, not a dock tabbed behind it: the
+    // panels follow the selection, as the card does, and four tab titles held
+    // the column at ~580 px (docs/client/ux/view-detail-consolidation.md).
+    panel->widget().setObjectName(QString::fromStdString(panel->object_name()));
+    selection_panel_sections_.push_back(
+        inspector_
+            ? inspector_->AddSection(QString::fromStdU16String(panel->title()),
+                                     &panel->widget())
+            : -1);
     selection_panels_.push_back(std::move(panel));
   }
 
-  ElideDockTabTitles();
   // The width the Inspector's cards are laid out for. A page that restores
   // its own dock state afterwards keeps the operator's width.
   if (inspector_dock_) {
     constexpr int kInspectorWidth = 340;
     resizeDocks({inspector_dock_}, {kInspectorWidth}, Qt::Horizontal);
-  }
-}
-
-void MainWindow::TabifySpecialistDocks() {
-  if (!inspector_dock_)
-    return;
-
-  // Opening a page restores the page's persisted QMainWindow dock state. These
-  // panels carry permanent object names, so they are part of that blob, and a
-  // state saved while they sat stacked vertically silently undoes the tabify
-  // done when they were created — which is how four title bars ended up
-  // sharing the right column, each one squeezing the panel above it. Re-tabify
-  // after every restore.
-  for (const std::unique_ptr<SelectionPanel>& panel : selection_panels_) {
-    if (auto* dock = findChild<QDockWidget*>(
-            QString::fromStdString(panel->object_name()));
-        dock && dock != inspector_dock_) {
-      tabifyDockWidget(inspector_dock_, dock);
-    }
-  }
-
-  ElideDockTabTitles();
-
-  // Tabifying leaves the last dock added on top, so an empty specialist panel
-  // would greet the operator. Front the Inspector, which speaks for any
-  // selection.
-  inspector_dock_->raise();
-}
-
-void MainWindow::ElideDockTabTitles() {
-  // A dock area's tab bar is as wide as its titles laid end to end, and the
-  // dock cannot be narrower than its tab bar: «Инспектор», «Диагностика
-  // устройства», «Права доступа», «Правило ретрансляции» held the right column
-  // at ~580 px of a 1292 px window, empty Inspector and all, and clipped the
-  // workspace's first tab (UX audit 2026-11-25, item 5.4). Elided titles with
-  // scroll buttons let the column be as narrow as its content; each tab keeps
-  // its full title in the tooltip. QMainWindow makes these bars itself, when it
-  // first tabifies, so this runs after every tabify.
-  if (!inspector_dock_)
-    return;
-  // Only the Inspector's own bar: the other areas carry two short titles
-  // each, and eliding them let those docks shrink until «Файлы» read «Фа…».
-  for (QTabBar* tab_bar : findChildren<QTabBar*>(Qt::FindDirectChildrenOnly)) {
-    bool holds_inspector = false;
-    for (int i = 0; i < tab_bar->count(); ++i)
-      holds_inspector |= tab_bar->tabText(i) == inspector_dock_->windowTitle();
-    if (!holds_inspector)
-      continue;
-    tab_bar->setElideMode(Qt::ElideRight);
-    tab_bar->setUsesScrollButtons(true);
-    tab_bar->setExpanding(false);
-    for (int i = 0; i < tab_bar->count(); ++i)
-      tab_bar->setTabToolTip(i, tab_bar->tabText(i));
   }
 }
 
@@ -864,13 +807,11 @@ void MainWindow::OpenPage(const Page& page) {
     BaseMainWindow::OpenPage(page);
   }
 
-  TabifySpecialistDocks();
-
   // The restored dock blob carries whichever pane was fronted when the page was
   // last saved, which need not be the mode's subject — a page saved while
-  // Portfolio was on top reopens showing Portfolio, not Objects. Re-assert it
-  // after TabifySpecialistDocks, which raises the Inspector and so must not be
-  // the last thing to touch dock stacking.
+  // Portfolio was on top reopens showing Portfolio, not Objects. Re-assert it.
+  // A page saved while the specialist panels were docks still names them in
+  // that blob; QMainWindow::restoreState skips a dock it has no widget for.
   if (pane_modes_)
     pane_modes_->FrontPrimaryPane();
 
@@ -908,9 +849,12 @@ void MainWindow::OnSelectionChanged() {
     inspector_->ShowSeries(ActiveSeriesView());
   }
   // Each specialist panel decides which selections it shows; the shell only
-  // hands the selection over.
-  for (const std::unique_ptr<SelectionPanel>& panel : selection_panels_)
-    panel->ShowSelection(selection);
+  // hands the selection over, and shows the panel's section while it applies.
+  for (size_t i = 0; i < selection_panels_.size(); ++i) {
+    const bool applies = selection_panels_[i]->ShowSelection(selection);
+    if (inspector_ && selection_panel_sections_[i] >= 0)
+      inspector_->SetSectionApplies(selection_panel_sections_[i], applies);
+  }
 
   // Resolve the context menu's commands against the new selection now, not
   // first when the operator right-clicks. Resolving is what starts the node

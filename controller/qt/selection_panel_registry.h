@@ -42,35 +42,38 @@ struct SelectionPanelContext {
   std::function<bool()> has_call_permission;
 };
 
-// A specialist panel in the right dock that follows the active view's
-// selection: it fills for the selections its module understands and clears
-// for everything else. The module that owns the panel decides which those
-// are, which is the whole point — the main window only docks it and forwards
-// the selection.
+// A specialist panel that follows the active view's selection: it fills for
+// the selections its module understands and clears for everything else. The
+// module that owns the panel decides which those are, which is the whole point
+// — the main window only hosts it and forwards the selection. It is hosted as a
+// section of the Inspector card, shown while it applies
+// (docs/client/ux/view-detail-consolidation.md); until 2026-11-28 each was a
+// dock tabbed behind the Inspector.
 class SelectionPanel {
  public:
   virtual ~SelectionPanel() = default;
 
-  // The dock's object name. It is persisted in each page's saved dock state,
-  // so it must never change once shipped.
+  // The panel's object name. Pages saved while the panels were docks name it
+  // in their dock state, so it must never change once shipped.
   virtual std::string object_name() const = 0;
-  // The dock's translated title.
+  // The section's translated heading.
   virtual std::u16string title() const = 0;
-  // The panel's widget. The window docks it, and Qt parenting then owns it;
+  // The panel's widget. The window hosts it, and Qt parenting then owns it;
   // this object must not delete it.
   virtual QWidget& widget() = 0;
   // Shows `selection`, or clears for a null one (no active view, or a view
-  // with no selection model). Called on every selection change.
-  virtual void ShowSelection(const SelectionModel* selection) = 0;
+  // with no selection model). Called on every selection change. Returns true
+  // when the panel shows something for it — the section is shown only then.
+  virtual bool ShowSelection(const SelectionModel* selection) = 0;
 };
 
 // Builds one panel for one main window, or returns null to contribute none.
 using SelectionPanelFactory = std::function<std::unique_ptr<SelectionPanel>(
     const SelectionPanelContext& context)>;
 
-// The selection panels feature modules contribute to the main window's right
-// dock, in registration order — which is the order their tabs appear after
-// the Inspector. The sibling of ControllerRegistry (workspace views) and
+// The selection panels feature modules contribute to the main window's
+// Inspector, in registration order — which is the order their sections appear
+// below the card. The sibling of ControllerRegistry (workspace views) and
 // UiCommandRegistry (commands): a module registers what it contributes, and
 // the shell builds it without naming the module.
 class SelectionPanelRegistry {

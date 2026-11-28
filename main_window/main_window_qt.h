@@ -139,15 +139,6 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   static Awaitable<void> ResolvePendingChangesThenClose(
       QPointer<MainWindow> self);
 
-  // Tabs the specialist panels onto the Inspector dock and fronts the
-  // Inspector. Re-applied after every page open, because opening a page
-  // restores a persisted QMainWindow dock state that includes these docks and
-  // would otherwise leave them stacked vertically.
-  void TabifySpecialistDocks();
-  // Lets the dock areas' tab bars elide their titles, so a column of tabbed
-  // docks is not held wider than its content by the titles alone.
-  void ElideDockTabTitles();
-
   void CreateMenuBar();
   void CreateStatusBar();
   // The top context bar: the command/search field and alarm state.
@@ -292,6 +283,8 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // through the SelectionPanelRegistry. Each is fed every selection change and
   // decides for itself which selections it shows.
   std::vector<std::unique_ptr<SelectionPanel>> selection_panels_;
+  // Each panel's section in the Inspector, by the same index; -1 for none.
+  std::vector<int> selection_panel_sections_;
 
   // The Ctrl-K palette and the tag index behind its tag search.
   std::unique_ptr<CommandPaletteLauncher> palette_;

@@ -407,17 +407,16 @@ void MainWindowTest::ExpectOpenView() {
   // The passed window definition is copied into the page.
   EXPECT_CALL(opened_view_factory_, Call(/*main_window=*/_,
                                          /*window_def=*/_))
-      .WillOnce(
-          [this](MainWindow& main_window, WindowDefinition& window_def) {
-            auto opened_view = std::make_unique<OpenedView>(OpenedViewContext{
-                .executor_ = controller_env_.executor_,
-                .window_info_ = ControllerEnvironment::kFakeWindowInfo,
-                .window_def_ = window_def,
-                .dialog_service_ = main_window.GetDialogService(),
-                .controller_factory_ = controller_factory_.AsStdFunction()});
-            opened_view->Init();
-            return opened_view;
-          });
+      .WillOnce([this](MainWindow& main_window, WindowDefinition& window_def) {
+        auto opened_view = std::make_unique<OpenedView>(OpenedViewContext{
+            .executor_ = controller_env_.executor_,
+            .window_info_ = ControllerEnvironment::kFakeWindowInfo,
+            .window_def_ = window_def,
+            .dialog_service_ = main_window.GetDialogService(),
+            .controller_factory_ = controller_factory_.AsStdFunction()});
+        opened_view->Init();
+        return opened_view;
+      });
 }
 
 TEST_F(MainWindowTest, Close_InvokesQuitHandler) {
@@ -512,21 +511,22 @@ class MainWindowQtHarness {
   std::optional<MainWindow> main_window_;
 };
 
-// A module's right-dock panel, reduced to what the shell can observe: its
-// dock identity and the selections it is handed.
+// A module's specialist panel, reduced to what the shell can observe: its
+// identity, the selections it is handed, and whether it says it applies.
 class FakeSelectionPanel final : public SelectionPanel {
  public:
-  FakeSelectionPanel(std::string name, int& show_count)
-      : name_{std::move(name)}, show_count_{show_count} {}
+  FakeSelectionPanel(std::string name, int& show_count, bool applies)
+      : name_{std::move(name)}, show_count_{show_count}, applies_{applies} {}
 
   std::string object_name() const override { return name_; }
   std::u16string title() const override {
     return std::u16string(name_.begin(), name_.end());
   }
   QWidget& widget() override { return *widget_; }
-  void ShowSelection(const SelectionModel* selection) override {
+  bool ShowSelection(const SelectionModel* selection) override {
     ++show_count_;
     last_selection_was_null = selection == nullptr;
+    return applies_;
   }
 
   bool last_selection_was_null = false;
@@ -534,18 +534,21 @@ class FakeSelectionPanel final : public SelectionPanel {
  private:
   const std::string name_;
   int& show_count_;
-  // Owned by the dock once docked, as a real panel's widget is.
+  const bool applies_;
+  // Owned by the Inspector once hosted, as a real panel's widget is.
   QWidget* widget_ = new QWidget;
 };
 
-SelectionPanelFactory MakeFakePanel(std::string name, int& show_count) {
-  return [name = std::move(name),
-          &show_count](const SelectionPanelContext& context)
+SelectionPanelFactory MakeFakePanel(std::string name,
+                                    int& show_count,
+                                    bool applies = false) {
+  return [name = std::move(name), &show_count,
+          applies](const SelectionPanelContext& context)
              -> std::unique_ptr<SelectionPanel> {
     // The window hands every panel a way to resolve commands against the
     // active view, whatever else its context lacks.
     EXPECT_TRUE(context.resolve_command);
-    return std::make_unique<FakeSelectionPanel>(name, show_count);
+    return std::make_unique<FakeSelectionPanel>(name, show_count, applies);
   };
 }
 
@@ -560,8 +563,10 @@ std::vector<QString> RightDockNames(const MainWindow& main_window) {
 
 // Backlog 722: the shell builds whatever panels the modules registered,
 // without naming any of them, and a factory declining to build is a panel the
-// window simply does not have.
-TEST(MainWindowQtTest, RegisteredSelectionPanelsBecomeRightDocks) {
+// window simply does not have. Since 2026-11-28 they are sections of the
+// Inspector, not docks tabbed behind it, so the right column holds the
+// Inspector alone (docs/client/ux/view-detail-consolidation.md).
+TEST(MainWindowQtTest, RegisteredSelectionPanelsBecomeInspectorSections) {
   int first_shows = 0;
   int second_shows = 0;
   SelectionPanelRegistry registry;
@@ -575,14 +580,26 @@ TEST(MainWindowQtTest, RegisteredSelectionPanelsBecomeRightDocks) {
   MainWindowQtHarness harness{u"Top", &registry};
 
   EXPECT_THAT(RightDockNames(harness.main_window()),
-              UnorderedElementsAre(QStringLiteral("InspectorDock"),
-                                   QStringLiteral("FirstDock"),
-                                   QStringLiteral("SecondDock")));
-  // Tabified onto the Inspector, not stacked beside it.
+              ElementsAre(QStringLiteral("InspectorDock")));
   auto* inspector =
       harness.main_window().findChild<QDockWidget*>("InspectorDock");
   ASSERT_NE(inspector, nullptr);
-  EXPECT_THAT(harness.main_window().tabifiedDockWidgets(inspector), SizeIs(2));
+  EXPECT_NE(inspector->findChild<QWidget*>("FirstDock"), nullptr);
+  EXPECT_NE(inspector->findChild<QWidget*>("SecondDock"), nullptr);
+}
+
+// A section shows only while its panel applies, and only under the element
+// card: with no selection (the first page opening) nothing applies to show.
+TEST(MainWindowQtTest, ASectionIsHiddenWhileItsPanelDoesNotApply) {
+  int shows = 0;
+  SelectionPanelRegistry registry;
+  registry.Register(MakeFakePanel("NeverApplies", shows, /*applies=*/false));
+
+  MainWindowQtHarness harness{u"Top", &registry};
+
+  auto* section = harness.main_window().findChild<QWidget*>("NeverApplies");
+  ASSERT_NE(section, nullptr);
+  EXPECT_TRUE(section->parentWidget()->isHidden());
 }
 
 // Every selection change reaches every panel; which selections a panel shows

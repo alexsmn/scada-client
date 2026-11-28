@@ -311,7 +311,22 @@ InspectorPanel::InspectorPanel(InspectorPanelContext context, QWidget* parent)
   scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  scroll->setWidget(stack_);
+  // The card, then the specialist sections a module adds below it
+  // (AddSection). They sit outside the card's page, so a section's own
+  // margins are not indented a second time by the card's.
+  auto* content = new QWidget;
+  auto* content_layout = new QVBoxLayout{content};
+  content_layout->setContentsMargins(0, 0, 0, 0);
+  content_layout->setSpacing(0);
+  content_layout->addWidget(stack_);
+  sections_ = new QWidget;
+  sections_->setObjectName(QStringLiteral("inspectorSections"));
+  sections_layout_ = new QVBoxLayout{sections_};
+  sections_layout_->setContentsMargins(0, 0, 0, 0);
+  sections_layout_->setSpacing(0);
+  content_layout->addWidget(sections_);
+  content_layout->addStretch(1);
+  scroll->setWidget(content);
   root->addWidget(scroll);
   scroll_ = scroll;
 
@@ -319,6 +334,46 @@ InspectorPanel::InspectorPanel(InspectorPanelContext context, QWidget* parent)
 }
 
 InspectorPanel::~InspectorPanel() = default;
+
+int InspectorPanel::AddSection(const QString& title, QWidget* content) {
+  const scada::aui::ThemeTokens& tokens = InspectorTokens();
+  auto* section = new QWidget;
+  section->setObjectName(QStringLiteral("inspectorSection"));
+  auto* layout = new QVBoxLayout{section};
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(6);
+  // A rule and a heading in the card's own style, so the section reads as part
+  // of the card rather than as a second panel stacked under it.
+  auto* rule = new QFrame;
+  rule->setFrameShape(QFrame::HLine);
+  rule->setStyleSheet(
+      QStringLiteral("color:%1;").arg(tokens.border.name(QColor::HexArgb)));
+  layout->addWidget(rule);
+  QLabel* heading = SectionHeader(title, tokens);
+  heading->setContentsMargins(14, 8, 14, 0);
+  layout->addWidget(heading);
+  layout->addWidget(content);
+  section->setVisible(false);
+  sections_layout_->addWidget(section);
+  sections_list_.push_back(Section{.widget = section, .applies = false});
+  return static_cast<int>(sections_list_.size()) - 1;
+}
+
+void InspectorPanel::SetSectionApplies(int index, bool applies) {
+  if (index < 0 || index >= static_cast<int>(sections_list_.size()))
+    return;
+  sections_list_[index].applies = applies;
+  UpdateSectionVisibility();
+}
+
+void InspectorPanel::UpdateSectionVisibility() {
+  // Sections describe an element, so they show only under the element card;
+  // an event card or the empty state hides them whatever their panels say.
+  const bool element_shown = stack_ && stack_->currentIndex() == 1;
+  for (const Section& section : sections_list_)
+    section.widget->setVisible(element_shown && section.applies);
+  updateGeometry();
+}
 
 QSize InspectorPanel::minimumSizeHint() const {
   // The scroll area clips sideways rather than scrolling, and its own minimum
@@ -332,7 +387,12 @@ QSize InspectorPanel::minimumSizeHint() const {
   if (!scroll_ || !stack_)
     return base;
   const QWidget* page = stack_->currentWidget();
-  const int content = (page ? page->minimumSizeHint().width() : 0) +
+  int widest = page ? page->minimumSizeHint().width() : 0;
+  for (const Section& section : sections_list_) {
+    if (!section.widget->isHidden())
+      widest = std::max(widest, section.widget->minimumSizeHint().width());
+  }
+  const int content = widest +
                       scroll_->verticalScrollBar()->sizeHint().width() +
                       2 * scroll_->frameWidth();
   return {std::max({base.width(), content, kMinimumWidth}), base.height()};
@@ -635,7 +695,7 @@ void InspectorPanel::Clear() {
   spec_.reset();
   if (stack_)
     stack_->setCurrentIndex(0);
-  updateGeometry();
+  UpdateSectionVisibility();
   // The series section belongs to a selection, not to the panel: leaving it
   // filled would let the next element card open reporting the previous view's
   // series until the host got round to saying otherwise.
@@ -756,7 +816,7 @@ void InspectorPanel::ShowSelection(const SelectionModel& selection) {
 
   RefreshValue();
   stack_->setCurrentIndex(1);
-  updateGeometry();
+  UpdateSectionVisibility();
 }
 
 void InspectorPanel::RefreshValue() {
@@ -959,7 +1019,7 @@ void InspectorPanel::ShowEvent(const InspectorEventView& event) {
   ShowTimeline(event.timeline);
 
   stack_->setCurrentIndex(2);
-  updateGeometry();
+  UpdateSectionVisibility();
 }
 
 void InspectorPanel::ShowElement(const InspectorElementView& element) {
@@ -1045,7 +1105,7 @@ void InspectorPanel::ShowElement(const InspectorElementView& element) {
                               !element.control_reason.isEmpty());
 
   stack_->setCurrentIndex(1);
-  updateGeometry();
+  UpdateSectionVisibility();
 }
 
 void InspectorPanel::ShowLimits(const std::vector<InspectorLimitRow>& limits) {

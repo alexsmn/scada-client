@@ -27,15 +27,17 @@ class TransmissionRuleSelectionPanel final : public SelectionPanel {
   }
   QWidget& widget() override { return inspector_; }
 
-  void ShowSelection(const SelectionModel* selection) override {
+  bool ShowSelection(const SelectionModel* selection) override {
     // A single transmission-item selection fills the rule inspector; anything
     // else clears.
     if (selection && !selection->empty() && !selection->multiple() &&
         IsInstanceOf(selection->node(),
                      scada::devices::id::TransmissionItemType)) {
       inspector_.ShowRule(selection->node());
+      return true;
     } else {
       inspector_.Clear();
+      return false;
     }
   }
 

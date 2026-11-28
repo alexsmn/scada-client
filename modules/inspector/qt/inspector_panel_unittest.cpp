@@ -440,6 +440,36 @@ TEST_F(InspectorPanelTest, SeriesSwatchesAreTheTrendPensAndRingTheOneInUse) {
   EXPECT_EQ(static_cast<std::size_t>(shown), TrendPenSequence().size());
 }
 
+// A specialist panel is a section under the element card, shown while its
+// panel applies — never under the event card or the empty state
+// (docs/client/ux/view-detail-consolidation.md).
+TEST_F(InspectorPanelTest, ASectionShowsOnlyUnderTheElementCardWhileItApplies) {
+  InspectorPanel panel{InspectorPanelContext{}};
+  auto* content = new QLabel{QStringLiteral("device")};
+  const int index = panel.AddSection(QStringLiteral("Diagnostics"), content);
+  QWidget* section = content->parentWidget();
+  ASSERT_NE(section, nullptr);
+
+  panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
+  EXPECT_TRUE(section->isHidden()) << "added sections start hidden";
+
+  panel.SetSectionApplies(index, true);
+  EXPECT_FALSE(section->isHidden());
+
+  panel.ShowEvent(InspectorEventView{.source = QStringLiteral("КП-03")});
+  EXPECT_TRUE(section->isHidden()) << "an event card is not an element";
+
+  panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
+  EXPECT_FALSE(section->isHidden()) << "back on the element, it applies again";
+
+  panel.Clear();
+  EXPECT_TRUE(section->isHidden());
+
+  panel.SetSectionApplies(index, false);
+  panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
+  EXPECT_TRUE(section->isHidden());
+}
+
 // The swatch is the panel's one writing field, and it writes through the host
 // rather than through a view pointer of its own.
 TEST_F(InspectorPanelTest, SeriesSwatchAsksTheHostToRecolour) {

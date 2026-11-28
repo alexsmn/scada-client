@@ -53,14 +53,16 @@ class DeviceDiagnosticsSelectionPanel final : public SelectionPanel {
   }
   QWidget& widget() override { return panel_; }
 
-  void ShowSelection(const SelectionModel* selection) override {
+  bool ShowSelection(const SelectionModel* selection) override {
     // Only a single device selection carries diagnostics; anything else
     // clears the panel.
     if (selection && !selection->empty() && !selection->multiple() &&
         IsInstanceOf(selection->node(), scada::devices::id::DeviceType)) {
       panel_.ShowDevice(selection->node(), selection->timed_data_service());
+      return true;
     } else {
       panel_.Clear();
+      return false;
     }
   }
 

@@ -239,6 +239,18 @@ class InspectorPanel : public QWidget {
   // clips it; see the definition.
   QSize minimumSizeHint() const override;
 
+  // Adds a section below the element card: `title` as its heading, then
+  // `content`, which the panel takes over. A specialist panel a module
+  // contributes (SelectionPanel) lives here rather than in a dock of its own,
+  // so the column carries no tab bar
+  // (docs/client/ux/view-detail-consolidation.md). Returns the section's index
+  // for SetSectionApplies.
+  int AddSection(const QString& title, QWidget* content);
+
+  // Shows section `index` while the element card is shown, or hides it.
+  // Called with what the section's panel answered for the new selection.
+  void SetSectionApplies(int index, bool applies);
+
   explicit InspectorPanel(InspectorPanelContext context,
                           QWidget* parent = nullptr);
   ~InspectorPanel() override;
@@ -295,6 +307,16 @@ class InspectorPanel : public QWidget {
   QStackedWidget* stack_ = nullptr;
   // Around `stack_`; minimumSizeHint() reads its scroll bar and frame.
   QScrollArea* scroll_ = nullptr;
+
+  // The specialist sections below the card, in AddSection order.
+  struct Section {
+    QWidget* widget = nullptr;
+    bool applies = false;
+  };
+  void UpdateSectionVisibility();
+  QWidget* sections_ = nullptr;
+  QVBoxLayout* sections_layout_ = nullptr;
+  std::vector<Section> sections_list_;
   QLabel* title_ = nullptr;
   QLabel* subtitle_ = nullptr;
   QLabel* value_ = nullptr;
