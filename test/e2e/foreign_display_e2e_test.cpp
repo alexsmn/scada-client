@@ -38,6 +38,8 @@
 
 #include "aui/test/app_environment.h"
 #include "base/awaitable.h"
+#include "common/master_data_services.h"
+#include "common/routing_data_services.h"
 #include "common/test/scoped_temp_dir.h"
 #include "events/node_event_provider_mock.h"
 #include "model/namespace_uris.h"
@@ -52,9 +54,12 @@
 #include "scada/attribute_service.h"
 #include "scada/client.h"
 #include "scada/data_services.h"
+#include "scada/legacy_monitored_item_adapter.h"
 #include "scada/session_service.h"
+#include "scada/standard_node_ids.h"
 #include "scada/status.h"
 #include "services/alias_resolver_factory.h"
+#include "services/connection_manager.h"
 #include "timed_data/timed_data_context.h"
 #include "timed_data/timed_data_service.h"
 #include "timed_data/timed_data_service_factory.h"
@@ -65,6 +70,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -75,6 +81,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace client::test {
@@ -938,6 +945,205 @@ TEST_F(ForeignDisplayE2eTest,
   // open62541 saw the Designer's, the writer's and the proxy link's
   // sessions, all encrypted; client_qt never reached it directly.
   ExpectEveryActivatedSessionEncrypted(server, 3);
+}
+
+// The client's data path with two server connections, as ClientApplication
+// builds it for multi-server (docs/product/qt-client-multi-server.md, phase
+// 3): one namespace table every connection shares, the router in front, the
+// primary signed in directly and the other through the ConnectionManager.
+class TwoServerClient {
+ public:
+  TwoServerClient()
+      : transport_factory_{transport::CreateTransportFactory()},
+        primary_{std::make_shared<MasterDataServices>(io_.get_executor())} {
+    routing_.AddConnection(scada::kPrimaryConnection, primary_->as_services());
+  }
+
+  ~TwoServerClient() {
+    if (manager_)
+      RunAwaitable(io_, [this] { return manager_->DisconnectAll(); });
+    RunAwaitable(io_, [this] { return primary_->Disconnect(); });
+  }
+
+  TwoServerClient(const TwoServerClient&) = delete;
+  TwoServerClient& operator=(const TwoServerClient&) = delete;
+
+  // Signs the primary in to `primary_url`, then the ConnectionManager in to
+  // `second`. Returns the primary's status; the second's is in states().
+  scada::Status Connect(const std::string& primary_url,
+                        scada::SessionSecuritySettings primary_security,
+                        ConnectionDefinition second,
+                        scada::SessionSecuritySettings second_security) {
+    primary_->SetServices(CreateServices(scada::kPrimaryConnection));
+    scada::Status status{scada::StatusCode::Bad};
+    RunAwaitable(io_, [&]() -> Awaitable<void> {
+      status = co_await primary_->ConnectStatus(scada::SessionConnectParams{
+          .connection_string = primary_url, .security = primary_security});
+    });
+    manager_ = std::make_unique<ConnectionManager>(ConnectionManagerContext{
+        .executor_ = io_.get_executor(),
+        .namespace_table_ = table_,
+        .routing_ = routing_,
+        .create_services_ = [this](scada::ConnectionId id)
+            -> std::optional<DataServices> { return CreateServices(id); },
+        .security_settings_ =
+            [second_security](const ConnectionDefinition&) {
+              return second_security;
+            }});
+    RunAwaitable(io_,
+                 [&] { return manager_->ConnectAll({std::move(second)}); });
+    return status;
+  }
+
+  ConnectionManager& manager() { return *manager_; }
+  RoutingDataServices& routing() { return routing_; }
+  scada::ConnectionNamespaceTable& table() { return *table_; }
+
+  std::vector<scada::DataValue> Read(std::vector<scada::ReadValueId> inputs) {
+    std::vector<scada::DataValue> values;
+    RunAwaitable(io_, [&]() -> Awaitable<void> {
+      auto result = co_await routing_.Read({}, std::move(inputs));
+      if (result.ok())
+        values = std::move(*result);
+    });
+    return values;
+  }
+
+  std::vector<scada::ReferenceDescription> Browse(const scada::NodeId& node) {
+    std::vector<scada::ReferenceDescription> references;
+    RunAwaitable(io_, [&]() -> Awaitable<void> {
+      auto result = co_await routing_.Browse(
+          {},
+          {{.node_id = node, .direction = scada::BrowseDirection::Forward}});
+      if (result.ok() && !result->empty())
+        references = std::move(result->front().references);
+    });
+    return references;
+  }
+
+  // Subscribes to `node`'s value through the router and runs until it reads
+  // `expected` or the time is up; returns the last value seen.
+  std::optional<double> Watch(const scada::NodeId& node, double expected) {
+    scada::LegacyMonitoredItemAdapter adapter{io_.get_executor(), routing_};
+    std::optional<double> latest;
+    auto item = adapter.CreateMonitoredItem({.node_id = node}, {});
+    if (!item)
+      return std::nullopt;
+    item->Subscribe(
+        scada::DataChangeHandler{[&](const scada::DataValue& value) {
+          if (value.status_code == scada::StatusCode::Good)
+            latest = value.value.get_or(0.0);
+        }});
+    RunUntil([&] { return latest == expected; }, Timeout(30s));
+    return latest;
+  }
+
+  template <class Done>
+  bool RunUntil(Done done, std::chrono::milliseconds timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (!done()) {
+      if (std::chrono::steady_clock::now() >= deadline)
+        return false;
+      io_.restart();
+      io_.run_for(20ms);
+    }
+    return true;
+  }
+
+ private:
+  DataServices CreateServices(scada::ConnectionId id) {
+    return scada::opcua_bridge::CreateRemappingClientDataServices(
+        std::make_shared<opcua::ClientSession>(io_.get_executor(),
+                                               *transport_factory_),
+        table_, id);
+  }
+
+  boost::asio::io_context io_;
+  std::shared_ptr<transport::TransportFactory> transport_factory_;
+  std::shared_ptr<scada::ConnectionNamespaceTable> table_ =
+      std::make_shared<scada::ConnectionNamespaceTable>(
+          scada::model::GetCanonicalNamespaceUris());
+  RoutingDataServices routing_{io_.get_executor(), table_};
+  std::shared_ptr<MasterDataServices> primary_;
+  std::unique_ptr<ConnectionManager> manager_;
+};
+
+// Two installs of one vendor's server: the same namespace URIs, the same
+// ApplicationUri, the same NodeIds. Through one client each is still itself.
+TEST_F(ForeignDisplayE2eTest, TwoServersWithTheSameNamespacesEachKeepTheirOwn) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  // A different value on each, written straight to each server.
+  const std::string setpoint = std::string{"nsu="} +
+                               std::string{kForeignNamespaceUri} +
+                               ";s=Plant.Setpoint";
+  for (auto [server, value, name] :
+       {std::tuple{&a, 11.0, "writer-a"}, std::tuple{&b, 22.0, "writer-b"}}) {
+    ClientConnection writer;
+    ASSERT_TRUE(writer.Connect(server->endpoint_url(), {},
+                               ServerSecurity(*server, name)));
+    const scada::NodeId node = writer.Resolve(setpoint);
+    ASSERT_FALSE(node.is_null());
+    ASSERT_TRUE(writer.Write(node, scada::Variant{value}));
+  }
+
+  TwoServerClient client;
+  ASSERT_TRUE(
+      client.Connect(a.endpoint_url(), ServerSecurity(a, "client-a"),
+                     ConnectionDefinition{.display_name = u"Plant B",
+                                          .server_uri = "urn:e2e:plant-b",
+                                          .endpoint = b.endpoint_url()},
+                     ServerSecurity(b, "client-b")));
+  const std::optional<scada::ConnectionId> second =
+      client.manager().FindByServerUri("urn:e2e:plant-b");
+  ASSERT_TRUE(second.has_value());
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        const auto states = client.manager().states();
+        return !states.empty() && states[0].connected;
+      },
+      Timeout(30s)))
+      << "the second server did not sign in";
+
+  // The same URI is two local namespaces, one per server.
+  const std::optional<scada::NamespaceIndex> a_ns =
+      client.table().Find(scada::kPrimaryConnection, kForeignNamespaceUri);
+  const std::optional<scada::NamespaceIndex> b_ns =
+      client.table().Find(*second, kForeignNamespaceUri);
+  ASSERT_TRUE(a_ns && b_ns);
+  EXPECT_NE(*a_ns, *b_ns);
+  const scada::NodeId a_node{scada::String{"Plant.Setpoint"}, *a_ns};
+  const scada::NodeId b_node{scada::String{"Plant.Setpoint"}, *b_ns};
+
+  // One Read, split between the servers, each value its own server's.
+  const std::vector<scada::DataValue> values =
+      client.Read({{.node_id = a_node}, {.node_id = b_node}});
+  ASSERT_EQ(values.size(), 2u);
+  EXPECT_DOUBLE_EQ(values[0].value.get_or(0.0), 11.0);
+  EXPECT_DOUBLE_EQ(values[1].value.get_or(0.0), 22.0);
+
+  // A subscription through the router reaches the second server.
+  EXPECT_EQ(client.Watch(b_node, 22.0), 22.0);
+
+  // The second server is a root, and browsing it browses that server.
+  const std::vector<scada::ReferenceDescription> roots =
+      client.Browse(scada::NodeId{scada::id::RootFolder});
+  const scada::NodeId root = client.routing().ServerRootOf(*second);
+  EXPECT_TRUE(std::ranges::any_of(
+      roots, [&](const auto& reference) { return reference.node_id == root; }));
+  const std::vector<scada::ReferenceDescription> below = client.Browse(root);
+  EXPECT_TRUE(std::ranges::any_of(below, [&](const auto& reference) {
+    return reference.node_id.namespace_index() == *b_ns;
+  })) << "Plant should be under the second server's root";
+  EXPECT_TRUE(std::ranges::none_of(below, [&](const auto& reference) {
+    return reference.node_id.namespace_index() == *a_ns;
+  }));
 }
 
 }  // namespace

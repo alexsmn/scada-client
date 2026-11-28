@@ -52,6 +52,7 @@
 #include "scada/service_context.h"
 #include "services/alias_resolver_factory.h"
 #include "services/app_nap_suppressor.h"
+#include "services/connection_manager.h"
 #include "services/connection_state_reporter.h"
 #include "services/create_tree.h"
 #include "services/legacy_event_severity.h"
@@ -651,7 +652,44 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
       &core_module_->selection_commands());
 
   filesystem_component_->StartUp();
+  StartOtherConnections();
   co_return;
+}
+
+void ClientApplication::StartOtherConnections() {
+  if (!read_connections_)
+    return;
+  std::vector<ConnectionDefinition> definitions = read_connections_();
+  if (definitions.empty() && !connection_manager_)
+    return;
+  if (!connection_manager_) {
+    connection_manager_ =
+        std::make_unique<ConnectionManager>(ConnectionManagerContext{
+            .executor_ = executor_,
+            .namespace_table_ = namespace_table_,
+            .routing_ = *routing_data_services_,
+            .create_services_ =
+                [this](scada::ConnectionId id) -> std::optional<DataServices> {
+              DataServices services;
+              const DataServicesContext context{
+                  logger_,
+                  executor_,
+                  *transport_factory_,
+                  ReadServiceLogParamsFromCommandLine(),
+                  namespace_table_,
+                  id};
+              if (!CreateDataServices("OpcUa", context, services))
+                return std::nullopt;
+              return services;
+            },
+            .security_settings_ = connection_security_});
+  }
+  LOG_INFO(*logger_) << "Connecting to other servers"
+                     << LOG_TAG("Count", definitions.size());
+  CoSpawn(executor_, [manager = connection_manager_.get(),
+                      definitions = std::move(definitions)]() mutable {
+    return manager->ConnectAll(std::move(definitions));
+  });
 }
 
 void ClientApplication::CreateNodeService(const PostLoginContext& ctx) {
@@ -996,6 +1034,9 @@ Awaitable<void> ClientApplication::SignOutAsync() {
 
   co_await SaveProfileToServerOnQuitAsync();
 
+  if (connection_manager_)
+    co_await connection_manager_->DisconnectAll();
+
   auto services = master_data_services_ ? master_data_services_->as_services()
                                         : scada::services{};
   if (services.session_service) {
@@ -1129,6 +1170,14 @@ Awaitable<void> ClientApplication::QuitAsync() {
   // would sound one critical tone as the Client closes (backlog 1044).
   local_events_->ReportEvent(LocalEvents::SEV_INFO,
                              Translate("Disconnecting from server..."));
+
+  if (connection_manager_) {
+    try {
+      co_await connection_manager_->DisconnectAll();
+    } catch (...) {
+      // As below: a failed sign-out must not keep the client open.
+    }
+  }
 
   try {
     co_await master_data_services_->Disconnect();

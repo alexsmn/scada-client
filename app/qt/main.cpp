@@ -18,7 +18,9 @@
 #include "base/win/gdiplus_initializer.h"
 #endif
 #include "modules/login/login_dialog.h"
+#include "modules/login/login_settings.h"
 #include "services/atl_module.h"
+#include "services/connection_manager.h"
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -191,11 +193,23 @@ int main(int argc, char* argv[]) {
     // would have nothing registered on it. See docs/client/message-loop.md §1.
     ClientApplication app{ClientApplicationContext{
         .executor_ = executor,
-        .login_handler_ = [executor](DataServicesContext&& services_context,
-                                     bool allow_auto_login) {
-          return ExecuteLoginDialog(executor, std::move(services_context),
-                                    /*settings_store=*/{}, allow_auto_login);
-        }}};
+        .login_handler_ =
+            [executor](DataServicesContext&& services_context,
+                       bool allow_auto_login) {
+              return ExecuteLoginDialog(executor, std::move(services_context),
+                                        /*settings_store=*/{},
+                                        allow_auto_login);
+            },
+        // The Connections list beside the login's settings, read after each
+        // sign-in (docs/product/qt-client-multi-server.md).
+        .read_connections_ =
+            [] {
+              return ReadConnectionDefinitions(*CreateUserSettingsStore());
+            },
+        .connection_security_ =
+            [](const ConnectionDefinition& definition) {
+              return MakeClientSecuritySettings(definition.security_mode);
+            }}};
 
     auto startup_flow_context = client::QtStartupFlowContext{
         .executor = executor,

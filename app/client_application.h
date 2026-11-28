@@ -13,6 +13,7 @@
 #include "scada/co_result.h"
 #include "scada/data_services_factory.h"
 #include "scada/node_id.h"
+#include "scada/session_service.h"
 #include "scada/services.h"
 #include "scada/status.h"
 #include "scada/string.h"
@@ -27,6 +28,7 @@
 #include <optional>
 #include <stack>
 #include <stdexcept>
+#include <vector>
 
 // Runs a LIFO list of teardown callbacks when destroyed. Used by
 // `ClientApplication` so each module's shutdown can be registered next
@@ -81,8 +83,10 @@ class FavoritesModule;
 class FileSystemComponent;
 class MainWindowManager;
 class MainWindowModule;
+class ConnectionManager;
 class MasterDataServices;
 class RoutingDataServices;
+struct ConnectionDefinition;
 class NodeService;
 class NodeServiceProgressTracker;
 class OpenedViewCommandRegistry;
@@ -119,6 +123,14 @@ struct ClientApplicationContext {
       login_handler_;
 
   NodeServiceTreeFactory node_service_tree_factory_;
+
+  // The servers to connect to besides the one signed in to, read after each
+  // sign-in (docs/product/qt-client-multi-server.md); null or empty connects
+  // none. `connection_security_` gives each its security; null signs in with
+  // the definition's mode and no certificate.
+  std::function<std::vector<ConnectionDefinition>()> read_connections_;
+  std::function<scada::SessionSecuritySettings(const ConnectionDefinition&)>
+      connection_security_;
 
   // Optional override for testing/screenshots. If set, used instead of
   // creating a real TimedDataService from NodeService + HistoryService.
@@ -203,6 +215,10 @@ class ClientApplication : private ClientApplicationContext {
   // the profile holds, so a read landing after it would be a read landing too
   // late.
   [[nodiscard]] Awaitable<void> PostLoginAsync();
+
+  // Connects the servers `read_connections_` lists besides the primary, in
+  // the background; their roots and nodes appear as they sign in.
+  void StartOtherConnections();
 
   // Creates `profile_` and fills it from exactly ONE source: the server's copy
   // when it carries a Qt section; a fresh default when the server answers for
@@ -338,6 +354,11 @@ class ClientApplication : private ClientApplicationContext {
   // (docs/product/qt-client-multi-server.md, phase 2).
   std::shared_ptr<scada::ConnectionNamespaceTable> namespace_table_;
   std::shared_ptr<RoutingDataServices> routing_data_services_;
+  // The connections besides the primary, made at the first sign-in and kept
+  // for the client's life, so each server keeps its connection id (and its
+  // nodes their local indexes) across sign-outs. Declared after the router,
+  // which it unregisters from as it is destroyed.
+  std::unique_ptr<ConnectionManager> connection_manager_;
 
   // The signed-in session, wrapped so that `IsScada()` answers whether the
   // server is ours. Set at login, decided at the top of PostLoginAsync, before

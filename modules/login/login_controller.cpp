@@ -1,5 +1,8 @@
 ﻿#include "modules/login/login_controller.h"
 
+#include "base/e2e_test_hooks.h"
+#include "modules/login/login_settings.h"
+
 #include "aui/dialog_service.h"
 #include "aui/translation.h"
 #include "base/any_executor_dispatch.h"
@@ -224,6 +227,33 @@ std::shared_ptr<SettingsStore> CreateStationPolicyStore() {
 constexpr std::string_view kDisableAutoLoginPolicy = "DisableAutoLogin";
 
 }  // namespace
+
+std::shared_ptr<SettingsStore> CreateUserSettingsStore() {
+  if (std::shared_ptr<SettingsStore> e2e = client::CreateE2eSettingsStore())
+    return e2e;
+  return CreateDefaultSettingsStore();
+}
+
+scada::SessionSecuritySettings MakeClientSecuritySettings(
+    scada::SessionSecuritySettings::Mode mode) {
+  scada::SessionSecuritySettings settings{.mode = mode};
+  if (mode == scada::SessionSecuritySettings::Mode::None)
+    return settings;
+  // As LoginController::Connect and MakeSecuritySettings do for the login.
+  opcua::ApplicationPki pki{DefaultPkiDirectory()};
+  const std::string host_name = boost::asio::ip::host_name();
+  if (pki.EnsureOwnCertificate(std::string{kApplicationUriPrefix} + host_name +
+                                   kApplicationUriSuffix,
+                               host_name)
+          .bad()) {
+    return settings;
+  }
+  settings.client_certificate_path = pki.own_certificate().string();
+  settings.client_private_key_path = pki.own_private_key().string();
+  settings.trusted_certificates_dir = pki.trusted_dir().string();
+  settings.rejected_certificates_dir = pki.rejected_dir().string();
+  return settings;
+}
 
 LoginController::LoginController(AnyExecutor executor,
                                  DataServicesContext&& services_context,
