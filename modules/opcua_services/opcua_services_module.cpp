@@ -22,8 +22,15 @@ bool CreateOpcUaServices(const DataServicesContext& context,
   // against a tier that publishes only the namespaces it serves (ADR 0003). The
   // client keeps its compiled-in NamespaceIndexes:: constants; only the wire
   // boundary translates.
-  services = scada::opcua_bridge::CreateRemappingClientDataServices(
-      std::move(session), scada::model::GetCanonicalNamespaceUris());
+  //
+  // Every connection the client holds shares one table, so the same URI on
+  // two servers gets two local indexes (scada::ConnectionNamespaceTable).
+  services =
+      context.namespace_table
+          ? scada::opcua_bridge::CreateRemappingClientDataServices(
+                std::move(session), context.namespace_table, context.connection)
+          : scada::opcua_bridge::CreateRemappingClientDataServices(
+                std::move(session), scada::model::GetCanonicalNamespaceUris());
   // The OPC UA session cannot name the account it signed in as, so the node
   // is looked up in the Users folder after connect -- without it the profile
   // never reaches the Server over OPC UA (backlog 1110).

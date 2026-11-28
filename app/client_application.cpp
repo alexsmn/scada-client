@@ -10,6 +10,7 @@
 #include "base/program_options.h"
 #include "common/audit.h"
 #include "common/master_data_services.h"
+#include "common/routing_data_services.h"
 #include "configuration/tree/node_service_tree_impl.h"
 #include "controller/command_ui_registry.h"
 #include "controller/controller_factory_impl.h"
@@ -31,6 +32,7 @@
 #include "main_window/main_window_util.h"
 #include "main_window/opened_view/opened_view_command_registry.h"
 #include "metrics/otel_metrics.h"
+#include "model/namespace_uris.h"
 #include "model/node_id_util.h"
 #include "model/security_node_ids.h"
 #include "modules/limits/limits_module.h"
@@ -155,8 +157,14 @@ ClientApplication::ClientApplication(ClientApplicationContext&& context)
       selection_panel_registry_{std::make_unique<SelectionPanelRegistry>()},
       local_events_{std::make_unique<LocalEvents>()},
       master_data_services_{std::make_shared<MasterDataServices>(executor_)},
+      namespace_table_{std::make_shared<scada::ConnectionNamespaceTable>(
+          scada::model::GetCanonicalNamespaceUris())},
+      routing_data_services_{
+          std::make_shared<RoutingDataServices>(executor_, namespace_table_)},
       quit_completion_{executor_} {
   logger_ = std::make_shared<BoostLogger>(LOG_NAME("client"));
+  routing_data_services_->AddConnection(scada::kPrimaryConnection,
+                                        master_data_services_->as_services());
 
   // Registration order is tab order after the Inspector.
   RegisterDeviceDiagnosticsSelectionPanel(*selection_panel_registry_);
@@ -608,11 +616,11 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   }
 
   PostLoginContext ctx{
-      .audited_scada_services = master_data_services_->as_services(),
-      .scada_client = scada::client{master_data_services_->as_services()},
+      .audited_scada_services = routing_data_services_->as_services(),
+      .scada_client = scada::client{routing_data_services_->as_services()},
       .coroutine_history_service =
           std::static_pointer_cast<scada::HistoryService>(
-              master_data_services_),
+              routing_data_services_),
       .alias_resolver = {}};
 
   CreateNodeService(ctx);
@@ -919,8 +927,12 @@ bool ClientApplication::SignedInAccountChanged() const {
 Awaitable<void> ClientApplication::LoginAsync(bool allow_auto_login) {
   LOG_INFO(*logger_) << ("Login");
 
-  DataServicesContext services_context{logger_, executor_, *transport_factory_,
-                                       ReadServiceLogParamsFromCommandLine()};
+  DataServicesContext services_context{logger_,
+                                       executor_,
+                                       *transport_factory_,
+                                       ReadServiceLogParamsFromCommandLine(),
+                                       namespace_table_,
+                                       scada::kPrimaryConnection};
 
   auto services =
       co_await login_handler_(std::move(services_context), allow_auto_login);

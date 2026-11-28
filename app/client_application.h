@@ -82,6 +82,7 @@ class FileSystemComponent;
 class MainWindowManager;
 class MainWindowModule;
 class MasterDataServices;
+class RoutingDataServices;
 class NodeService;
 class NodeServiceProgressTracker;
 class OpenedViewCommandRegistry;
@@ -98,6 +99,10 @@ class WriteService;
 
 namespace scada::metrics {
 class OpenTelemetryMetrics;
+}
+
+namespace scada {
+class ConnectionNamespaceTable;
 }
 
 struct ClientApplicationContext {
@@ -325,6 +330,14 @@ class ClientApplication : private ClientApplicationContext {
   std::unique_ptr<SelectionPanelRegistry> selection_panel_registry_;
 
   std::shared_ptr<MasterDataServices> master_data_services_;
+
+  // The client's namespace index space, shared by every server connection,
+  // and the services that route each request to the connection owning its
+  // node. Today the only connection is the primary, `master_data_services_`,
+  // so every request reaches it unchanged
+  // (docs/product/qt-client-multi-server.md, phase 2).
+  std::shared_ptr<scada::ConnectionNamespaceTable> namespace_table_;
+  std::shared_ptr<RoutingDataServices> routing_data_services_;
 
   // The signed-in session, wrapped so that `IsScada()` answers whether the
   // server is ours. Set at login, decided at the top of PostLoginAsync, before
