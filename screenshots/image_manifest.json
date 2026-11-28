@@ -11,11 +11,11 @@
       "notes": "Favorites pane: saved windows in two folders, showing all three window-type glyphs — folder, table and chart-spline (Lucide). Seeded from the fixture's `favourites` block, expanded via the spec's `expand` flag and guarded at min_rows 2; it rendered as a blank panel for months because nothing seeded the store and no guard noticed. Not published yet: no manual page embeds it. Re-pointed 2026-09-26 (backlog 39, option (a)): rendered with `frame: \"window\"`, so the capture is the whole main window around the pane — menu bar, context bar with the severity tiles, activity rail, tab strip, status strip — which is what tells a reader WHERE Favourites lives, and is what the bare panel could not say. It replaces menu-favorites.png. **It does not carry the OS title bar** that the hand-captured original had, and no offscreen grab can: `grab()` renders the Qt widget tree, and screenshot_fixture.cpp records that PrintWindow(PW_RENDERFULLCONTENT) was tried for exactly this and abandoned.",
       "published": true,
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "7f61fe96fafc083c5b7c76b36ba5f3721b18dbc90391af7456c49ff67b1ec82e",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "fd19453ee8c9d33d106f38a12daca28cb9284a75256dcdebb9a8042acc363996",
+        "last_rendered": "aa158b822"
       }
     },
     {
@@ -27,11 +27,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of favorites.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "24cba4fb28142ff96c5edda0b503c61565625b46bc298842bf280d2a0e5501d3",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "7f9d239860db1a323a820944292b5d83b4ba68a019afb4eef9540766686c2e52",
+        "last_rendered": "aa158b822"
       }
     },
     {
@@ -465,11 +465,11 @@
       ],
       "notes": "The reshelled operator workbench: CaptureMainWindow under --theme renders the full shell (activity rail, context bar with KPI severity tiles, editor tabs over EventJournal/Summ/Struct, the Inspector fronted in the right dock, status strip) and saves it under this name so the legacy client-window.png is never overwritten by a themed render. Fixture pending alarms light the tiles and the journal chrome. Both STALE notes this row carried until 2026-09-19 are DISCHARGED, and were already wrong when they were read: they described the status strip's ping cell widening (120 -> 180, plus the \"no response\" marker, 0db08d4f8, 2026-08-01) and the context bar losing its identity/connection cluster to the status strip (2026-07-26), and asked for a Windows re-render. The tracked PNG already shows both — the context bar carries only breadcrumb, search and severity tiles, and user/connection/server/endpoint sit in the status strip — because it was re-rendered at 87b6a9b4b (2026-09-12), which has 0db08d4f8 as an ancestor. The request for a WINDOWS re-render is obsolete on its own terms too: either host may render the generated set (decided 2026-09-12), and only the manual-modus family needs Windows. This row is the README's hero image, so a note saying \"do not trust this picture\" is not a cheap thing to leave lying around. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22 and joined current_generator_owned_subset: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten.",
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "9ec96281823d3b92c8d48c63bfc9fa44829db79baab5c9d24e01d82009c22b08",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "f452b71e899a083239781f01c543b48771e3b156a22b9ac6b0c27e4358ba1e7e",
+        "last_rendered": "aa158b822"
       }
     },
     {
@@ -480,11 +480,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-window.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-window.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling.",
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "d1dc3689447c3575e45967c80d2e92f234112bc4059605d4a23b06610cf96da1",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "4cd7cb9ae2c6eabe40faacc9070243a1afea97073057d2973b3749479668e633",
+        "last_rendered": "aa158b822"
       }
     },
     {
@@ -496,11 +496,11 @@
       ],
       "notes": "The Overview landing cockpit: a fresh page-less profile under the reshell theme boots through CreateInitialPage into MakeOverviewPage - the Explorer sidebar (tabified with its Favorites and Portfolio sibling panes) beside the dominant trend (65%) over the actionable-alarm strip, with the Inspector fronted on the right. Captured via the production seeding path (CaptureOverviewPage), so it guards the reshell initial-page routing too. In current_generator_owned_subset since 2026-09-12: the render was reviewed against the page that embeds it (scada-docs client/workbench.md and the en/ mirror, the «Обзор» section), which is what graduates an image into the published set. Re-rendered 2026-08-29: the Explorer trees stopped drawing a row for their root (ConfigurationTreeView now takes Tree's hidden-root default), because the pane's own dock title already names it — so the tree starts at its content. Re-rendered 2026-09-12: the landing published its whole right-hand third as the Inspector's «select an item» placeholder, because nothing on a freshly seeded page is selected — CaptureOverviewPage now makes the selection the shell's own way, through the Explorer pane the page already docks (SelectSignalForInspector, shared with workbench-window.png), so the card renders its readout, quality badge, limit bands and actions. Either host may render this image and the platform field is what keeps a diff readable (docs/ops/client-screenshots.md); the «pending a Windows re-render» this row used to claim is not owed. Rendered with --only, so no other image in the gallery moved, and provenance was stamped by hand for this row alone: --stamp rewrites every row whose digest differs — see backlog 642. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "4bd520b9fd26bdfcf993c403037eece01e3ff08cc92533579ebbd5ee170dfb87",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "ac28e27e36de802e24de3d3eb9e147c42994421f426c6a77109a3175e82d5292",
+        "last_rendered": "aa158b822"
       }
     },
     {
@@ -511,11 +511,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-overview.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-overview.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "7b40e9f45",
+        "commit": "aa158b822",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "87117d12e8958d53158663a00e1297a745c8f1fadafb777225dc758ede7f9baa",
-        "last_rendered": "7b40e9f45"
+        "dirty": false,
+        "sha256": "f024e5b7e847fc28ffbc1324286447ac9b3d08faf75aa2931a5834338bee89f9",
+        "last_rendered": "aa158b822"
       }
     },
     {
