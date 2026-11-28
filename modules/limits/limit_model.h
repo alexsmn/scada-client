@@ -40,6 +40,7 @@ class LimitModel : private LimitDialogContext,
   // through `completion_handler` a turn or more later. Re-entrant calls while a
   // post is in flight are ignored, so holding Apply down cannot queue four
   // writes of the same bands.
+  // Writes the bands, or reports that one is not a number and writes none.
   void WriteLimits(const Limits& limits);
 
   // Called with true once the bands are written, and with false when the write
@@ -54,6 +55,8 @@ class LimitModel : private LimitDialogContext,
   // Owns `message`/`title` for the lifetime of the prompt: the RunMessageBox
   // awaitable is created and awaited inside this coroutine, so a caller's
   // locals would die before the lazy coroutine ever read them.
+  // Tells the operator a band is not a number; the dialog stays open.
+  void ReportInvalidNumber();
   static Awaitable<void> ReportWriteErrorAsync(
       std::function<void(bool ok)> completion_handler,
       DialogService& dialog_service,

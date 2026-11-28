@@ -1349,7 +1349,7 @@
       "message": "Связь с сервером установлена"
     }
   ],
-  "_events_comment": "severity is either a band literal (normal/warning/critical) or a raw OPC UA severity in 1..1000; the numeric form exists because three literals cannot name a value that sits deliberately between the bands. These are server history events — the client-side ones the manual shows under the object «Локальное событие» are seeded from the separate local_events array below.",
+  "_events_comment": "severity is either a band literal (normal/warning/critical) or a raw OPC UA severity in 1..1000; the numeric form exists because three literals cannot name a value that sits deliberately between the bands. These are server history events — the client-side ones the manual shows under the object «Локальное событие» are seeded from the separate local_events array below. The audit events (event_type 2127/2075) name accounts by display name, because on this Server the display name IS the login (user_management_io_manager.cpp, «The display name is the login name»). They named «ivanov», «petrov» and «kozlov», which no fixture account is, and the audit-log capture read as if the log mixed logins with display names (UX audit 2026-11-25, item 4.6).",
   "events": [
     {
       "id": 1001,
@@ -1429,7 +1429,7 @@
       "id": 1101,
       "hours_ago": 0.4,
       "severity": "normal",
-      "message": "AddIdentity ivanov",
+      "message": "AddIdentity Диспетчер 2",
       "user_id": "USER.1",
       "node_id": "NS0.15680",
       "change_mask": 8,
@@ -1439,7 +1439,7 @@
       "id": 1102,
       "hours_ago": 1.1,
       "severity": "normal",
-      "message": "ModifyUser petrov",
+      "message": "ModifyUser Диспетчер 2",
       "user_id": "USER.1",
       "node_id": "USER.4",
       "change_mask": 8,
@@ -1449,7 +1449,7 @@
       "id": 1103,
       "hours_ago": 2.3,
       "severity": "warning",
-      "message": "RemoveUser kozlov — Bad_UserAccessDenied",
+      "message": "RemoveUser Администратор — Bad_UserAccessDenied",
       "user_id": "USER.2",
       "node_id": "USER.5",
       "change_mask": 8,
@@ -1459,7 +1459,7 @@
       "id": 1104,
       "hours_ago": 3.0,
       "severity": "normal",
-      "message": "Вход в систему: ivanov",
+      "message": "Вход в систему: Диспетчер 1",
       "user_id": "USER.3",
       "node_id": "USER.3",
       "change_mask": 8,

@@ -208,13 +208,29 @@ std::shared_ptr<SettingsStore> CreateDefaultSettingsStore() {
 #endif
 }
 
+// The machine-wide settings an administrator sets for every account on the
+// station. Read-only here: the client never writes policy.
+std::shared_ptr<SettingsStore> CreateStationPolicyStore() {
+#ifdef _WIN32
+  return std::make_shared<RegistrySettingsStore>(HKEY_LOCAL_MACHINE,
+                                                 kRegistryKey);
+#else
+  return std::make_shared<FileSettingsStore>(
+      "/Library/Application Support/Telecontrol/SCADA Client/policy.json");
+#endif
+}
+
+// The policy value that turns automatic sign-in off on this station.
+constexpr std::string_view kDisableAutoLoginPolicy = "DisableAutoLogin";
+
 }  // namespace
 
 LoginController::LoginController(AnyExecutor executor,
                                  DataServicesContext&& services_context,
                                  DialogService& dialog_service,
                                  std::shared_ptr<SettingsStore> settings_store,
-                                 std::shared_ptr<SecretStore> secret_store)
+                                 std::shared_ptr<SecretStore> secret_store,
+                                 std::shared_ptr<SettingsStore> policy_store)
     : executor_{std::move(executor)},
       services_context_{std::move(services_context)},
       dialog_service_{dialog_service},
@@ -235,8 +251,23 @@ LoginController::LoginController(AnyExecutor executor,
   user_list = ParseListString(users);
 
   auto server_type = settings_store_->ReadString("ServerType");
-  password = LoadStoredPassword();
-  auto_login = settings_store_->ReadBool("AutoLogin");
+  // Injected settings (the E2E suite, unit tests) carry the policy too, so a
+  // harness never reads the machine's real one.
+  if (!policy_store)
+    policy_store =
+        settings_injected ? settings_store_ : CreateStationPolicyStore();
+  auto_login_allowed = !policy_store->ReadBool(kDisableAutoLoginPolicy);
+  if (auto_login_allowed) {
+    password = LoadStoredPassword();
+    auto_login = settings_store_->ReadBool("AutoLogin");
+  } else {
+    // A credential kept for automatic sign-in is exactly what the policy is
+    // there to keep off a shared console.
+    LOG_INFO(logger_) << "Automatic login is disabled by the station policy";
+    secret_store_->Erase(kPasswordKey);
+    settings_store_->Erase(kPasswordKey);
+    settings_store_->Write("AutoLogin", false);
+  }
 
   security_mode_list = {Translate("No security"),
                         Translate("Most secure available"),
@@ -277,6 +308,10 @@ LoginController::LoginController(AnyExecutor executor,
 }
 
 bool LoginController::ShouldAutoSubmit(bool at_startup, bool bypass_held) {
+  if (!auto_login_allowed) {
+    auto_login = false;
+    return false;
+  }
   if (at_startup && bypass_held && auto_login) {
     LOG_INFO(logger_) << "Automatic login skipped by the bypass key";
     auto_login = false;
@@ -330,7 +365,7 @@ void LoginController::SaveStoredPassword() {
 
   // Unticking the box forgets the password too; it used to stay stored,
   // ready for the next time anyone ticked it (backlog 924).
-  if (auto_login && !password.empty()) {
+  if (auto_login && auto_login_allowed && !password.empty()) {
     if (!secret_store_->Write(kPasswordKey, password)) {
       LOG_WARNING(logger_) << "Cannot store the password protected; "
                               "automatic login will ask for it";
@@ -355,6 +390,11 @@ void LoginController::OnLoginResult(const scada::Status& status) {
 
 void LoginController::OnLoginCompleted() {
   LOG_INFO(logger_) << "Login completed";
+
+  // The station policy wins over whatever the dialog sent: nothing saved here
+  // may turn automatic sign-in back on.
+  if (!auto_login_allowed)
+    auto_login = false;
 
   // save last users
   AppendMruList(user_list, user_name);

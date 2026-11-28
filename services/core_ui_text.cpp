@@ -4,6 +4,7 @@
 #include "scada/variant.h"
 
 #include "aui/translation.h"
+#include "common/format.h"
 
 #include <QtGlobal>
 
@@ -241,4 +242,14 @@ void InstallCoreUiText() {
   scada::SetQualifierFlagTextProvider(&QualifierFlagText);
   scada::SetBooleanTextProvider(&BooleanText);
   SetFallbackLabelProvider(&FallbackLabelText);
+}
+
+char DecimalSeparatorForLocale(std::string_view locale_name) {
+  // The client's two interface languages: Russian writes a decimal comma,
+  // English a point.
+  return locale_name.starts_with("ru") ? ',' : '.';
+}
+
+void InstallDisplayNumberFormat() {
+  SetDisplayDecimalSeparator(DecimalSeparatorForLocale(UiLocaleName()));
 }

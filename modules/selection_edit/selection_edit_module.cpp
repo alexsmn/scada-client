@@ -120,7 +120,7 @@ SelectionEditModule::SelectionEditModule(SelectionEditModuleContext&& context)
           Shortcut{scada::aui::ControlModifier, scada::aui::KeyCode::V}});
   ui_command_registry_.AddAction(
       Action{.command_id_ = ID_DELETE,
-             .category_ = CATEGORY_EDIT,
+             .category_ = CATEGORY_DELETE,
              .title_ = Translate("Delete"),
              .image_id_ = IDB_DELETE,
              .shortcut_ = Shortcut{scada::aui::KeyCode::Delete}});

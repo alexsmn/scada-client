@@ -13,6 +13,7 @@
 #include "base/boost_log.h"
 #include "base/e2e_test_hooks.h"
 #include "base/program_options.h"
+#include "services/core_ui_text.h"
 #ifdef _WIN32
 #include "base/win/gdiplus_initializer.h"
 #endif
@@ -172,6 +173,8 @@ int main(int argc, char* argv[]) {
 
     QSettings settings;
     InstalledTranslation installed_translation{settings};
+    // After the language is settled, like the catalogs it decides.
+    InstallDisplayNumberFormat();
     InstalledStyle installed_style{settings};
 
     // Experimental UX design-token theming, restored from the operator's

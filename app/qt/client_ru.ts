@@ -695,6 +695,10 @@
         <translation>Сигналы</translation>
     </message>
     <message>
+        <source>A limit is not a number.</source>
+        <translation>Уставка задана не числом.</translation>
+    </message>
+    <message>
         <source>Above limit</source>
         <translation>Выше уставки</translation>
     </message>

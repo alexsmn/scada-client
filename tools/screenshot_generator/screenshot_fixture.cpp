@@ -1,4 +1,5 @@
 #include "screenshot_fixture.h"
+#include "common/format.h"
 #include "screenshot_style.h"
 
 #include "aui/qt/theme_qt.h"
@@ -280,6 +281,9 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // worst-behaved: the two above at least fail loudly now, while this one had
   // no signal at all until `TranslatedUiTextResolvesToRussian` (task 376).
   InstallCoreUiText();
+  // The gallery is the Russian interface, so its numbers carry the Russian
+  // decimal comma, as the client's InstallDisplayNumberFormat gives it.
+  SetDisplayDecimalSeparator(DecimalSeparatorForLocale("ru_RU"));
 
   // Pin the capture style (MakeScreenshotStyle): the native macOS style when
   // the generator runs on cocoa — the Mac gallery shows what a Mac operator

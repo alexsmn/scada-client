@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "common/format.h"
 #include "scada/status.h"
 
@@ -33,3 +35,13 @@ std::u16string FallbackLabelText(FallbackLabel label);
 // before any such text is rendered; `AppInit` and the screenshot fixture both
 // do.
 void InstallCoreUiText();
+
+// The decimal separator values are shown with in the interface language
+// `locale_name` (a UiLocaleName() value): ',' for Russian, '.' otherwise.
+char DecimalSeparatorForLocale(std::string_view locale_name);
+
+// Makes every formatted value, limit and axis label use the interface
+// language's decimal separator (decided 2026-11-28, UX audit 2026-11-25 item
+// 3.5). Call once the interface language is settled — after the translators
+// are installed; the language takes effect on restart, as the catalogs do.
+void InstallDisplayNumberFormat();

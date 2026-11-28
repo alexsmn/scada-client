@@ -1,4 +1,5 @@
 #include "limit_model.h"
+#include "services/operator_number.h"
 
 #include "aui/dialog_service.h"
 #include "aui/translation.h"
@@ -37,14 +38,29 @@ void LimitModel::WriteLimits(const Limits& limits) {
   if (writing_)
     return;
 
-  auto limit_lo =
-      limits.lo.empty() ? scada::Variant() : ParseWithDefault(limits.lo, 0.0);
-  auto limit_hi =
-      limits.hi.empty() ? scada::Variant() : ParseWithDefault(limits.hi, 0.0);
-  auto limit_lolo = limits.lolo.empty() ? scada::Variant()
-                                        : ParseWithDefault(limits.lolo, 0.0);
-  auto limit_hihi = limits.hihi.empty() ? scada::Variant()
-                                        : ParseWithDefault(limits.hihi, 0.0);
+  // The bands are shown in the interface's number format («10,8» in Russian),
+  // so they are read back the way the Control dialog reads a setpoint. A band
+  // that is not a number is refused: it used to become 0 without a word, so a
+  // typo wrote a limit of zero.
+  bool all_parsed = true;
+  const auto parse = [&all_parsed](const std::u16string& text) {
+    if (text.empty())
+      return scada::Variant{};
+    const std::optional<double> value = ParseOperatorNumber(text);
+    if (!value) {
+      all_parsed = false;
+      return scada::Variant{};
+    }
+    return scada::Variant{*value};
+  };
+  auto limit_lo = parse(limits.lo);
+  auto limit_hi = parse(limits.hi);
+  auto limit_lolo = parse(limits.lolo);
+  auto limit_hihi = parse(limits.hihi);
+  if (!all_parsed) {
+    ReportInvalidNumber();
+    return;
+  }
 
   scada::NodeProperties properties;
   properties.emplace_back(scada::data_items::id::AnalogItemType_LimitLo,
@@ -79,6 +95,20 @@ void LimitModel::WriteLimits(const Limits& limits) {
             if (auto model_ptr = model.lock())
               model_ptr->OnWriteComplete(status);
           });
+}
+
+void LimitModel::ReportInvalidNumber() {
+  if (!dialog_service_) {
+    completion_handler(false);
+    return;
+  }
+  CoSpawn(executor_, [completion_handler = completion_handler,
+                      dialog_service = dialog_service_,
+                      message = Translate("A limit is not a number."),
+                      title = GetWindowTitle()]() mutable {
+    return ReportWriteErrorAsync(std::move(completion_handler), *dialog_service,
+                                 std::move(message), std::move(title));
+  });
 }
 
 void LimitModel::OnWriteComplete(const scada::Status& status) {

@@ -33,6 +33,7 @@ std::u16string GetCommandCategoryTitle(CommandCategory category) {
       "Period",        // CATEGORY_PERIOD
       "Create",        // CATEGORY_CREATE
       "Edit",          // CATEGORY_EDIT,
+      "Delete",        // CATEGORY_DELETE
       "Function",      // CATEGORY_AGGREGATION
       "Interval",      // CATEGORY_INTERVAL
       "Compare with",  // CATEGORY_COMPARE

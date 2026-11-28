@@ -719,6 +719,62 @@ TEST(LoginControllerTest, AutoLoginSubmitsOnlyAtStartup) {
                                            /*bypass_held=*/false));
 }
 
+// A shared control-room console must always ask who is signing in (decided
+// 2026-11-28): the station policy turns automatic sign-in off, nothing
+// auto-submits, and a password stored for it is forgotten.
+TEST(LoginControllerTest, StationPolicyForbidsAutoLoginAndForgetsThePassword) {
+  auto settings_store = std::make_shared<MemorySettingsStore>();
+  auto secret_store = std::make_shared<MemorySecretStore>();
+  auto policy_store = std::make_shared<MemorySettingsStore>();
+  settings_store->SetBool("AutoLogin", true);
+  secret_store->Write("Password", u"secret");
+  policy_store->SetBool("DisableAutoLogin", true);
+  TestExecutor executor;
+  StrictMock<MockDialogService> dialog_service;
+  NullTransportFactory transport_factory;
+
+  TestLoginController controller{
+      executor,       MakeServicesContext(executor, transport_factory),
+      dialog_service, settings_store,
+      secret_store,   policy_store};
+
+  EXPECT_FALSE(controller.auto_login_allowed);
+  EXPECT_FALSE(controller.auto_login);
+  EXPECT_TRUE(controller.password.empty());
+  EXPECT_FALSE(controller.ShouldAutoSubmit(/*at_startup=*/true,
+                                           /*bypass_held=*/false));
+  EXPECT_EQ(secret_store->Read("Password"), std::nullopt);
+  EXPECT_EQ(settings_store->GetBool("AutoLogin"), std::optional{false});
+
+  // A sign-in on that station stores no password, whatever the checkbox said.
+  controller.completion_handler = [](DataServices) {};
+  controller.auto_login = true;
+  controller.password = u"typed";
+  controller.CompleteLoginForTest("Scada");
+  Drain(executor);
+  EXPECT_EQ(secret_store->Read("Password"), std::nullopt);
+}
+
+// Without the policy, nothing changes: the stored setting still signs in.
+TEST(LoginControllerTest, NoStationPolicyKeepsAutoLogin) {
+  auto settings_store = std::make_shared<MemorySettingsStore>();
+  auto secret_store = std::make_shared<MemorySecretStore>();
+  settings_store->SetBool("AutoLogin", true);
+  secret_store->Write("Password", u"secret");
+  TestExecutor executor;
+  StrictMock<MockDialogService> dialog_service;
+  NullTransportFactory transport_factory;
+
+  TestLoginController controller{
+      executor,       MakeServicesContext(executor, transport_factory),
+      dialog_service, settings_store,
+      secret_store,   std::make_shared<MemorySettingsStore>()};
+
+  EXPECT_TRUE(controller.auto_login_allowed);
+  EXPECT_TRUE(controller.ShouldAutoSubmit(/*at_startup=*/true,
+                                          /*bypass_held=*/false));
+}
+
 // The hold-a-key escape at start (Ctrl, Option on macOS) turns automatic login
 // off, and the sign-in that follows saves it off and forgets the password.
 TEST(LoginControllerTest, BypassKeyTurnsAutoLoginOff) {

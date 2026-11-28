@@ -35,4 +35,12 @@ TEST(CanExpandCommandCategoryTest, EveryCollapsedCategoryHasATitle) {
   }
 }
 
+// Delete sits inline right after the Edit group but in a category of its
+// own, so the context menu separates it from Paste (UX audit 2026-11-25, 4.7).
+TEST(CanExpandCommandCategoryTest, DeleteIsItsOwnInlineGroupAfterEdit) {
+  EXPECT_TRUE(CanExpandCommandCategory(CATEGORY_DELETE));
+  EXPECT_EQ(static_cast<int>(CATEGORY_DELETE),
+            static_cast<int>(CATEGORY_EDIT) + 1);
+}
+
 }  // namespace

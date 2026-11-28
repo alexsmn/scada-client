@@ -139,6 +139,39 @@ TEST_F(LimitModelTest, WriteLimitsClearsEmptiedBands) {
   EXPECT_TRUE(executed);
 }
 
+// The bands are shown in the interface's number format, so «10,8» from the
+// Russian interface is read back as the same value.
+TEST_F(LimitModelTest, ADecimalCommaIsReadAsADecimalPoint) {
+  bool executed = false;
+  EXPECT_CALL(task_manager_, PostUpdateTask(_, _, _))
+      .WillOnce([&executed](const scada::NodeId&, scada::NodeAttributes,
+                            scada::NodeProperties properties) {
+        EXPECT_THAT(properties,
+                    Contains(Pair(scada::data_items::id::AnalogItemType_LimitHi,
+                                  scada::Variant{10.8})));
+        return CompleteLazily(&executed);
+      });
+
+  model_->WriteLimits(
+      {.lo = u"9,5", .hi = u"10,8", .lolo = u"9", .hihi = u"11,5"});
+  DrainExecutor();
+
+  EXPECT_TRUE(executed);
+}
+
+// A band that is not a number used to become 0 without a word. It is refused:
+// nothing is written, the operator is told, and the dialog stays open.
+TEST_F(LimitModelTest, ABandThatIsNotANumberIsRefused) {
+  EXPECT_CALL(task_manager_, PostUpdateTask(_, _, _)).Times(0);
+
+  model_->WriteLimits({.lo = u"5", .hi = u"9O", .lolo = u"1", .hihi = u"99"});
+  DrainExecutor();
+
+  EXPECT_THAT(dialog_service_.messages, SizeIs(1));
+  ASSERT_TRUE(completion_.has_value());
+  EXPECT_FALSE(*completion_);
+}
+
 // A lazy awaitable that reports a refused write, so the model has a real
 // failure status to react to rather than a fabricated one.
 scada::CoStatus FailLazily(scada::StatusCode status_code) {

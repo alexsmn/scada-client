@@ -125,6 +125,9 @@ LoginDialog::LoginDialog(AnyExecutor executor,
   const bool auto_submit = controller_->ShouldAutoSubmit(
       allow_auto_login, allow_auto_login && IsAutoLoginBypassHeld());
   ui.autoLoginCheckBox->setChecked(controller_->auto_login);
+  // The station policy (LoginController::auto_login_allowed) takes the choice
+  // away, so the box is not offered at all rather than shown disabled.
+  ui.autoLoginCheckBox->setVisible(controller_->auto_login_allowed);
 
   ui.securityModeComboBox->addItems(
       MakeQStringList(controller_->security_mode_list));
@@ -307,7 +310,8 @@ void LoginDialog::Login() {
   controller_->server_host = ui.serverComboBox->currentText().toStdString();
   controller_->user_name = ui.userNameComboBox->currentText().toStdU16String();
   controller_->password = ui.passwordLineEdit->text().toStdU16String();
-  controller_->auto_login = ui.autoLoginCheckBox->isChecked();
+  controller_->auto_login =
+      controller_->auto_login_allowed && ui.autoLoginCheckBox->isChecked();
   controller_->security_mode_index = ui.securityModeComboBox->currentIndex();
   controller_->client_certificate_path =
       ui.certificateLineEdit->text().toStdString();

@@ -19,6 +19,10 @@ enum CommandCategory {
   CATEGORY_PERIOD,
   CATEGORY_CREATE,
   CATEGORY_EDIT,
+  // Delete alone, right after Edit, so a menu that groups by category draws a
+  // separator between Paste and Delete: a destructive command one row from a
+  // routine one is UX audit 2026-11-25 item 4.7.
+  CATEGORY_DELETE,
   CATEGORY_AGGREGATION,
   CATEGORY_INTERVAL,
   // The Summary's earlier window beside the shown one.

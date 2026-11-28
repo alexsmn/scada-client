@@ -36,7 +36,8 @@ class LoginController : public std::enable_shared_from_this<LoginController> {
                   DataServicesContext&& services_context,
                   DialogService& dialog_service,
                   std::shared_ptr<SettingsStore> settings_store = {},
-                  std::shared_ptr<SecretStore> secret_store = {});
+                  std::shared_ptr<SecretStore> secret_store = {},
+                  std::shared_ptr<SettingsStore> policy_store = {});
 
   void Login();
 
@@ -78,6 +79,14 @@ class LoginController : public std::enable_shared_from_this<LoginController> {
   std::vector<std::u16string> user_list;
   // Automatic startup login is performed.
   bool auto_login = false;
+  // False when the station's policy forbids automatic sign-in: a shared
+  // control-room console must always ask who is signing in (decided
+  // 2026-11-28). The dialog then hides the checkbox, nothing auto-submits, and
+  // a stored password is forgotten. The policy is the machine-wide value
+  // `DisableAutoLogin` (a REG_DWORD under HKEY_LOCAL_MACHINE on Windows, a
+  // JSON boolean in the machine's policy file on macOS), which an operator
+  // without administrator rights cannot change; see CreateStationPolicyStore.
+  bool auto_login_allowed = true;
 
   // OPC UA endpoint security selection. Only meaningful for the OPC UA backend
   // (see IsSecuritySupported); other backends ignore it. `security_mode_index`
