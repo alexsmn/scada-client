@@ -6,7 +6,15 @@ namespace scada::screenshot_generator {
 
 void ActivateApplicationForCapture() {
   @autoreleasepool {
-    [NSApp activate];
+    // Not `-activate`: since macOS 14 that is cooperative and is refused once
+    // another app holds activation, which is where every TEST_F after the
+    // first starts — the fixture rebuilds QApplication per test, and closing
+    // the last window hands activation away. The forcing form is deprecated
+    // but still honoured, and a capture run is the one place forcing is right.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [NSApp activateIgnoringOtherApps:YES];
+#pragma clang diagnostic pop
   }
 }
 
