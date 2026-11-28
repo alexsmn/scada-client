@@ -86,6 +86,11 @@ void RolesGridPanel::SetCanAdminister(bool can_administer) {
 QWidget* RolesGridPanel::BuildGrid() {
   grid_ = new QTableWidget;
   grid_->setObjectName(QStringLiteral("rolesGrid"));
+  // Grid lines from the theme, not the style: the native macOS style answers
+  // SH_Table_GridLineColor with NSColor.gridColor resolved in the host's
+  // appearance, not the theme's — black under a Light theme on a Dark Mac.
+  grid_->setStyleSheet(QStringLiteral("QTableWidget{gridline-color:%1;}")
+                           .arg(PanelTokens().border.name(QColor::HexArgb)));
   grid_->setColumnCount(3);
   grid_->setHorizontalHeaderLabels({Tr("Role"), Tr("Members"), Tr("Type")});
   grid_->verticalHeader()->setVisible(false);

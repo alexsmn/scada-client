@@ -140,6 +140,11 @@ QWidget* UsersGridPanel::BuildHeader() {
 QWidget* UsersGridPanel::BuildGrid() {
   grid_ = new QTableWidget;
   grid_->setObjectName(QStringLiteral("usersGrid"));
+  // Grid lines from the theme, not the style: the native macOS style answers
+  // SH_Table_GridLineColor with NSColor.gridColor resolved in the host's
+  // appearance, not the theme's — black under a Light theme on a Dark Mac.
+  grid_->setStyleSheet(QStringLiteral("QTableWidget{gridline-color:%1;}")
+                           .arg(PanelTokens().border.name(QColor::HexArgb)));
   grid_->setColumnCount(4);
   grid_->setHorizontalHeaderLabels(
       {Tr("User"), Tr("Description"), Tr("Roles"), Tr("Status")});

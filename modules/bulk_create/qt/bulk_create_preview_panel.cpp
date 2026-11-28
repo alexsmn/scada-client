@@ -133,6 +133,11 @@ QWidget* BulkCreatePreviewPanel::BuildPreview() {
 
   preview_ = new QTableWidget;
   preview_->setObjectName(QStringLiteral("previewGrid"));
+  // Grid lines from the theme, not the style: the native macOS style answers
+  // SH_Table_GridLineColor with NSColor.gridColor resolved in the host's
+  // appearance, not the theme's — black under a Light theme on a Dark Mac.
+  preview_->setStyleSheet(QStringLiteral("QTableWidget{gridline-color:%1;}")
+                              .arg(tokens.border.name(QColor::HexArgb)));
   preview_->setColumnCount(kColumnCount);
   preview_->setHorizontalHeaderLabels(
       {QStringLiteral("#"), Tr("Name"), Tr("NodeId"), Tr("IOA"), Tr("Status")});
