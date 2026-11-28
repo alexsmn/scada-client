@@ -11,11 +11,11 @@
       "notes": "Favorites pane: saved windows in two folders, showing all three window-type glyphs — folder, table and chart-spline (Lucide). Seeded from the fixture's `favourites` block, expanded via the spec's `expand` flag and guarded at min_rows 2; it rendered as a blank panel for months because nothing seeded the store and no guard noticed. Not published yet: no manual page embeds it. Re-pointed 2026-09-26 (backlog 39, option (a)): rendered with `frame: \"window\"`, so the capture is the whole main window around the pane — menu bar, context bar with the severity tiles, activity rail, tab strip, status strip — which is what tells a reader WHERE Favourites lives, and is what the bare panel could not say. It replaces menu-favorites.png. **It does not carry the OS title bar** that the hand-captured original had, and no offscreen grab can: `grab()` renders the Qt widget tree, and screenshot_fixture.cpp records that PrintWindow(PW_RENDERFULLCONTENT) was tried for exactly this and abandoned.",
       "published": true,
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "3617893674870efdecde3a389750aac8c8aa261048673e5c4f39e7b5c09a6071",
-        "last_rendered": "fb3478ce2"
+        "sha256": "378b24d2788036ae62b70ee0ee6ddaeaecb1b5a010845649446db901d22fb5ae",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -27,11 +27,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of favorites.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "03416181942865a84ec86732b889354dafd329f4f8030872a79e5c6d403a5a6a",
-        "last_rendered": "fb3478ce2"
+        "sha256": "6bfc1e7aa2be87c3f608a5418607d5e739be879ff874bc6e0c3274be625465eb",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -52,11 +52,11 @@
       ],
       "notes": "LoginDialog modal shown at startup; rendered by the dialog pipeline. The user combo is captured OPEN, listing the seven operator accounts from the fixture's login_user_list (previously one hard-coded 'root' in a closed combo). Opening it is not just showPopup(): a combo popup is its own top-level window, so the capture composes the popup's grab onto the dialog's (expand_combo in the dialog spec) - which also makes this image wider than its spec width. SPARSER SINCE 2026-09-20: the form is Server / User name / Password plus a spanning `Sign in automatically next time` checkbox, which is the shape docs/product/ui-mockups/screens/login.html draws. Three things went. The `Auto-Login:` label column beside a bare checkbox said the same thing twice and half of it was a fragment. The OPC UA security rows (mode, certificate, private key) moved behind a `Security and certificates` disclosure — they are configuration set once, where everything else here is supplied at every sign-in — so they appear in NEITHER login capture, whose fixture backend does not support them anyway. And the `Connecting to:` summary is no longer drawn when the protocol combo is visible, because there it restated the two controls immediately above it; it survives only in a build carrying one protocol, where it is the only place the protocol is named. The capture's height came down 245 -> 190 to match.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c46e5c69d05920e3b59dbd1be73b2c26a3a4a734c0c23ede1aaa94703a5dbb4c",
-        "last_rendered": "fb3478ce2"
+        "sha256": "4d365d9d9aefbbce74b80350e62ee190f65af1e63177135d9b71790a7d157ffa",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -68,11 +68,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of client-login.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own. SPARSER SINCE 2026-09-20: the form is Server / User name / Password plus a spanning `Sign in automatically next time` checkbox, which is the shape docs/product/ui-mockups/screens/login.html draws. Three things went. The `Auto-Login:` label column beside a bare checkbox said the same thing twice and half of it was a fragment. The OPC UA security rows (mode, certificate, private key) moved behind a `Security and certificates` disclosure — they are configuration set once, where everything else here is supplied at every sign-in — so they appear in NEITHER login capture, whose fixture backend does not support them anyway. And the `Connecting to:` summary is no longer drawn when the protocol combo is visible, because there it restated the two controls immediately above it; it survives only in a build carrying one protocol, where it is the only place the protocol is named. The capture's height came down 245 -> 190 to match.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "df998e3f5c11391d6e48b24cef19787ff3001345544dedc12751752560617eee",
-        "last_rendered": "fb3478ce2"
+        "sha256": "369c286f8b771a25cf92a4ed498facb716f9d89ac9c6069177826132fcdcaef6",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -85,11 +85,11 @@
       ],
       "notes": "The same LoginDialog under --theme (backlog 3.1): the .ui form under the design-token appearance. This note described a brand lockup and a 'Connecting to:' summary card until 2026-09-20; the lockup was removed when dialogs.md §1 was applied to this dialog, and the summary is described below. Saved under its own name so the legacy client-login.png the getting-started page embeds is never overwritten by a themed render. In the themed-ctest --only list. Rendered on macOS, a supported host for this gallery since 2026-09-12; out of current_generator_owned_subset (subset is auto-* only). SPARSER SINCE 2026-09-20: the form is Server / User name / Password plus a spanning `Sign in automatically next time` checkbox, which is the shape docs/product/ui-mockups/screens/login.html draws. Three things went. The `Auto-Login:` label column beside a bare checkbox said the same thing twice and half of it was a fragment. The OPC UA security rows (mode, certificate, private key) moved behind a `Security and certificates` disclosure — they are configuration set once, where everything else here is supplied at every sign-in — so they appear in NEITHER login capture, whose fixture backend does not support them anyway. And the `Connecting to:` summary is no longer drawn when the protocol combo is visible, because there it restated the two controls immediately above it; it survives only in a build carrying one protocol, where it is the only place the protocol is named. The capture's height came down 245 -> 190 to match.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "10ed60ba60a3dadebdbc18567536e2cbf815b6a8cd488be04c9621bdcfc6a64d",
-        "last_rendered": "fb3478ce2"
+        "sha256": "fc0ae7b8a47ddb5c4f30944d379fcd8bd763a55e435049721c470079dbf1166e",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -101,11 +101,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-login.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own. SPARSER SINCE 2026-09-20: the form is Server / User name / Password plus a spanning `Sign in automatically next time` checkbox, which is the shape docs/product/ui-mockups/screens/login.html draws. Three things went. The `Auto-Login:` label column beside a bare checkbox said the same thing twice and half of it was a fragment. The OPC UA security rows (mode, certificate, private key) moved behind a `Security and certificates` disclosure — they are configuration set once, where everything else here is supplied at every sign-in — so they appear in NEITHER login capture, whose fixture backend does not support them anyway. And the `Connecting to:` summary is no longer drawn when the protocol combo is visible, because there it restated the two controls immediately above it; it survives only in a build carrying one protocol, where it is the only place the protocol is named. The capture's height came down 245 -> 190 to match.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "dd4905a92b4df79974c2bb8709c0f755ae9dd9ef78d0e8f567263b127d813911",
-        "last_rendered": "fb3478ce2"
+        "sha256": "afd839947d7de91ee330f28fde6d88e69d1e0ae5d880d89f0f616b65cb68b8c6",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -122,7 +122,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "0c4bcd3f0ada9e1f7e36cb8e0312d370d83c6842f9611cc658f9b857f3886c63",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -138,7 +138,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7c0ef81b6a63005633750b6b19afcf0dba6d3c5a368711b1726f3a57348b43a1",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -152,11 +152,11 @@
       ],
       "notes": "About dialog (Help menu). Capture also guards the ShowSelfOwnedModalDialog regression: the factory used to discard a lazy Awaitable and the dialog never showed.4). Published 2026-11-22 on client/workbench.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "a7eec204514b9d6b30b6fe47bbdb1370cf6cc9a5c69e028b20277fedde8b8f10",
-        "last_rendered": "fb3478ce2"
+        "sha256": "517829d8971ca63056dd8c82c64e7add2ffe1da34c06313c6636004833d7efc9",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -168,11 +168,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of about.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "12c297480423961f7c1942e24b6c853136a42a427b6db366b8171181f4063327",
-        "last_rendered": "fb3478ce2"
+        "sha256": "6977c06b4406b9e4c97e4869f2c4df4da3861f50b2a45888bc34e7bba49f6d08",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -186,11 +186,11 @@
       ],
       "notes": "Event journal's Statistics… dialog over fixed samples (a shift at a substation), counted through ComputeEventStatistics. Added 2026-11-24 with the dialog.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "fd8868292739bbf9f04fa9883b501bc757dabe58965fec206d0ae75f49800e4d",
-        "last_rendered": "fb3478ce2"
+        "sha256": "c29db55e6b248a41ff9666e6ef8e9aa61e4cc8de866b717454829ccb8cef9f6f",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -202,11 +202,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of event-statistics.png, produced by the same capture spec under `--theme light`. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "eba068c85ba7be965824bedc674129ade9b3b5cd41b8478aecdac4fe89e85bff",
-        "last_rendered": "fb3478ce2"
+        "sha256": "92249b3e3ff4a5591acfd107b2c70e9106ebe100917328b006242f7393236418",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -220,11 +220,11 @@
       ],
       "notes": "Change Password, the self-service form (Client 2.6.9's «Сменить пароль…») for the fixture administrator (USER.5): the current-password field, the rules of the fixture's password policy with one unmet, and OK disabled. Until 2026-11-23 it was the administrator's Set Password reset with no rules. Published on dev/users.md.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "400d8af17226e5d5209239091b2e298133e190cad8dd0b0454fcbfb698314361",
-        "last_rendered": "fb3478ce2"
+        "sha256": "9d7028a7415686b578c777674ec886dea72f4bcb390cb7d05addcb20a0c338d7",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -236,11 +236,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of change-password.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "4ed7ccccd9d42b001ba22656c6d3ad0f97ca141fd027bfd27df83352fde55c86",
-        "last_rendered": "fb3478ce2"
+        "sha256": "911d79fb3ff73e33dddae12169ab15c16d70a7243cf785cc41db490b4de6f161",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -254,11 +254,11 @@
       ],
       "notes": "Custom time-range (period) picker over its default interval range; date edits render the frozen fixture clock.4). Published 2026-11-22 on client/graph.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "6c1442d477693b5b53b22add0429d02219482f20c79fffad5fb00f285f5346cd",
-        "last_rendered": "fb3478ce2"
+        "sha256": "842d0b9772d4f027134d4e8e47d7ad6acc7f465925201d1ec7fb111fbbb3dab4",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -270,11 +270,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of time-range.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "8d8bcb36a85b5c6363061be57779b0aec7079d38f5d45558b826a313edcbc2d7",
-        "last_rendered": "fb3478ce2"
+        "sha256": "f97358e15277b04dad018d86e4cbc2a95944e0acbbd317e2fcaae439dd4f9a2d",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -286,11 +286,11 @@
       "referenced_from": [],
       "notes": "Bulk TS/TI creation dialog under the DataItems root, device combo from the fixture Devices folder. Also guards the ShowSelfOwnedModalDialog regression. Validation-only; themed look via --theme runs (backlog 3.4). WHY THIS STILL RENDERS (recorded 2026-09-19): the dialog it photographs is unreachable — `ID_ADD_MULTIPLE_ITEMS` opens the bulk-create wizard, and `dialog_node_captures.cpp` is now `ShowMultiCreateDialog`'s only caller in the tree (re-verified 2026-09-26; the note said `dialog_capture.cpp`, which holds the dispatch table rather than the call). It is kept deliberately, not overlooked: backlog 148(b) keeps the form as the reference for a Defaults step the wizard does not have, since it is the only surface that has ever carried per-item defaults. So this is neither a documentation image nor a removal candidate while 148(b) stands.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "6313a97f4de7707743cd1989288d99adaa3abc4d8476fd717f2598a00d609484",
-        "last_rendered": "fb3478ce2"
+        "sha256": "563ed369926971600fe3613e1089c9268044a77ff7659f0034d397b213c3d5f1",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -302,11 +302,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of multi-create.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own. WHY THIS STILL RENDERS (recorded 2026-09-19): the dialog it photographs is unreachable — `ID_ADD_MULTIPLE_ITEMS` opens the bulk-create wizard, and `dialog_node_captures.cpp` is now `ShowMultiCreateDialog`'s only caller in the tree (re-verified 2026-09-26; the note said `dialog_capture.cpp`, which holds the dispatch table rather than the call). It is kept deliberately, not overlooked: backlog 148(b) keeps the form as the reference for a Defaults step the wizard does not have, since it is the only surface that has ever carried per-item defaults. So this is neither a documentation image nor a removal candidate while 148(b) stands.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "fca58ba11c908dbe37f52c08790e57b88f488878cf291de6c7bc9cf950fceec7",
-        "last_rendered": "fb3478ce2"
+        "sha256": "9ef457b333b39e7846735f37da8b1f6d7ce931ef5b4c45147b3ae902a3afa401",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -320,11 +320,11 @@
       ],
       "notes": "The shared DialogService::RunMessageBox confirmation (question variant, Yes/No) — the shape the two-stage confirms and apply/discard prompts use.4: stock Qt widgets under the token palette/QSS are the control primitives). Published 2026-11-22 on client.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "399aaffb4bc517961951eebaa0f93e6790a106ad7017a3ee430383618fc66521",
-        "last_rendered": "fb3478ce2"
+        "sha256": "70a8322433271306329b5ca4d20cefeead6db9c520617cf8768b1c9b69820bf9",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -336,11 +336,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of message-box.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "ecb19169f6c4604a6c7e749bb1387413b1cc580afde454b2e4a3e15bd43578c5",
-        "last_rendered": "fb3478ce2"
+        "sha256": "06bb2f91b80bba39c51f404186a8ef714761a62283ccee4812cda2f996dbf4e7",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -358,7 +358,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "fcb46a07abeecc0dae2d88dc75695e8f044436b519e44628d5dcf99408112fd8",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -374,7 +374,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "dd099218495ba74d12e573097a34ebd0222bc64e3728438c89bbfe76b7224fec",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -404,7 +404,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "502285068e77e94e8501c69873cc24e5556f50114cd55026734da010ce78ab9c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -419,7 +419,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e0b042e233177971129aa7ff6a67f4278e59e85de4a20c1c9971c6700362fa54",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -431,11 +431,11 @@
       ],
       "notes": "The preferences surface, from CaptureSettingsPanel: a full-window overlay over the workbench with its own search box, five scope tabs (All, then This client, Profile, This window and This session -- the last added for Control Confirmation by backlog 1046), a category list with counts, and a per-row storage chip saying where each setting lives. Renamed from `settings-dialog.png` on 2026-09-19 (backlog 628): `SettingsDialog` was retired on 2026-08-28 for `SettingsPanel` (backlog 626). What this row said until 2026-09-19 is now wrong in the reassuring direction: it warned the tracked PNG was the last render of the retired dialog and that a diff against it meant nothing. It is not — a fresh render is byte-identical and shows the overlay; it was re-rendered at 15bd4e48b. So the picture is current and the diff is meaningful. The rename interlocked with the manual pages that embed the file, so it landed with them.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "546a3b046a54f510cc13d323484a74800f6ddf92668caf0dface0a94318788cb",
-        "last_rendered": "fb3478ce2"
+        "sha256": "d128c9dd3052d8c0531391c4ba20eefb4e4a5a437bfc73ab7307813a36413c79",
+        "last_rendered": "beadaebd2"
       },
       "parity_key": "settings"
     },
@@ -447,11 +447,11 @@
       "referenced_from": [],
       "notes": "The light render of settings.png. Same fixture, same spec; only the design-token appearance differs. See that row for what the picture is of.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "38ad9c1bb2a774fa458974bdc5140c259dcf34bb07f726279e54a72bb991dc19",
-        "last_rendered": "fb3478ce2"
+        "sha256": "478fbcb052c3f8742c63ceea1204c003fc1b7a35e125d4f4fef19d882172778c",
+        "last_rendered": "beadaebd2"
       },
       "parity_key": "settings"
     },
@@ -465,11 +465,11 @@
       ],
       "notes": "The reshelled operator workbench: CaptureMainWindow under --theme renders the full shell (activity rail, context bar with KPI severity tiles, editor tabs over EventJournal/Summ/Struct, the Inspector fronted in the right dock, status strip) and saves it under this name so the legacy client-window.png is never overwritten by a themed render. Fixture pending alarms light the tiles and the journal chrome. Both STALE notes this row carried until 2026-09-19 are DISCHARGED, and were already wrong when they were read: they described the status strip's ping cell widening (120 -> 180, plus the \"no response\" marker, 0db08d4f8, 2026-08-01) and the context bar losing its identity/connection cluster to the status strip (2026-07-26), and asked for a Windows re-render. The tracked PNG already shows both — the context bar carries only breadcrumb, search and severity tiles, and user/connection/server/endpoint sit in the status strip — because it was re-rendered at 87b6a9b4b (2026-09-12), which has 0db08d4f8 as an ancestor. The request for a WINDOWS re-render is obsolete on its own terms too: either host may render the generated set (decided 2026-09-12), and only the manual-modus family needs Windows. This row is the README's hero image, so a note saying \"do not trust this picture\" is not a cheap thing to leave lying around. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22 and joined current_generator_owned_subset: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "0707100f2aff92293352437efa36976295341f3498af6ca7010de24048dbd72b",
-        "last_rendered": "fb3478ce2"
+        "sha256": "4fe2ec9e317e30e8c4fff7f5c13179316f30f47cd51e1e58654ca8784f58f016",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -480,11 +480,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-window.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-window.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "960be6650e7b743aba50cfdacef9cb0ad54595c90a6394a92c3c2c8ab2406891",
-        "last_rendered": "fb3478ce2"
+        "sha256": "2f6f81ea35ea52c6605f347b642ca7bffc8b7e08f7b4968502a0b1a89c8d167e",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -496,11 +496,11 @@
       ],
       "notes": "The Overview landing cockpit: a fresh page-less profile under the reshell theme boots through CreateInitialPage into MakeOverviewPage - the Explorer sidebar (tabified with its Favorites and Portfolio sibling panes) beside the dominant trend (65%) over the actionable-alarm strip, with the Inspector fronted on the right. Captured via the production seeding path (CaptureOverviewPage), so it guards the reshell initial-page routing too. In current_generator_owned_subset since 2026-09-12: the render was reviewed against the page that embeds it (scada-docs client/workbench.md and the en/ mirror, the «Обзор» section), which is what graduates an image into the published set. Re-rendered 2026-08-29: the Explorer trees stopped drawing a row for their root (ConfigurationTreeView now takes Tree's hidden-root default), because the pane's own dock title already names it — so the tree starts at its content. Re-rendered 2026-09-12: the landing published its whole right-hand third as the Inspector's «select an item» placeholder, because nothing on a freshly seeded page is selected — CaptureOverviewPage now makes the selection the shell's own way, through the Explorer pane the page already docks (SelectSignalForInspector, shared with workbench-window.png), so the card renders its readout, quality badge, limit bands and actions. Either host may render this image and the platform field is what keeps a diff readable (docs/ops/client-screenshots.md); the «pending a Windows re-render» this row used to claim is not owed. Rendered with --only, so no other image in the gallery moved, and provenance was stamped by hand for this row alone: --stamp rewrites every row whose digest differs — see backlog 642. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "48446476f0f3f1566a579b9922b7f4ceb22e162ce95e32938b9e67939def9e62",
-        "last_rendered": "fb3478ce2"
+        "sha256": "4e3bf183cc97bbf8da3f95410ed21d4df33b0be47020c6e42b8cbf9b06bd8a4e",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -511,11 +511,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-overview.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-overview.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c105ac5976bcb2e3891aa947adfd90d5189819724687f43d0497042a58194740",
-        "last_rendered": "fb3478ce2"
+        "sha256": "a9a315fdeee7823ac41cf9e08747abedeb9a014c60d9cfd8c55f12143dd0b486",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -533,11 +533,11 @@
       "referenced_from": [],
       "notes": "The operate-stage review of a select-before-operate command: the outstation has accepted the Select and is armed, and the operator is asked to confirm before the Operate goes out (answering no now sends Cancel instead of leaving the selection armed until sboTimeout). Since 2026-11-23 (backlog 1118) this is the ControlReviewDialog rather than a «Да/Нет» question box: object, present, command, operator, time and stage, with «Отправить команду» beside a default Cancel. The review comes from the real WriteModel::GetControlReview(value, second_stage=true, fixed local time) over the fixture analog item and is shown through the real RunControlReviewDialog, so it cannot drift from the shipped wording; its stage row says the device has accepted the selection and is waiting. The operator is the fixture session user (session_user_node_id). The select itself is not issued — a Control-object Call needs a server; the two-phase exchange is covered by the iec104 tier E2E and WriteModelTest.TwoStagedControlSelectsConfirmsThenOperates. Published from a macOS render pending the Windows update-screenshots review; candidate for current_generator_owned_subset after that review. Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "d83d6baafa88a154d62dd6dde0c78c1905846554294149bf268f66f8e5e95eec",
-        "last_rendered": "fb3478ce2"
+        "sha256": "0d626cc04a0319f79ee37a07bfc18d6a8206fe9213b79da48bfefdfeaf7b4104",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -550,11 +550,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of control-select-confirm.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "0b42589d73e9a0296f428876cd0ac80a7412504973445ad9a4225e919ee14925",
-        "last_rendered": "fb3478ce2"
+        "sha256": "4b24220f90a3289f5214cc12d97d29a3ec51fd907812b2df9a1c5f947308a3eb",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -584,7 +584,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4f075fbd68a1b69b72422703cdedf303343a9f30151d97feaff7641c4cee79f9",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -599,7 +599,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6b0e567b9a3fa63ff479ed0682ebea922721c6610b582619bcd6d66699cb3adf",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -651,7 +651,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "df174dee826bb86ce9d80d7e695e31d117c8b71da44f41355804a4e3e18861d7",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -667,7 +667,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "efbcd637e1012486a2f4427fc99b74d434d306f93bb18f6243a3182b5ff4b982",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -705,7 +705,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f4cbe20b43828b6583d99a67cb350f711cd3ad4d0a4303f1b60c298dac7cdfb1",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -721,7 +721,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6fd085b2bbb4fc5ebab1e125ae7be9aa9e8d0bb9df22c85fe17f94a01a0597e2",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -739,7 +739,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "fe3f220aa325f61b9c4952cc746d6ff5256b22838a726c80a473b2b88e8fdce3",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -755,7 +755,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e204649ca7dd9c2ac16c0861ccba1657bf8739e5ba00ba11ae13e32409513d24",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -772,7 +772,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c5efef108967c70ed063f4cffb45f00274103ec390301ddca41d8a9d194dcc7e",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -788,7 +788,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "0017da943f23194d91d9eaa9eda3c08da9b2abbb6070c4e022f9ac18d1863e76",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -805,7 +805,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "00055c889f6e64914f9aeacc3d0f8efd2c1ca3eeb6aec34cf905012b5ee8aa68",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -821,7 +821,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "a894155365412bacadb1c0c34a39d6ae71f1f6740cc254b5f4aa25f4383f2640",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -837,7 +837,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "003d18fa96ea75f9f43f097616db95f140e320c16a4c48585f5ce83558f9eb47",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -853,7 +853,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "0a9b7650403e61d1ba5d11bda67a78d731206627b0bdfe0f0e0573a0e10215c8",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -871,7 +871,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f26e38a4a1901d6984850b73013e754b101209384283d37fd495582738b3c25b",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -887,7 +887,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b3d81a181b86a5f4101dabf42abf939a1d5bdfe8355afbd81a88c02154140ed6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -905,7 +905,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5b72f6357f3fc7eb6c8c20cdd6d32ae2b7c4bf75b94c8ccf374c8699ee9e1683",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -921,7 +921,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "12d5efbff4c6672b62167d895612089afb797d9e603844b093cfe3d3d899dec6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -939,7 +939,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7fcd2003a34625a9a3e73309a1e48e39d7f88d1d3fcb088a01129e0fa35cb9d8",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -955,7 +955,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "91a538397aef85a32091e3d10043fcb7843a1635f45ea9891a66651db22bea94",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -973,7 +973,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b3ad928d5abfba80692dd7709f51b84c252cb80c78ab393674bf0f524dec4609",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -989,7 +989,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "68cbdc7bbcdf95496f8e01b46329728811938c611303e5b4206f98f1b2a495d6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1007,7 +1007,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4c049964e90c0f27236341e8b75f25a167f03dc4ef1062f0babc318222bb000b",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1023,7 +1023,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1223c6e23474d8a26807747323a68e587dddd0b5ed291a410bb598cbeaee8d63",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1041,7 +1041,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "25acf36860e7a451e7e3bf95f9aa90c7c78d3cccaa6d174aa246fd26fa39cd28",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1057,7 +1057,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "887ead473f04ca27a2f823d9c18857345a6004b90748b385eb27965085a91a74",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1075,7 +1075,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "cffbe4a5037bb83116b24a5ce1fe4ed936d66a6b74dd8f40bbf10230ff85be80",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1091,7 +1091,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e966dbee0ef8c453f66ec610226149f4d52dd62c49e03594f0f208fcc4f5dc09",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1109,7 +1109,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "bed237feb5a450a2b4bec969652e74f0966b62556fee3ec20e1a7d630b94c4fa",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1125,7 +1125,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4c37e76731022739eac6f93e2a373e160ff090ffdc5eb70e25292954ab4ba4e7",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1142,7 +1142,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "76ed3fabd369a8e2f3539cd1acb283ae8b3924d7eec9f4db7f4af96b47727a09",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1158,7 +1158,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "0aa503f8a7b42405600aec7ffaabe48eed92197971427106fd5b3c49cf223e92",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1175,7 +1175,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f6534ed6992dbddbe680040b55ba2cb4c1ae8b2734d5b3a4e27bb248375ea0f4",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1191,7 +1191,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7b204939dd1275af37c72e519cfc63c616af6f25456693a5eef2359678e98806",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1207,7 +1207,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f633d5dfba8f6bea49c57ec1e3cbb81d5034a286f5985787ccac0e6757643981",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1223,7 +1223,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "723c9c44c6ea6435e281d829398a8b60efa60079d7e0faefaf61f9d9b15b9c87",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1241,7 +1241,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c164ab90f3449ecd4414a559bf029ac4197c43fc361474efe4ea8d49a44f51a4",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1257,7 +1257,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1b325bac8014854bc760ee977a2fb2fc53e4bd75f36796579652d2fc7703707c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1273,7 +1273,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "354cd789c54928b9edba880ae5625e0181186718ba5d05c8ac4fe1e22a96650c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1289,7 +1289,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4a2aba598ea2080610330ce902abee0c3d50542039adc890f364c9e1eb777b46",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1308,7 +1308,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7a7978cd6c5bff121c81e8137696839488563e66a36e4d1eafa55a5e53df5782",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1324,7 +1324,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d190f2be79ce9d3db4876e617f6658054adc2487116d3e7939123e95a8a3a8bc",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1342,7 +1342,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "30b16c074b88b7862d6302d0b9a560d586bbdb556b09a818adf05a72c5aa61a1",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1358,7 +1358,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "37c7d8f97a9e8f4bf816deeee35ed6d1297e8cbd21fe1a8c04b3510870adb08a",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1376,7 +1376,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8e1cd456708e859dddfb285dd6947edfb4be79e20bed0b9d70f65ac21bd7a850",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1392,7 +1392,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b5c955199e6cdc2a454fd02fa669c10dfa55390de254fc26f3c71cd839e41bc8",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1410,7 +1410,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d775101b9f4b595940422c8fb24d26f842003494c5455eb226a9e620fab23891",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1426,7 +1426,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d154f46e4c4c246acc531d4426acc876bda7f63fcfad6a1b98056d43c31bed15",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1444,7 +1444,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4efbf0d9afab6d6902ab9639d5f21818444c28b5b1cbe6ee63be266898e0d57e",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1460,7 +1460,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6feb72bc3d86623033a53f5079aa1e37f1c8d22ef1e5b4b34d9d210f97fd344e",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1478,7 +1478,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "ac972e5f51bfb09cee9919d59194b5404998967232a8ec21563bad3fefb39276",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1494,7 +1494,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7ad622d4a37d91d7868cd813729a9390849d213832c73e421345f4ddd3d20cf4",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1512,7 +1512,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "964125ea144fb0afbe158677f7d2350424a8f8136963be1579f2e2c803ede382",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1528,7 +1528,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e183db3ad67743e370c754f71f498cab44be0d9f90e19e97b8ce1c7daefa5c8d",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1543,11 +1543,11 @@
       ],
       "notes": "Files view (FileSystemView) — the server's file store as a tree: directories typed FileDirectoryType, files typed FileType, expanded. Untagged until 2026-08-01, so the managed-image gate skipped it, and the fixture defined no file nodes at all — the view rendered its single root row, which no row count could catch (hence min_columns' sibling fix: the tree row check now counts materialized descendants, not just top-level rows, and runs after the expand step). The fixture's file store is described under `_filesystem_comment` in screenshot_data.json; it also needed FileDirectoryType added to the shared ScadaTestAddressSpace and FileType corrected there from ObjectType to VariableType, which is what filesystem.xml declares. The expand step settles pending node loads and expands twice: the tree's leaf test resolves a node's type definition lazily, so on the first pass every file still drew an expand twisty. macOS render; validation-only. Re-rendered 2026-08-29: the Explorer trees stopped drawing a row for their root (ConfigurationTreeView now takes Tree's hidden-root default), because the pane's own dock title already names it — so the tree starts at its content. macOS render, like the one it replaces; the gallery is still not a Windows baseline (docs/ops/client-screenshots.md). Rendered with --only, so no other image in the gallery moved, and provenance was deliberately NOT stamped: --stamp rewrites every row whose digest differs, and with no digests recorded anywhere yet that is all 63 of them — see backlog 642. The «Файловая система» top row is what went — and note the fixture names that node more mildly than the shipped nodeset, where it is «Файлы», exactly the pane's own title. The spec's row floor dropped by one in the same change: the count starts at the view's root index, which the hidden root now occupies, so the root row is no longer among the rows counted. Re-pointed 2026-09-26 (backlog 39, option (a)): this now carries the pane's dock frame (spec `frame`) and a file store of .xsde schematics under Мнемосхемы/ and Телемеханика/, so it shows what client.md and dev/server-files.md describe — «файлы мнемосхем Модус», organised in folders. It replaces menu-files.png, whose own notes had called this a docs-side re-point; it was not, until the frame and the file store existed.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c54f0c9cbe4c18a5eb60b84c81651b096eea5bdcfcac88ffa22c6fde36f9ae5f",
-        "last_rendered": "fb3478ce2"
+        "sha256": "ca19af91096fb8d2e1d18f48253992099415882bfd670e274b8f097f1145d543",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1559,11 +1559,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of files.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "bd1c50e8e8f2aa3c1722254d485d4d3695a14ab655d1ecad799534ffa97e3a05",
-        "last_rendered": "fb3478ce2"
+        "sha256": "7b0c9c58b143bbbbffe03c94d2ecd89c8c9949929821cc74964e16cc34f0b000",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1581,7 +1581,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "76182048d6effff78ff406fdd1a33ed57ec32871fbeee93c714327848367e5b7",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1597,7 +1597,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "34085e7372482f1eea6da5ebe68b925f5afadd7abcf4003f24b8b97774ea7c87",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1615,7 +1615,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "9adc9c5e1b8d06a5657d9173c8548c2e171a33086ffefcd15cf80dde53c33db2",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1631,7 +1631,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8397027a0cb8040e0555dc5bc70b21931010669ba6b4240e73ee98207a54d43f",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1649,7 +1649,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "cf86fd02896754cd9fcb5ed8b34334613d573add963a2bd1501ec639bbb437a3",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1665,7 +1665,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "659845b1a3629efbeff3d1f8789bf2763dac0ed8e5b2131f1eed53ad4281c255",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1689,7 +1689,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "710a9439c2aac13736e4f1c1f746bfbbeaa6d5b058454d7e81f6ac8172a2c829",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       },
       "published": true
     },
@@ -1706,7 +1706,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "31db75112b1ae3223ce2280cbd8c6297f315bae18b557e653ebb8ceaff5d5bd3",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1723,7 +1723,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8f96712a63619d2772fd820d6bfccb77d9fbc553cea7acb369bfcae9c9c1d277",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1739,7 +1739,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f8db735344120bab62f0d11cb5ed910a2ec5f5e3620b14311a5bb0d8db2f3e5f",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1757,7 +1757,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "84aa4d633a4073bd68c7a323021800e4b9259c146335e8ff9e57e0b58434e9ef",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1773,7 +1773,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "78f679b216d7b8e173f9397bf7bf080ad2eecca854194d43df0fd4c3a00f9d51",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1791,7 +1791,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "30789223b2385b1f4b9bb9a030011e506c825ab384f89e679c91a03544a3d567",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1807,7 +1807,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "9df2074ca4f28e8b794b378e88f73fc2b342191a3d3aa1714053f17bb973315c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1823,7 +1823,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e074d489ef2faa5474bdcc29e3bf9bd0a9b6568c52a0ee28e8bc3df26c54ae65",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1839,7 +1839,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "76bbf43db940321309fa49b88f65db4aaa03de26cf9b2d8a34efe89fa6e9c178",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1872,7 +1872,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5fe71e2bf78bbca015c9f4d527ba1dad5497e2c216545653eadf6d9a5200eabd",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1888,7 +1888,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "3ccaef734b8fc53ae382657952374c40d8f380aa263b2b2a45a9c2addac524c0",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1902,11 +1902,11 @@
       ],
       "notes": "LimitDialog modal, rendered over TIT.212 ('Температура нагрева'). Its four bands now come from that node's AnalogItemType_Limit{LoLo,Lo,Hi,HiHi} properties - Аварийные 90 / -25, Уставки 70 / -10, matching the manual's image; the node carried none before, so every field captured empty. ScreenshotGenerator.LimitDialogNodeCarriesItsBands pins the values, since a blank dialog satisfies the existence-and-dimensions check. GRADUATED 2026-10-24 into current_generator_owned_subset: reviewed against client.md («Уставки») and architecture.md, neither of which says anything the render contradicts (band labels and values match; the pages name no buttons). Replaced a 2024 hand capture that still carried the OS title bar and an «OK» button where the dialog now reads «Применить».",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "ec5d5c01d7a520694773dfbb3a6279c2bf6ca6e99dd6c6df68949ba9c4eef6d1",
-        "last_rendered": "fb3478ce2"
+        "sha256": "8767ddbb57bbff8cb92ccc1c3ca454cbb3c245d92c2127aebcf86d357bdad7e2",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1918,11 +1918,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of limits.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "f12d0c903fb101a88e660e9828b99a03fb5a524903bdb5fba7eed92ec8b4c0b3",
-        "last_rendered": "fb3478ce2"
+        "sha256": "91e39a5685dc36865ac9b1ce3ebbf1fde6f03e407debeadd0ef5998df70cf149",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1945,7 +1945,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8741cfbb571cfca59490f2ff7926b1f8927a49fefb23d9cfd760c2c4b4ef4ff2",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1960,7 +1960,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c0119d6f21c37cdf16eb722588a0df1e1e25dabfb95c23c8a46a23f837c8e84c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1973,11 +1973,11 @@
       ],
       "notes": "Not a menu despite the name (audited 2026-08-08): the modal «Создание сервисных объектов» dialog — a device combo over the list of service items it would create. Rendered by the screenshot generator since 2026-08-15 (dialog kind `create-service-item`); the component list is the selected device's HasComponent data variables, which the fixture states explicitly because a fixture child is otherwise wired by Organizes alone and the list would render empty. Until 2026-11-22 the list read BytesIn, MessagesOut, Online…: the fixture components carried no display_name, so each fell back to its browse name, where a real device's components take the Russian names its type declares (devices.xml). The fixture now carries those names, and the row joined current_generator_owned_subset.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "4847b2a2802e65a55ca86f9f3a0ca6e259e42147a646b6ab70e1d92e1ac90499",
-        "last_rendered": "fb3478ce2"
+        "sha256": "5937bbbaf36768b0bbf0b7aa7baa32045edd666a936e05b6cca5678ac1ca38a6",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -1989,11 +1989,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of menu-create-object-service.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c17310c7b8ec8f5fefb6bb74544bb9875d1b0e16d8e85f5e5c309be921fe17a4",
-        "last_rendered": "fb3478ce2"
+        "sha256": "7c6cc16dcab0ebfe177f1a335e9ef254fc753962cb3cfc2d83ce4cd8a72b0137",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2016,7 +2016,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7b209b546bef3b9ba7f126642037c0221d1676184a6d4a1a8052a9e71f39d30f",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2031,7 +2031,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "de4e99c30132fd6fcd6dbb252a0c6b93b23c06c7c141c8d21d31ed9d29baa200",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2047,7 +2047,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e15d9d60c556b90a1db06900e006e82b505d6c09d38dab0456d7c590ac8ff186",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2062,7 +2062,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "9b92d7c29598882d56360c0055865f0de95475f0dff8d6b18fa82a71357d43d9",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2092,7 +2092,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "835837817fc60f7b1549db9fd0c965027ad00deaa8f772c0b744460d52b6a05c",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2107,7 +2107,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b7c23af87b41e4b48b09e3ef33a0bde301f4ce7384511dfe2e6d351b975f4726",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2144,7 +2144,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f2a066b33c33d13e547d3ae46aaa3bad38823a866c43a885cb6ae9f4e4238dad",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2159,7 +2159,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "3ba81687990c3bf0199addf27426178da6efa8196f4cc426989afcd153070204",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2175,7 +2175,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "ff8ead7bb93ecedb313ca36f4bbcc9098ffdc551c7d77cd93de3367303f2c1d6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2190,7 +2190,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "84315ddbc9c9cbffe2dcb21cfac547c1213f43b210f79ec0c583103ec98d773a",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2206,7 +2206,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "50af76118a69a28f1b4bc426e0d71d3800880194334c83d6bdd1fbfc6227e885",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2221,7 +2221,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "50e7caf9113814a5a5239fa02c6d0ce9ae91418fc2d04c3aff4bb074ba254913",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2238,7 +2238,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "ff04ed5e83a51eacede34e253796f26b4b648534bba913d62a848ab489521287",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2253,7 +2253,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e4c7cdf64757c65b2cbd2719de386bc07aa8f49fb38007619e44b6f8cbb43e84",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2269,7 +2269,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8c5efb0fc7997a67083842b7289dc8c3c2482f7006d8f8a0d0f968f05b1d7619",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2284,7 +2284,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "cfaf4aeaa2b76c73e5f3c25108983b2998be11f8864630c0ed2b6ce25f6f06bc",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2338,7 +2338,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "614a1b2c5fddbebac588fb4035b1d9599c9e77f2b77ec056e889f2fb34f9feb5",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2354,7 +2354,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "76e4054440be1dacbaa037168a29d893e13275bb8ec26b93994a5e039c99a7d3",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2370,7 +2370,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "167780925d477f3372e415953535208ef2a7c04ae1e698b80481751f74ab1759",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2385,7 +2385,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4ffc5687bc8ce5602100b626eb1f918e8bb193994c4ab1ad341bd5f95a43da99",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2403,7 +2403,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "980010e23ac74a9f3c67025837809b06c821e564b288c9719bab07295015a748",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2419,7 +2419,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "be5f2b3b9cbca62fd96de22409e64351a10d4bd6436f1a19b950b329a81c9fd2",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2437,7 +2437,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "46cbf99a9785e34309978f9d00ffd47e425c17ced874f1feff5fe68c99938a19",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2453,7 +2453,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e56a46f4c46fb9c6f2ccda4da2a33b513fa00ab994ca91ecf1136b030f5c02a6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2464,11 +2464,11 @@
       "referenced_from": [],
       "notes": "Manual-control dialog, TI side. Verified 2026-08-08 to render the node display name ('Температура нагрева'), the current value ('41 °C') and the engineering unit beside the new-value combo - the three things this capture was recorded as missing. The new-value box was empty until 2026-08-15 — the current value had not arrived by the time WriteDialog's constructor seeded the field — and now pre-fills 41, which is why this row joined the set of tracked captures the generator no longer reproduces. The docs original pre-fills a distinct value, 25; whether to seed one is still open. Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "a1f3dfd2cf37203ead9a534dd7a660736a50635e091ff2b09d10e22c2e8e300c",
-        "last_rendered": "fb3478ce2"
+        "sha256": "c78a44013c3cd7353f9d3d8a7b2b0fb3bc1534ee4496e34c1efc0568751df807",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2481,11 +2481,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ti-manual-control.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "97312c61fb08269ceb43c2442254b5fcb2453f3e86f082a711b0d62dee20deae",
-        "last_rendered": "fb3478ce2"
+        "sha256": "624fcffd72f995b4f7419601be0e149cfe928f180a7cbe5dee6a7b72f42611ab",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2504,7 +2504,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "afa91f41e0a15a1038818d6c8985d052e666ec83f3dbee102b11d6f323706db8",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2520,7 +2520,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "593d12331ede1b0a1259217f0d9242931e6f4cccc8896b5b53de930ec6a7fcc0",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2531,11 +2531,11 @@
       "referenced_from": [],
       "notes": "The operator's review of a direct control command on an analog point, from the control-confirm dialog kind over the fixture-wide TIT.212: present 41 °C beside a commanded 12.5 °C, the operator, a fixed local time, the stage «Один этап», then the irreversibility warning, in the ControlReviewDialog (backlog 1118, 2026-11-23; it was a «Да/Нет» question box). The review is WriteModel::GetControlReview itself rather than a copy, so it cannot drift from the shipped wording. Distinct from control-select-confirm.png, which is the same kind with second_stage set and therefore reads «Этап 2 из 2» in its stage row. ScreenshotGenerator.ControlConfirmationsReviewARealChange asserts the quoted present and commanded values differ — a command that formats to the present reading still writes a well-formed PNG. Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c274b7f0bc3d2d7765b902486c1ae48cc6eb9791f4eb9f41992e6acc585abb55",
-        "last_rendered": "fb3478ce2"
+        "sha256": "5dca17727bfd1ce9224802ccff8b6ea1a769f5043f690380725e3fe2ee4c389d",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2548,11 +2548,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ti-remote-control-confirm.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "a307d954ec49d0b35b49ae4bfeb5dd6468d2a3bc5afe1beb047a41e8f8a2a825",
-        "last_rendered": "fb3478ce2"
+        "sha256": "45ab0caeb421505cf71e0b815f5fdc2af87173656db4e1c8c39b7b50f2208f7f",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2565,11 +2565,11 @@
       ],
       "notes": "Remote-control dialog disabled state, TI. Renders from the fixture since 2026-08-15: the `write-remote` dialog spec carries a `node` override naming TIT.213 («Температура масла»), whose DataItemType_OutputCondition formula `TIT.211 > 70` evaluates false over the fixture data, so the condition row reads «Нарушено: TIT.211 > 70» — naming the interlock since 2026-11-23 (backlog 1118; it read a bare «Нарушено») — and the Execute button is disabled. The override exists because one node cannot render both this and ti-remote-control-enabled.png in a single run. ScreenshotGenerator.DisabledControlDialogNodeConditionIsUnsatisfied asserts both the override and the falsy evaluation — the structural check only asserts the PNG exists, so a dropped override would ship the enabled dialog under this name. Its new-value box also pre-fills 58 as of 2026-08-15: BuildWriteDialog warms the item's subscription before building the dialog, so this capture no longer depends on an earlier capture in the same run having subscribed to the node first — which is the only reason ti-remote-control-enabled.png ever showed its 41. The tracked gallery has no PNG for it yet: the Qt gallery is a Windows baseline and this was verified on macOS.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "884b03617a1ff325ac1a5ac53cd58b19cb4e8b9ffc24601e4a996ac640dd4c1b",
-        "last_rendered": "fb3478ce2"
+        "sha256": "b2507996e1e981959d97026208fbdacb0e090058ae807fc7926458ac77c19bbe",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2581,11 +2581,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ti-remote-control-disabled.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "cefb8d88e0221c249b3d2a10995c50195bd1c93e8ffb4ab09f9aa534882efe88",
-        "last_rendered": "fb3478ce2"
+        "sha256": "be45abd7289f232406eea2f8620cd36b81b6d0e14e114e401ced1403d9c5ca8e",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2598,11 +2598,11 @@
       ],
       "notes": "Remote-control dialog enabled state, TI. Title, current value, unit and the 'Условие: Выполнено' row all render (2026-08-15). The condition is TIT.212's DataItemType_OutputCondition, the formula `TIT.211 < 70`, evaluated live through TimedDataService; ScreenshotGenerator.ControlDialogNodeCarriesItsOutputCondition asserts both halves, since a lost property would only make the dialog shorter rather than fail the capture.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c04f09492d9a762e8d8fbc86c155b1dfafd3db06e995ada368cb1073f13ba647",
-        "last_rendered": "fb3478ce2"
+        "sha256": "c63f57dfb9f2a57dff1b2b532df09b31b8dd4d5331329767e55a1f9fb115adca",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2614,11 +2614,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ti-remote-control-enabled.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c80119be35b17f1df024041e5ca43ce05bade4502817fccc5df71574ed4f28a0",
-        "last_rendered": "fb3478ce2"
+        "sha256": "a5f5c3c74f6adf2a29ca0f2bfc7d150637a9d65dfb6050d65ddc0f799e51877a",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2636,7 +2636,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "26a9730769231da0fc04cd464a3e36ea2c1b63b6dacd040342271dfb11fd5cff",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2652,7 +2652,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8583c413fb370db0db8a4e8354fca7554fc7df3cdbc64e3255edf14e4e0b92e6",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2663,11 +2663,11 @@
       "referenced_from": [],
       "notes": "Manual-control dialog, TS side. Renders from the fixture since 2026-08-15: the `write-manual` spec's `node` override names TS.201 («Силовой выключатель»), a DiscreteItemType in the TS namespace under ЭСТРА-ПС › ТС. The kind is the same one ti-manual-control.png uses — WriteModel picks the discrete dialog from the node alone (TimedDataSpec::logical()), so this capture is the read-only two-state combo labelled from the node's HasTsFormat target (SCADA.9401 «Вкл/Откл») with no engineering-unit field. Before that the three ts-* rows had no dialog spec at all. Pinned by ScreenshotGenerator.DiscreteControlDialogsRenderTheirTsFormatStates, which asserts the override, the discrete branch and non-empty state labels — the structural check only asserts the PNG exists, so a lost override would ship the analog TI dialog under a TS name. The tracked gallery has no PNG for it yet: the Qt gallery is a Windows baseline and this was verified on macOS. Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "d3a298ea2fac4bb1faf1c24335c39058fcedf5ef7b3c726e820e892d62d3570b",
-        "last_rendered": "fb3478ce2"
+        "sha256": "3d168f98be22db851bcf4502522a44b7f9bb5ca5a46c8db5d35e56257cbb6f36",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2680,11 +2680,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ts-manual-control.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "be7ba1dde7d7b786c9647fa8c9aa726b7214a53a78fbe4a9bcfa63d7ee3e42a0",
-        "last_rendered": "fb3478ce2"
+        "sha256": "6b9a2eff1a83803f4537674e0f9ff50d7efec266d83d941f5ea230d0446b0402",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2695,11 +2695,11 @@
       "referenced_from": [],
       "notes": "The same review on a discrete point, which is a different prompt rather than a resized copy: WriteModel takes its discrete branch from TimedDataSpec::logical() and quotes the HasTsFormat state labels instead of engineering units. TS.201 reads «Вкл» and the command is «Откл», shown in the ControlReviewDialog with the operator, time and stage (backlog 1118, 2026-11-23). The spec's command_value is the item's raw state, not an index into the labels — WriteModel inverts (get_or(true) ? 0 : 1), so raw 0 would command the state the point is already in. BuildControlConfirmation also warms the TimedDataService subscription first, for the reason the write dialogs do: an unarrived value reads back as the get_or default, which on a two-state item is itself a valid state and renders a plausible no-op. ScreenshotGenerator.ControlConfirmationsReviewARealChange asserts against exactly that. Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "8eb0abbd7997d040d39f2c39cae5fbdb38c92644ba1cd989c501df3d244f50ee",
-        "last_rendered": "fb3478ce2"
+        "sha256": "540447693f8f1074da2100e0e99697ea5df5e6793ebf5efbe71b75dfb8357afe",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2712,11 +2712,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ts-remote-control-confirm.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "c5c141199c7f80ed291200d099de6ca4e57f894b1020e074a129e79511a4bdf1",
-        "last_rendered": "fb3478ce2"
+        "sha256": "324603d6518fb2a83cc48c17f319467cc1dfa9150be7302fff98428371fe5c8f",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2727,11 +2727,11 @@
       "referenced_from": [],
       "notes": "Remote-control dialog disabled state, TS. Renders from the fixture since 2026-08-15 over TS.202 («Секционный выключатель»), whose DataItemType_OutputCondition formula `TIT.211 > 70` evaluates false, so the condition row reads «Нарушено: TIT.211 > 70» (the interlock named since 2026-11-23, backlog 1118) and Execute is disabled — the same two-node split TIT.212/TIT.213 make on the analog side, for the same reason: one node cannot render both variants in a single run. The tracked gallery has no PNG for it yet (Windows baseline; verified on macOS). Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "8c2385ada42c08895530a5013fdfe807ee34178fe47bff728cdd38271e3acc45",
-        "last_rendered": "fb3478ce2"
+        "sha256": "262465e254d4c0afdc9733bcb1767ee1387a122672896cf6a5b2c4403c8fb3e4",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2744,11 +2744,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ts-remote-control-disabled.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "cb64bd96e9d8e89ad00b0f21f179da7faaba7989b4802ec0445aad3519e18f59",
-        "last_rendered": "fb3478ce2"
+        "sha256": "0e35ba6bafa00afb7da5ee96720e6a99fb8eb6d7c4b13b32bd4b8c901b9dc540",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2759,11 +2759,11 @@
       "referenced_from": [],
       "notes": "Remote-control dialog enabled state, TS. Renders from the fixture since 2026-08-15 over TS.201, whose condition `TIT.211 < 70` holds. Current value «Вкл» with the combo pre-selecting «Откл»: WriteModel deliberately proposes the opposite state, which is the direction the docs original shows. That pre-selection is read once, in WriteDialog's constructor, so the capture pre-warms the item's TimedDataService subscription before building the dialog — without it the rendered combo depended on whether an earlier capture in the same run had already subscribed to the same node. The tracked gallery has no PNG for it yet (Windows baseline; verified on macOS). Unpublished 2026-10-04 (operator-role review): the copy in scada-docs/img contradicted the page text (2024 captures, one in English, or — for events-alarm-surface.png — a local message shown as Критично 800 and audit rows in the operator journal), and graduating the gallery render into current_generator_owned_subset needs a fresh capture run against the current write dialog and journal, which that review could not do. Removed from img/ and from the pages; republish once a reviewed render exists.",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "ccc296d280caeb5ab3de1263d690039021f14fc61f3472c7b016f9dda2bfeb56",
-        "last_rendered": "fb3478ce2"
+        "sha256": "8d99290b5a2b71a6e3040c036b54f1f813f4d134d17ddce24cab95907d08bfbe",
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -2776,11 +2776,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of ts-remote-control-enabled.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "e7b9be394d97156cd594695147f81714ea9c469801fc529760c16c8a0ba5e6e8",
-        "last_rendered": "fb3478ce2"
+        "sha256": "5d99aa6c2db8d055533cc1798ab1608179e09eb66b370126d6be02cc929a7fd7",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2794,11 +2794,11 @@
       ],
       "notes": "The CSV export options the command asks for before writing the file — separator, encoding, and whether to expand grouped rows. Captured with `can_expand=true` so the expand option is in frame: the dialog HIDES it when the data has no groups rather than offering it with no effect, so the default state would document the smaller dialog. The web has no counterpart by design and the matrix records that as `web.no_surface`: it exports straight from each view through the browser's own save picker. Published 2026-11-22 on client/export.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "4cbbedffc0226d2a70b7c65055d271b2d0f7e0b7ecdc5353cd62b7d0997566f5",
-        "last_rendered": "fb3478ce2"
+        "sha256": "2e30fe2930bf29a97a0e2062df47c83337fb7f414e98b6c4be2a466c0c583c0c",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2810,11 +2810,11 @@
       "referenced_from": [],
       "notes": "The light render of csv-export.png. Same fixture, same spec; only the design-token appearance differs. See that row for what the picture is of.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "798514df2cb78c3c483c840d0ef01de998184888ae39ca083d254045181d10ec",
-        "last_rendered": "fb3478ce2"
+        "sha256": "0e7247080e9b989ad763ba236a226d0a35afea8d86ca343d00f433fce1c38eb1",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2828,11 +2828,11 @@
       ],
       "notes": "«Add to favourites»: names the entry and picks the folder it lands in. Built against the SEEDED favourites store rather than a fresh one, so the folder combo has the fixture's two folders in it — an empty combo is this dialog's least informative state. The web has no counterpart by design (`web.no_surface`): it writes straight into the default folder from the tree's context menu, with no prompt. Published 2026-11-22 on client.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "0b9cca1e8cf27ca182f8b8822cece33b7b6dd88a5b435d3a8bab35f86230af58",
-        "last_rendered": "fb3478ce2"
+        "sha256": "c6c2afd725e726e837b7e0ea8bfb0207cb1130f82f5773fea741b8567f0950b8",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2844,11 +2844,11 @@
       "referenced_from": [],
       "notes": "The light render of add-favourites.png. Same fixture, same spec; only the design-token appearance differs. See that row for what the picture is of.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "6adda939b4f5104efd1a1251c37298c70ee58c06f35101e94a30cc1daa62f406",
-        "last_rendered": "fb3478ce2"
+        "sha256": "ee89b2ad0f658cde39e5983f205cf007388afb0b7b6902fde5848e4c7f237d76",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2862,11 +2862,11 @@
       ],
       "notes": "The transport-settings dialog, which edits the connection string a device or link uses. Seeded with a TCP endpoint rather than an empty string so the host and port fields are populated and the protocol combo shows a resolved selection. The web has no counterpart by design (`web.no_surface`): its equivalent is the endpoint field on the login form, already photographed under the `login` row. Published 2026-11-22 on dev/devices.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "e342fb62ec702e079fcf15ec764573ffcc5f7202f3541928e6bab1ae9063ab6b",
-        "last_rendered": "fb3478ce2"
+        "sha256": "15bc5eb69f0e93ea1c0604ad1dcf466137bba746bb74e4cefb367cfd3354f27f",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2878,11 +2878,11 @@
       "referenced_from": [],
       "notes": "The light render of transport.png. Same fixture, same spec; only the design-token appearance differs. See that row for what the picture is of.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "e7ffe4645f84349b0dc9f0a93e076ff87d43e72d53922894b79e39e7c65beec7",
-        "last_rendered": "fb3478ce2"
+        "sha256": "1d427afd4c3c362f31553777a7651793c0a84af193d8000165793165667a6b99",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2906,7 +2906,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "554f9c96e0cd0879983557415dcab2ae8208acc9f094642b530d87e1ff808e2d",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2922,7 +2922,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c5b0978de28f1148c917df81d1cd5aebb96d56bf49c76ab451cf4632d37657b9",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2936,11 +2936,11 @@
       "notes": "Session-request debugger (client<->server Browse/Read/Call trace), rendered from a fixture trace by debugger_capture.cpp. Not a registered view (it is --debug gated), so it has a dedicated capture. Distinct from the device protocol frame trace in ui-mockups/screens/device-protocol-trace.html, which is unbuilt. Published 2026-11-22 on client/debugger.md (every Qt view gets a manual figure).",
       "published": true,
       "captured": {
-        "commit": "172fbf115",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "7a955de51b886e006d6940f37a9a2518a329f9195595142296aa7f6aaa9f9429",
-        "last_rendered": "fb3478ce2"
+        "sha256": "71381596ef90f8aec025408ef3d12d2242b181c2dba74b305485b41b78e3bf04",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2952,11 +2952,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of debugger.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "fb3478ce2",
+        "commit": "beadaebd2",
         "platform": "macos",
         "dirty": false,
-        "sha256": "2e1c6c9756ab99c82e084b0824de96c212ba942e14d13fdea2738414199f8f38",
-        "last_rendered": "fb3478ce2"
+        "sha256": "ab6d406b16d0631f582fada7ca601d80da79a1f4e955d61b2b77c3d7b65041ec",
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2974,7 +2974,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1ac59a1aece1c2186f9993f3508619d7a8acf99ccd7796b2291c56a46026236d",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -2990,7 +2990,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c8134b0edeb3e87ab48a13e6427083cf25961283449d069ac80944cfe22996b7",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3008,7 +3008,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d80f30b054cb653fc29cb9be221cc2af36e0918b03f899d57d1a9b834253fc7b",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3024,7 +3024,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "84dc907d3308a74ff5833de5abd63c0e98320538af155e472b7cd01bc61ab36d",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3040,7 +3040,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "33033d187fc218e3ab0191952eed3384e369dce6df90375744a8831eac664714",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3056,7 +3056,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "158f0140f317d9577ff9c284e693523f140d8a445cebbe13b48ac578e461afcf",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3072,7 +3072,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "164c36cc108c30d4edd7e17ac362124525bc8c37c3cd0d6796c2fad5d5939e52",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3088,7 +3088,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d708a6b24bed01f575522ad688575d491040cd06dbbe95295b0fffae1d4ce690",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3105,7 +3105,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1bbaedc2cb3ec3dde6df1af83e9743da6728bf214a6f3ef563da37ad8117d8c4",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       },
       "published": true
     },
@@ -3121,7 +3121,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "af251ac20d080e1f122a2166e17656b5e197450a85e3850f63d554c6986fd4dc",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       },
       "published": false
     },
@@ -3138,7 +3138,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "cbbdf10fbcfab681b251b834b2bcec4f63620dab8dbc63483a9c2560a7e7d733",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3154,7 +3154,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "aa0feee5ef490aee8b86cc99b12f47eb4acffa1df2e58a1ee1033240e870e9e7",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3170,7 +3170,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6e2fbe40841a0f7063aa5ca6fb812d95e862aef0a1ac5bc2c51585661ccc47e5",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3186,7 +3186,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "afffce3cacaf740eda3b3aceaea4d1e10c9b590dea89bedc990e5d529e83d6b0",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3204,7 +3204,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b2ba52095db920916e37a8d4fe21328b90dd34efd0faae69343a9e1946034b20",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
@@ -3220,7 +3220,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "009a02c89e1affd78e4019d3b47e972e52c5b7daa7cc29ddca4a5602a2ae781f",
-        "last_rendered": "fb3478ce2"
+        "last_rendered": "beadaebd2"
       }
     },
     {
