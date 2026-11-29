@@ -764,6 +764,14 @@
         <translation>События: это окно</translation>
     </message>
     <message>
+        <source>%1 objects selected</source>
+        <translation>Выбрано объектов: %1</translation>
+    </message>
+    <message>
+        <source>…and %1 more</source>
+        <translation>…и ещё %1</translation>
+    </message>
+    <message>
         <source>Above limit</source>
         <translation>Выше уставки</translation>
     </message>

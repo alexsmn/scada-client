@@ -3,30 +3,19 @@
 #include "aui/qt/theme_qt.h"
 #include "aui/severity_colors.h"
 #include "aui/translation.h"
-#include "base/format_time.h"
 #include "display_view/qt/display_widget.h"
-#include "events/event_severity.h"
-#include "events/node_event_provider.h"
-#include "node_service/node_ref.h"
-#include "node_service/node_service.h"
-#include "scada/event.h"
 #include "scada/node_id.h"
 #include "scada/session_service.h"
-#include "timed_data/timed_data_service.h"
-#include "timed_data/timed_data_spec.h"
 
 #include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QLabel>
 #include <QPainter>
 #include <QPen>
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QScrollArea>
-#include <QSplitter>
-#include <QTableWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -141,81 +130,6 @@ QWidget* MakeLegendEntry(const QString& label,
   return entry;
 }
 
-QString SeverityLabel(unsigned severity) {
-  // `events::SeverityLevelLabel` is not used here: it answers with an empty
-  // string for kNone, and this strip has a column to fill, so a routine event
-  // is named "Info" rather than left blank.
-  switch (events::SeverityLevelForEvent(severity)) {
-    case scada::aui::SeverityLevel::kCritical:
-      return Tr("Critical");
-    case scada::aui::SeverityLevel::kWarning:
-      return Tr("Warning");
-    case scada::aui::SeverityLevel::kNone:
-      break;
-  }
-  return Tr("Info");
-}
-
-QColor SeverityColor(const scada::aui::ThemeTokens& tokens, unsigned severity) {
-  switch (events::SeverityLevelForEvent(severity)) {
-    case scada::aui::SeverityLevel::kCritical:
-      return tokens.severity_critical;
-    case scada::aui::SeverityLevel::kWarning:
-      // Text on the table, so the text form: the light solid amber is 3.0:1
-      // on white (backlog 1144).
-      return scada::aui::SeverityTextColor(scada::aui::SeverityLevel::kWarning)
-          ->qcolor();
-    case scada::aui::SeverityLevel::kNone:
-      break;
-  }
-  return tokens.severity_low;
-}
-
-// Builds a bay-strip panel — a header label above a read-only table — matching
-// the mockup's `.bpanel`. Returns the panel widget; `*out_table` receives the
-// table for population.
-QWidget* MakeStripPanel(const QString& title,
-                        const QStringList& columns,
-                        const scada::aui::ThemeTokens& tokens,
-                        QTableWidget** out_table) {
-  auto* panel = new QWidget;
-  auto* layout = new QVBoxLayout{panel};
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(0);
-
-  auto* header = new QLabel{title, panel};
-  header->setStyleSheet(
-      QStringLiteral("background:%1;color:%2;padding:5px 12px;font-weight:600;"
-                     "border-bottom:1px solid %3;")
-          .arg(tokens.surface.name(), tokens.fg.name(), tokens.border.name()));
-  layout->addWidget(header);
-
-  auto* table = new QTableWidget{0, static_cast<int>(columns.size()), panel};
-  table->setHorizontalHeaderLabels(columns);
-  table->verticalHeader()->setVisible(false);
-  table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  table->setSelectionBehavior(QAbstractItemView::SelectRows);
-  table->setSelectionMode(QAbstractItemView::SingleSelection);
-  table->setShowGrid(false);
-  table->setWordWrap(false);
-  table->horizontalHeader()->setStretchLastSection(true);
-  table->horizontalHeader()->setSectionResizeMode(
-      QHeaderView::ResizeToContents);
-  table->setStyleSheet(
-      QStringLiteral(
-          "QTableWidget{background:%1;color:%2;border:none;gridline-color:%3;}"
-          "QHeaderView::section{background:%4;color:%5;border:none;"
-          "border-bottom:1px solid %3;padding:3px 10px;}"
-          "QTableWidget::item{padding:2px 10px;border-bottom:1px solid %3;}")
-          .arg(tokens.surface.name(), tokens.fg_muted.name(),
-               tokens.border.name(), tokens.surface_muted.name(),
-               tokens.fg_subtle.name()));
-  layout->addWidget(table);
-
-  *out_table = table;
-  return panel;
-}
-
 }  // namespace
 
 double ClampDisplayZoom(double zoom) {
@@ -243,11 +157,6 @@ DisplayFrame::DisplayFrame(DisplayWidget* diagram,
                            DisplayFrameContext data_context,
                            QWidget* parent)
     : QWidget{parent}, data_context_{data_context}, diagram_{diagram} {
-  if (data_context_.event_sources) {
-    event_sources_.emplace(data_context_.event_sources->begin(),
-                           data_context_.event_sources->end());
-  }
-
   auto* root = new QVBoxLayout{this};
   root->setContentsMargins(0, 0, 0, 0);
   root->setSpacing(0);
@@ -268,25 +177,14 @@ DisplayFrame::DisplayFrame(DisplayWidget* diagram,
 
   BuildLegend();
 
-  if (QWidget* strips = BuildBayStrips())
-    root->addWidget(strips);
-
   // Refit when the viewport is (re)sized — it gets its real size only after the
   // frame's layout runs, which is after the frame's own resizeEvent.
   scroll_->viewport()->installEventFilter(this);
 
-  if (data_context_.node_event_provider) {
-    data_context_.node_event_provider->AddObserver(*this);
-    RefreshEvents();
-  }
-
   ApplyZoom();
 }
 
-DisplayFrame::~DisplayFrame() {
-  if (data_context_.node_event_provider)
-    data_context_.node_event_provider->RemoveObserver(*this);
-}
+DisplayFrame::~DisplayFrame() = default;
 
 void DisplayFrame::UpdateLiveIndicator(bool connected) {
   const scada::aui::ThemeTokens& tokens = FrameTokens();
@@ -434,154 +332,6 @@ void DisplayFrame::BuildLegend() {
   layout->addStretch(1);
   legend_->setVisible(data_context_.single_line_palette);
   qobject_cast<QVBoxLayout*>(this->layout())->addWidget(legend_);
-}
-
-QWidget* DisplayFrame::BuildBayStrips() {
-  const bool want_measurements = data_context_.timed_data_service != nullptr;
-  const bool want_events = data_context_.node_event_provider != nullptr;
-  if (!want_measurements && !want_events)
-    return nullptr;
-
-  const scada::aui::ThemeTokens& tokens = FrameTokens();
-
-  auto* splitter = new QSplitter{Qt::Horizontal, this};
-  splitter->setChildrenCollapsible(false);
-  splitter->setFixedHeight(190);
-  splitter->setStyleSheet(
-      QStringLiteral("QSplitter{background:%1;border-top:1px solid %2;}"
-                     "QSplitter::handle{background:%2;}")
-          .arg(tokens.border.name(), tokens.border.name()));
-
-  if (want_measurements) {
-    splitter->addWidget(MakeStripPanel(
-        Tr("Measurements"), {Tr("Signal"), Tr("Value"), Tr("Updated")}, tokens,
-        &measurements_));
-    measurements_->setObjectName(QStringLiteral("displayMeasurements"));
-  }
-  if (want_events) {
-    splitter->addWidget(MakeStripPanel(
-        Tr("Recent events"),
-        {Tr("Severity"), Tr("Time"), Tr("Object"), Tr("Message")}, tokens,
-        &events_));
-  }
-  return splitter;
-}
-
-void DisplayFrame::ShowMeasurement(const scada::NodeId& node_id) {
-  if (!measurements_ || !data_context_.timed_data_service)
-    return;
-
-  // Already watched — nothing to add (append-only keeps row indices stable).
-  for (const auto& spec : measurement_specs_) {
-    if (spec->node_id() == node_id)
-      return;
-  }
-
-  auto spec = std::make_unique<TimedDataSpec>(*data_context_.timed_data_service,
-                                              node_id);
-  spec->SetCurrentOnly();
-  TimedDataSpec* spec_ptr = spec.get();
-
-  const int row = measurements_->rowCount();
-  measurements_->insertRow(row);
-  measurement_specs_.push_back(std::move(spec));
-
-  // Refresh the row when its data changes. The current value — the only thing
-  // a SetCurrentOnly spec ever delivers — arrives as a PROPERTY_CURRENT change
-  // through property_change_handler, not as a buffer update; wiring only
-  // update_handler (as this once did) left the row blank forever, because
-  // there are no buffer updates in current-only mode. Both are wired so the
-  // strip also stays live if a ranged spec is ever used here.
-  const auto refresh = [this, spec_ptr] {
-    for (std::size_t i = 0; i < measurement_specs_.size(); ++i) {
-      if (measurement_specs_[i].get() == spec_ptr) {
-        RefreshMeasurementRow(static_cast<int>(i), *spec_ptr);
-        break;
-      }
-    }
-  };
-  spec_ptr->update_handler = [refresh](std::span<const scada::DataValue>) {
-    refresh();
-  };
-  spec_ptr->property_change_handler = [refresh](const PropertySet&) {
-    refresh();
-  };
-
-  RefreshMeasurementRow(row, *spec_ptr);
-}
-
-void DisplayFrame::RefreshMeasurementRow(int row, const TimedDataSpec& spec) {
-  if (!measurements_ || row < 0 || row >= measurements_->rowCount())
-    return;
-
-  measurements_->setItem(
-      row, 0,
-      new QTableWidgetItem{QString::fromStdU16String(spec.GetTitle().text)});
-  // Value carries quality + units inline (the token set has no per-cell quality
-  // colour column here; the string is the operator-facing value).
-  measurements_->setItem(
-      row, 1,
-      new QTableWidgetItem{QString::fromStdU16String(spec.GetCurrentString())});
-  measurements_->setItem(row, 2,
-                         new QTableWidgetItem{QString::fromStdString(FormatTime(
-                             spec.change_time(), TIME_FORMAT_TIME))});
-}
-
-void DisplayFrame::RefreshEvents() {
-  if (!events_ || !data_context_.node_event_provider)
-    return;
-
-  std::vector<const scada::Event*> recent;
-  for (const auto& [id, event] :
-       data_context_.node_event_provider->current_events()) {
-    // Only this display's objects, when the host could say which they are; an
-    // event raised by an object elsewhere in the system belongs to the event
-    // panel, not to this schematic's strip (backlog 911).
-    if (event_sources_ && !event_sources_->contains(event.source_node_id))
-      continue;
-    recent.push_back(&event);
-  }
-  // Most recent first.
-  std::sort(recent.begin(), recent.end(),
-            [](const scada::Event* a, const scada::Event* b) {
-              return a->time > b->time;
-            });
-  if (recent.size() > static_cast<std::size_t>(kMaxRecentEvents))
-    recent.resize(kMaxRecentEvents);
-
-  const scada::aui::ThemeTokens& tokens = FrameTokens();
-  events_->setRowCount(static_cast<int>(recent.size()));
-  for (int i = 0; i < static_cast<int>(recent.size()); ++i) {
-    const scada::Event& event = *recent[i];
-
-    auto* severity = new QTableWidgetItem{SeverityLabel(event.severity)};
-    severity->setForeground(SeverityColor(tokens, event.severity));
-    events_->setItem(i, 0, severity);
-
-    events_->setItem(i, 1,
-                     new QTableWidgetItem{QString::fromStdString(
-                         FormatTime(event.time, TIME_FORMAT_TIME))});
-
-    QString object;
-    if (data_context_.node_service) {
-      NodeRef node = data_context_.node_service->GetNode(event.source_node_id);
-      if (node)
-        object = QString::fromStdU16String(ToString16(node.display_name()));
-    }
-    events_->setItem(i, 2, new QTableWidgetItem{object});
-
-    events_->setItem(
-        i, 3,
-        new QTableWidgetItem{QString::fromStdU16String(event.message.text)});
-  }
-}
-
-void DisplayFrame::OnEvents(std::span<const scada::Event* const>) {
-  RefreshEvents();
-}
-
-void DisplayFrame::OnAllEventsAcknowledged() {
-  RefreshEvents();
 }
 
 QSize DisplayFrame::DiagramNaturalSize() const {

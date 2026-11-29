@@ -682,6 +682,43 @@ QString QualityPillText(InspectorPanel& panel) {
   return pill ? pill->text() : QString{};
 }
 
+// A multiple selection lists its objects in place of the single readout —
+// what the mimic's Measurements strip showed until 2026-11-28 — capped at a
+// dozen rows with a count of the rest (docs/client/ux/view-detail-
+// consolidation.md, slice 3).
+TEST_F(InspectorPanelTest, AMultipleSelectionListsItsObjects) {
+  FormulaTimedDataService service;
+  SelectionModel selection{{service}};
+  NodeIdSet ids;
+  for (unsigned i = 1; i <= 14; ++i)
+    ids.insert(scada::NodeId{i, 5});
+  selection.multiple_handler = [ids] { return ids; };
+  selection.SelectMultiple();
+
+  InspectorPanel panel{InspectorPanelContext{}};
+  panel.ShowSelection(selection);
+
+  auto* stack =
+      panel.findChild<QStackedWidget*>(QStringLiteral("inspectorStack"));
+  ASSERT_NE(stack, nullptr);
+  EXPECT_EQ(stack->currentIndex(), 1);
+  auto* list = panel.findChild<QWidget*>(QStringLiteral("inspectorMultiList"));
+  ASSERT_NE(list, nullptr);
+  EXPECT_FALSE(list->isHidden());
+  EXPECT_EQ(
+      list->findChildren<QWidget*>(QStringLiteral("inspectorMultiRow")).size(),
+      12);
+  auto* hero =
+      panel.findChild<QWidget*>(QStringLiteral("inspectorElementHero"));
+  ASSERT_NE(hero, nullptr);
+  EXPECT_TRUE(hero->isHidden()) << "no single readout for several objects";
+
+  // Back to one element, the readout returns and the list goes.
+  panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
+  EXPECT_TRUE(list->isHidden());
+  EXPECT_FALSE(hero->isHidden());
+}
+
 // A Table expression row selects a node-less spec that still carries a live
 // value; the inspector shows it (regression: it used to clear on any null
 // node id).

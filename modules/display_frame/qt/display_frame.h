@@ -1,8 +1,5 @@
 #pragma once
 
-#include "events/event_observer.h"
-#include "scada/node_id.h"
-
 #include <QPoint>
 #include <QSize>
 #include <QString>
@@ -10,21 +7,11 @@
 
 #include <boost/signals2/connection.hpp>
 
-#include <memory>
-#include <optional>
-#include <set>
-#include <vector>
-
 namespace scada {
 class SessionService;
 }
-class NodeEventProvider;
-class NodeService;
 class QLabel;
 class QScrollArea;
-class QTableWidget;
-class TimedDataService;
-class TimedDataSpec;
 class DisplayWidget;
 
 // Pure zoom helpers (no widget state) so the frame's scaling maths can be
@@ -47,20 +34,12 @@ int DisplayZoomPercent(double zoom);
 // Live-data sources for the display frame's bay strips. All optional: when a
 // pointer is null the corresponding strip is omitted, so the frame degrades to
 // just the toolbar + diagram.
+// The display frame's live sources. Until 2026-11-28 it also fed two bay
+// strips under the drawing, a Measurements watch and Recent events; the
+// selected elements now read in the Inspector, and the drawing's events in the
+// Events pane's «События этого окна» scope
+// (docs/client/ux/view-detail-consolidation.md, slice 3).
 struct DisplayFrameContext {
-  // Backs the Measurements strip: each selected element becomes a live row.
-  TimedDataService* timed_data_service = nullptr;
-  // Backs the Recent-events strip (its unacknowledged/actionable events).
-  NodeEventProvider* node_event_provider = nullptr;
-  // The objects the display shows. When set, the Recent-events strip lists
-  // only the events they raised; an empty list means a display that shows no
-  // object, and lists nothing. Unset lists every unacknowledged event in the
-  // system -- for a host that cannot tell which objects the display shows,
-  // such as one loading a display runtime from before 2026-10-26, which names
-  // no VDS objects (backlog 911).
-  std::optional<std::vector<scada::NodeId>> event_sources;
-  // Resolves an event's source node to a display name for the Object column.
-  NodeService* node_service = nullptr;
   // Drives the toolbar's Live pill: "Live" while connected, "Offline"
   // otherwise. Without one the pill reads "Live" unconditionally, which is
   // what every frame did until backlog 911 — so the host should supply it.
@@ -77,33 +56,26 @@ struct DisplayFrameContext {
 //
 // It wraps the cross-platform VDS renderer widget with the workbench display
 // toolbar — a Live indicator, a hotspot breadcrumb, and a zoom / fit / 100% /
-// export control — and, when live-data sources are supplied, the bay strips
-// below the diagram: a Measurements watch (the elements the operator selects)
-// and a Recent-events list (reusing the event surface). Matches
-// docs/product/ui-mockups/screens/substation-display.html. The diagram geometry
-// is unchanged: the frame only hosts the renderer in a scrollable viewport
-// whose zoom scales the rendered page.
+// export control — and nothing else: the drawing has the tab's whole height.
+// Matches docs/product/ui-mockups/screens/substation-display.html. The diagram
+// geometry is unchanged: the frame only hosts the renderer in a scrollable
+// viewport whose zoom scales the rendered page.
 //
 // Opt-in: construct this only under the reshell UX theme (see
 // WrapDisplayInFrame).
-class DisplayFrame : public QWidget, private EventObserver {
+class DisplayFrame : public QWidget {
   Q_OBJECT
 
  public:
   // `diagram` is reparented into the frame's scroll viewport (the frame takes
   // ownership). `breadcrumb` is the human-readable display location shown at
   // the toolbar's left (typically the display title); it may be empty.
-  // `data_context` supplies the bay strips' live sources (all optional).
+  // `data_context` supplies the live sources (all optional).
   DisplayFrame(DisplayWidget* diagram,
                QString breadcrumb,
                DisplayFrameContext data_context,
                QWidget* parent = nullptr);
   ~DisplayFrame() override;
-
-  // Adds (or moves to the front) a signal in the Measurements strip and starts
-  // showing its live value. No-op without a timed-data service. Called as the
-  // operator selects diagram elements.
-  void ShowMeasurement(const scada::NodeId& node_id);
 
  protected:
   // Refits on the scroll viewport's own resize (installed as an event filter),
@@ -113,7 +85,6 @@ class DisplayFrame : public QWidget, private EventObserver {
 
  private:
   void BuildToolbar(const QString& breadcrumb);
-  QWidget* BuildBayStrips();
   void BuildLegend();
   QSize DiagramNaturalSize() const;
   void ApplyZoom();
@@ -121,17 +92,9 @@ class DisplayFrame : public QWidget, private EventObserver {
   void SetZoom(double zoom);
   void ExportImage();
 
-  void RefreshMeasurementRow(int row, const TimedDataSpec& spec);
   void UpdateLiveIndicator(bool connected);
-  void RefreshEvents();
-
-  // EventObserver (Recent-events strip refresh triggers).
-  void OnEvents(std::span<const scada::Event* const> events) override;
-  void OnAllEventsAcknowledged() override;
 
   DisplayFrameContext data_context_;
-  // `data_context_.event_sources` as a set, for the per-event lookup.
-  std::optional<std::set<scada::NodeId>> event_sources_;
 
   DisplayWidget* diagram_ = nullptr;
   QScrollArea* scroll_ = nullptr;
@@ -139,16 +102,9 @@ class DisplayFrame : public QWidget, private EventObserver {
   QLabel* live_indicator_ = nullptr;
   boost::signals2::scoped_connection session_state_connection_;
 
-  QTableWidget* measurements_ = nullptr;
-  QTableWidget* events_ = nullptr;
-
   // Floats over the diagram's viewport rather than sitting in the layout, the
   // way the mockup draws it; repositioned on every viewport resize.
   QWidget* legend_ = nullptr;
-
-  // One spec per Measurements row (parallel to the table's rows); each spec's
-  // update_handler refreshes its row live.
-  std::vector<std::unique_ptr<TimedDataSpec>> measurement_specs_;
 
   double zoom_ = 1.0;
   // While true, the page is kept fitted to the viewport on every resize. The

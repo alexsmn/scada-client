@@ -18,17 +18,21 @@
 #include "services/display_selection_registry.h"
 #include "timed_data/timed_data_spec.h"
 
+#include <QGuiApplication>
+
+#include <algorithm>
 #include <exception>
 #include <optional>
 
 namespace {
 
-// The objects `widget`'s display shows, for its Recent-events strip: every
+// The objects `widget`'s display shows, published as its contents: every
 // data source that names a node. A VDS shape's name is its binding, but a
 // cosmetic shape is named too, so a name that is not a node id is skipped.
 // Nullopt when the runtime names no data source at all -- one from before
 // 2026-10-26 answers zero for every VDS document, which says nothing about
-// the display, so the strip keeps listing every event rather than none.
+// the display; it then publishes no objects, and the Events pane's «События
+// этого окна» scope lists nothing for it.
 std::optional<std::vector<scada::NodeId>> DisplayObjects(
     const DisplayWidget& widget) {
   const std::vector<std::string> data_sources = widget.DataSources();
@@ -54,7 +58,11 @@ std::optional<std::vector<scada::NodeId>> DisplayObjects(
 VidiconDisplayNativeView::VidiconDisplayNativeView(
     VidiconDisplayNativeViewContext&& context)
     : VidiconDisplayNativeViewContext{std::move(context)},
-      selection_{{timed_data_service_}} {}
+      selection_{{timed_data_service_}} {
+  selection_.multiple_handler = [this] {
+    return NodeIdSet(picked_.begin(), picked_.end());
+  };
+}
 
 VidiconDisplayNativeView::~VidiconDisplayNativeView() {
   // Only if the strip is still showing OUR selection; another display opened
@@ -84,11 +92,10 @@ std::unique_ptr<UiView> VidiconDisplayNativeView::Init(
 
   widget->set_selection_callback(
       [this](const std::optional<DisplayShapeHit>& hit) {
-        // A click on bare page. The Measurements strip is deliberately
-        // append-only, so what clears here is the selection itself and the
-        // status strip's readout of it -- not the signals the operator has
-        // already asked to watch.
+        // A click on bare page clears the selection, the picked set and the
+        // status strip's readout of it.
         if (!hit) {
+          picked_.clear();
           selection_.Clear();
           display_selection_registry_.ClearSelection(this);
           return;
@@ -110,11 +117,11 @@ std::unique_ptr<UiView> VidiconDisplayNativeView::Init(
   // and there is no bare-widget route left to detect.
   QWidget* framed = WrapDisplayInFrame(
       widget.get(), title,
-      DisplayFrameContext{.timed_data_service = &timed_data_service_,
-                          .node_event_provider = &node_event_provider_,
-                          .event_sources = DisplayObjects(*widget),
-                          .node_service = &node_service_,
-                          .session_service = &session_service_});
+      DisplayFrameContext{.session_service = &session_service_});
+  if (std::optional<std::vector<scada::NodeId>> objects =
+          DisplayObjects(*widget)) {
+    objects_ = NodeIdSet(objects->begin(), objects->end());
+  }
 
   frame_ = static_cast<DisplayFrame*>(framed);
   widget_ = widget.release();
@@ -143,6 +150,7 @@ void VidiconDisplayNativeView::SelectDataSource(std::string_view data_source) {
   // An unbound shape is highlighted like any other, so the previous object
   // must not stay selected behind it (backlog 907).
   if (data_source.empty()) {
+    picked_.clear();
     selection_.Clear();
     return;
   }
@@ -151,11 +159,26 @@ void VidiconDisplayNativeView::SelectDataSource(std::string_view data_source) {
   try {
     TimedDataSpec spec{timed_data_service_, data_source};
     const scada::NodeId node_id = spec.node_id();
-    selection_.SelectTimedData(std::move(spec));
-    // Mirror the selection into the frame's Measurements strip.
-    if (frame_ && !node_id.is_null())
-      frame_->ShowMeasurement(node_id);
+    // Cmd/Ctrl-click adds the element to the picked set; a plain click starts
+    // a new one. Two or more read as a multiple selection in the Inspector.
+    const bool extend =
+        QGuiApplication::keyboardModifiers().testFlag(Qt::ControlModifier) &&
+        !node_id.is_null() && !picked_.empty();
+    if (extend) {
+      if (std::ranges::find(picked_, node_id) == picked_.end())
+        picked_.push_back(node_id);
+    } else {
+      picked_.clear();
+      if (!node_id.is_null())
+        picked_.push_back(node_id);
+    }
+    if (picked_.size() >= 2) {
+      selection_.SelectMultiple();
+    } else {
+      selection_.SelectTimedData(std::move(spec));
+    }
   } catch (const std::exception&) {
+    picked_.clear();
     selection_.Clear();
   }
 }

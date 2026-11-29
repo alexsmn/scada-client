@@ -1,10 +1,6 @@
 #include "display_frame/qt/display_frame.h"
 
 #include "aui/test/app_environment.h"
-#include "base/time/time.h"
-#include "events/node_event_provider.h"
-#include "scada/date_time.h"
-#include "scada/event.h"
 #include "scada/session_service_mock.h"
 
 #include <boost/signals2/signal.hpp>
@@ -23,115 +19,16 @@
 
 namespace {
 
-// Minimal NodeEventProvider fake: serves a fixed set of unacknowledged events
-// so the Recent-events strip has rows to render. Every other operation is a
-// no-op.
-class FakeNodeEventProvider : public NodeEventProvider {
- public:
-  EventContainer events;
-
-  scada::EventSeverity severity_min() const override {
-    return scada::kSeverityMin;
-  }
-  void SetSeverityMin(scada::EventSeverity) override {}
-  const EventContainer& current_events() const override { return events; }
-  const EventSet* GetItemUnackedEvents(const scada::NodeId&) const override {
-    return nullptr;
-  }
-  void AcknowledgeEvent(scada::EventId) override {}
-  void AcknowledgeItemEvents(const scada::NodeId&) override {}
-  void AcknowledgeAllEvents() override {}
-  bool IsAcking() const override { return false; }
-  bool IsAlerting(const scada::NodeId&) const override { return false; }
-  void AddObserver(EventObserver&) override {}
-  void RemoveObserver(EventObserver&) override {}
-  void AddItemObserver(const scada::NodeId&, EventObserver&) override {}
-  void RemoveItemObserver(const scada::NodeId&, EventObserver&) override {}
-};
-
-scada::Event MakeEvent(scada::EventId id,
-                       unsigned severity,
-                       std::u16string message) {
-  scada::Event event;
-  event.event_id = id;
-  event.severity = severity;
-  event.time = scada::Now();
-  event.message = std::move(message);
-  return event;
-}
-
 class DisplayFrameStripsTest : public ::testing::Test {
  protected:
   // Qt requires a QApplication before any QWidget; destroyed with the fixture.
   AppEnvironment app_env_;
 };
 
-TEST_F(DisplayFrameStripsTest, RecentEventsStripRendersProviderEvents) {
-  FakeNodeEventProvider provider;
-  provider.events.emplace(
-      1, MakeEvent(1, scada::kSeverityCritical, u"Overvoltage"));
-  provider.events.emplace(
-      2, MakeEvent(2, scada::kSeverityWarning, u"Comms degraded"));
-
-  DisplayFrame frame(/*diagram=*/nullptr, QStringLiteral("Bay 1"),
-                     DisplayFrameContext{.node_event_provider = &provider});
-
-  // Only the events panel exists (no timed-data service), so the single table
-  // is the Recent-events strip: Severity | Time | Object | Message.
-  auto* table = frame.findChild<QTableWidget*>();
-  ASSERT_NE(table, nullptr);
-  EXPECT_EQ(table->rowCount(), 2);
-  EXPECT_EQ(table->columnCount(), 4);
-
-  QStringList messages;
-  for (int row = 0; row < table->rowCount(); ++row)
-    messages << table->item(row, 3)->text();
-  EXPECT_TRUE(messages.contains(QStringLiteral("Overvoltage")));
-  EXPECT_TRUE(messages.contains(QStringLiteral("Comms degraded")));
-}
-
-// Backlog 911: with the display's objects known, the strip lists only the
-// events they raised -- an alarm elsewhere in the system belongs to the event
-// panel, not to this schematic.
-TEST_F(DisplayFrameStripsTest, RecentEventsListOnlyTheDisplaysObjects) {
-  const scada::NodeId on_display{101, 1};
-  const scada::NodeId elsewhere{202, 1};
-  FakeNodeEventProvider provider;
-  scada::Event mine = MakeEvent(1, scada::kSeverityCritical, u"Overvoltage");
-  mine.source_node_id = on_display;
-  scada::Event other = MakeEvent(2, scada::kSeverityCritical, u"Far away");
-  other.source_node_id = elsewhere;
-  provider.events.emplace(1, mine);
-  provider.events.emplace(2, other);
-
-  DisplayFrame frame(
-      /*diagram=*/nullptr, QStringLiteral("Bay 1"),
-      DisplayFrameContext{.node_event_provider = &provider,
-                          .event_sources = std::vector{on_display}});
-
-  auto* table = frame.findChild<QTableWidget*>();
-  ASSERT_NE(table, nullptr);
-  ASSERT_EQ(table->rowCount(), 1);
-  EXPECT_EQ(table->item(0, 3)->text(), QStringLiteral("Overvoltage"));
-}
-
-// A display that shows no object has no events of its own.
-TEST_F(DisplayFrameStripsTest, RecentEventsAreEmptyForADisplayWithNoObjects) {
-  FakeNodeEventProvider provider;
-  provider.events.emplace(
-      1, MakeEvent(1, scada::kSeverityCritical, u"Overvoltage"));
-
-  DisplayFrame frame(
-      /*diagram=*/nullptr, QStringLiteral("Bay 1"),
-      DisplayFrameContext{.node_event_provider = &provider,
-                          .event_sources = std::vector<scada::NodeId>{}});
-
-  auto* table = frame.findChild<QTableWidget*>();
-  ASSERT_NE(table, nullptr);
-  EXPECT_EQ(table->rowCount(), 0);
-}
-
-TEST_F(DisplayFrameStripsTest, NoBayStripsWithoutDataSources) {
+// The frame draws the drawing and its toolbar only: the bay strips under it
+// (Measurements, Recent events) moved to the Inspector and the Events pane on
+// 2026-11-28 (docs/client/ux/view-detail-consolidation.md, slice 3).
+TEST_F(DisplayFrameStripsTest, TheFrameCarriesNoBayStrips) {
   DisplayFrame frame(/*diagram=*/nullptr, QStringLiteral("Bay 1"),
                      DisplayFrameContext{});
   EXPECT_EQ(frame.findChild<QTableWidget*>(), nullptr);

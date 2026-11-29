@@ -433,6 +433,16 @@ QWidget* InspectorPanel::BuildElementView() {
   layout->addWidget(title_);
   layout->addWidget(subtitle_);
 
+  // A multiple selection's objects, one row each (ShowMultiple). Hidden for a
+  // single element.
+  multi_list_ = new QWidget;
+  multi_list_->setObjectName(QStringLiteral("inspectorMultiList"));
+  multi_list_layout_ = new QVBoxLayout{multi_list_};
+  multi_list_layout_->setContentsMargins(0, 0, 0, 0);
+  multi_list_layout_->setSpacing(4);
+  multi_list_->setVisible(false);
+  layout->addWidget(multi_list_);
+
   // State hero: big value + quality pill.
   auto* hero = new QFrame;
   hero->setObjectName(QStringLiteral("inspectorElementHero"));
@@ -480,13 +490,16 @@ QWidget* InspectorPanel::BuildElementView() {
   sparkline_ = new Sparkline;
   sparkline_->setVisible(false);
   hero_column->addWidget(sparkline_);
+  hero_ = hero;
   layout->addWidget(hero);
 
   // Measurements section: the update time, then the node's configured limit
   // bands so the operator can see which threshold a coloured value crossed
   // (and how far the normal band reaches) without opening the limits editor.
-  layout->addWidget(SectionHeader(Tr("Measurements"), tokens));
-  layout->addWidget(KeyValueRow(Tr("Updated"), &updated_, tokens));
+  measurements_header_ = SectionHeader(Tr("Measurements"), tokens);
+  layout->addWidget(measurements_header_);
+  updated_row_ = KeyValueRow(Tr("Updated"), &updated_, tokens);
+  layout->addWidget(updated_row_);
 
   limits_ = new QWidget;
   limits_->setObjectName(QStringLiteral("inspectorLimits"));
@@ -507,7 +520,8 @@ QWidget* InspectorPanel::BuildElementView() {
   layout->addWidget(open_);
 
   // Control section.
-  layout->addWidget(SectionHeader(Tr("Control"), tokens));
+  control_header_ = SectionHeader(Tr("Control"), tokens);
+  layout->addWidget(control_header_);
   control_ = new QPushButton{Tr("Control…")};
   control_->setObjectName(QStringLiteral("inspectorControl"));
   control_->setStyleSheet(
@@ -693,6 +707,7 @@ void InspectorPanel::ShowTimeline(
 
 void InspectorPanel::Clear() {
   spec_.reset();
+  multi_specs_.clear();
   if (stack_)
     stack_->setCurrentIndex(0);
   UpdateSectionVisibility();
@@ -703,8 +718,12 @@ void InspectorPanel::Clear() {
 }
 
 void InspectorPanel::ShowSelection(const SelectionModel& selection) {
-  if (selection.empty() || selection.multiple()) {
+  if (selection.empty()) {
     Clear();
+    return;
+  }
+  if (selection.multiple()) {
+    ShowMultiple(selection);
     return;
   }
 
@@ -815,6 +834,84 @@ void InspectorPanel::ShowSelection(const SelectionModel& selection) {
   }
 
   RefreshValue();
+  stack_->setCurrentIndex(1);
+  UpdateSectionVisibility();
+}
+
+void InspectorPanel::SetMultipleMode(bool multiple) {
+  // A multiple selection has no one readout, limits or command to offer, so
+  // those sections give way to the list; the Open section serves both.
+  multi_list_->setVisible(multiple);
+  for (QWidget* widget : {hero_, measurements_header_, updated_row_,
+                          control_header_, static_cast<QWidget*>(control_)}) {
+    widget->setVisible(!multiple);
+  }
+  if (multiple) {
+    limits_->setVisible(false);
+    control_hint_->setVisible(false);
+    control_reason_->setVisible(false);
+  } else {
+    multi_specs_.clear();
+  }
+}
+
+void InspectorPanel::ShowMultiple(const SelectionModel& selection) {
+  // The selected objects, each with its live value: what the mimic's
+  // Measurements strip showed until 2026-11-28, now for any view's multiple
+  // selection (docs/client/ux/view-detail-consolidation.md, slice 3).
+  spec_.reset();
+  multi_specs_.clear();
+  SetMultipleMode(true);
+  const NodeIdSet node_ids = selection.GetMultipleNodeIds();
+  title_->setText(Tr("%1 objects selected").arg(node_ids.size()));
+  subtitle_->clear();
+
+  while (QLayoutItem* item = multi_list_layout_->takeAt(0)) {
+    delete item->widget();
+    delete item;
+  }
+  // A dozen rows fit the column; beyond that the Open section's Table is the
+  // place to read them.
+  constexpr std::size_t kMaxRows = 12;
+  const scada::aui::ThemeTokens& tokens = InspectorTokens();
+  std::size_t shown = 0;
+  for (const scada::NodeId& node_id : node_ids) {
+    if (shown == kMaxRows)
+      break;
+    ++shown;
+    auto spec = std::make_unique<TimedDataSpec>(selection.timed_data_service(),
+                                                node_id);
+    auto* row = new QWidget;
+    row->setObjectName(QStringLiteral("inspectorMultiRow"));
+    auto* row_layout = new QHBoxLayout{row};
+    row_layout->setContentsMargins(0, 0, 0, 0);
+    auto* name = new QLabel;
+    name->setStyleSheet(
+        QStringLiteral("color:%1;").arg(tokens.fg_muted.name()));
+    auto* value = new QLabel;
+    value->setFont(ReadoutFont(value->font()));
+    row_layout->addWidget(name, 1);
+    row_layout->addWidget(value);
+    multi_list_layout_->addWidget(row);
+    TimedDataSpec* spec_ptr = spec.get();
+    const auto update = [spec_ptr, name, value] {
+      name->setText(QString::fromStdU16String(spec_ptr->GetTitle().text));
+      value->setText(QString::fromStdU16String(spec_ptr->GetCurrentString(
+          ValueFormat{FORMAT_QUALITY | FORMAT_UNITS})));
+    };
+    spec->property_change_handler = [update](const PropertySet&) { update(); };
+    update();
+    multi_specs_.push_back(std::move(spec));
+  }
+  if (node_ids.size() > shown) {
+    auto* more = new QLabel{Tr("…and %1 more").arg(node_ids.size() - shown)};
+    more->setStyleSheet(
+        QStringLiteral("color:%1;").arg(tokens.fg_subtle.name()));
+    multi_list_layout_->addWidget(more);
+  }
+
+  ShowOpenActions(context_.open_actions ? context_.open_actions()
+                                        : std::vector<InspectorOpenAction>{});
   stack_->setCurrentIndex(1);
   UpdateSectionVisibility();
 }
@@ -1023,6 +1120,7 @@ void InspectorPanel::ShowEvent(const InspectorEventView& event) {
 }
 
 void InspectorPanel::ShowElement(const InspectorElementView& element) {
+  SetMultipleMode(false);
   const scada::aui::ThemeTokens& tokens = InspectorTokens();
 
   title_->setText(element.title);

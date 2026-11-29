@@ -327,6 +327,17 @@ class InspectorPanel : public QWidget {
   // Under the readout: the last hour of the value.
   class Sparkline;
   Sparkline* sparkline_ = nullptr;
+  // A multiple selection: the objects' list in place of the readout.
+  void ShowMultiple(const SelectionModel& selection);
+  void SetMultipleMode(bool multiple);
+  QWidget* multi_list_ = nullptr;
+  QVBoxLayout* multi_list_layout_ = nullptr;
+  std::vector<std::unique_ptr<TimedDataSpec>> multi_specs_;
+  QWidget* hero_ = nullptr;
+  QWidget* measurements_header_ = nullptr;
+  QWidget* updated_row_ = nullptr;
+  QWidget* control_header_ = nullptr;
+
   // After the pen swatches: the series' own colour when it is not a pen.
   QPushButton* series_own_swatch_ = nullptr;
   // Repaints the update age while an element is shown.

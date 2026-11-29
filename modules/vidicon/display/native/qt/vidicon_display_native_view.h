@@ -1,5 +1,6 @@
 #pragma once
 
+#include "controller/contents_model.h"
 #include "controller/controller.h"
 #include "controller/selection_model.h"
 
@@ -10,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 class BlinkerManager;
 class ControllerDelegate;
@@ -54,8 +56,14 @@ struct VidiconDisplayNativeViewContext {
   BlinkerManager& blinker_manager_;
 };
 
+// A Vidicon display in a workspace tab. Besides the drawing it publishes, as a
+// read-only ContentsModel, the objects the drawing shows: the Events pane's
+// «События этого окна» scope lists their events, and the object tree marks
+// them (a mark clicked there snaps back, since a drawing's objects are
+// authored, not added).
 class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
-                                 public Controller {
+                                 public Controller,
+                                 private ContentsModel {
  public:
   explicit VidiconDisplayNativeView(VidiconDisplayNativeViewContext&& context);
   virtual ~VidiconDisplayNativeView();
@@ -65,6 +73,10 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
       const WindowDefinition& definition) override;
   virtual void Save(WindowDefinition& definition) override;
   virtual SelectionModel* GetSelectionModel() override { return &selection_; }
+  virtual ContentsModel* GetContentsModel() override { return this; }
+
+  // ContentsModel
+  NodeIdSet GetContainedItems() const override { return objects_; }
 
  private:
   // TODO: Change to `scada::` types, use `scada::InvokeMethod`, extract
@@ -80,9 +92,15 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
 
   std::filesystem::path path_;
 
-  // The display frame around the renderer. Used to push selected signals into
-  // the Measurements strip.
+  // The display frame around the renderer.
   DisplayFrame* frame_ = nullptr;
+
+  // The objects the drawing shows (every data source naming a node).
+  NodeIdSet objects_;
+  // The elements picked with Cmd/Ctrl-click, in order. A plain click replaces
+  // them with one; two or more make a multiple selection, which the Inspector
+  // lists — the role the frame's Measurements strip had until 2026-11-28.
+  std::vector<scada::NodeId> picked_;
 
   SelectionModel selection_;
 

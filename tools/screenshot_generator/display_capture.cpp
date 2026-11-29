@@ -16,8 +16,6 @@
 #include <QApplication>
 #include <QPixmap>
 #include <QString>
-#include <QTableWidget>
-#include <QTableWidgetItem>
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -40,19 +38,6 @@ std::filesystem::path FixturePath(const boost::json::value& json) {
   if (result.is_relative())
     result = GetDataFilePath().parent_path() / result;
   return result;
-}
-
-// The fixture signals pushed into the Measurements strip, from the manifest's
-// `display.measurements` (defaulting to a representative pair).
-std::vector<std::string> MeasurementPaths(const boost::json::value& json) {
-  std::vector<std::string> paths;
-  if (const auto* display = json.as_object().if_contains("display")) {
-    if (const auto* values = display->as_object().if_contains("measurements")) {
-      for (const auto& value : values->as_array())
-        paths.emplace_back(value.as_string());
-    }
-  }
-  return paths;
 }
 
 }  // namespace
@@ -91,7 +76,8 @@ void SaveDisplayScreenshot(const ScreenshotSpec& spec,
   // row as skipped rather than failing it (`SKIPPABLE_CAPTURE_TESTS`).
   if (!DisplayRuntime::Get()) {
     GTEST_SKIP()
-        << spec.filename << " renders through the display runtime, and none "
+        << spec.filename
+        << " renders through the display runtime, and none "
            "was loaded: "
         << DisplayRuntime::unavailable_reason()
         << "\nThe tracked capture was left alone rather than overwritten with "
@@ -107,51 +93,17 @@ void SaveDisplayScreenshot(const ScreenshotSpec& spec,
   auto* diagram = new DisplayWidget;
   diagram->Open(FixturePath(json), DisplayDocumentKind::kAuto);
 
-  // The bay strips ride the app's live services, so the capture shows the
-  // whole reshelled surface rather than just the chrome: the Recent-events
-  // list fills from the fixture's pending alarms, and the signals below stand
-  // in for the elements an operator would click on the diagram.
-  QWidget* frame = WrapDisplayInFrame(
-      diagram, diagram->title(),
-      DisplayFrameContext{.timed_data_service = &timed_data_service,
-                          .node_event_provider = &node_event_provider,
-                          .node_service = &node_service});
+  // The frame is the drawing and its toolbar only: the bay strips it carried
+  // until 2026-11-28 moved to the Inspector and the Events pane
+  // (docs/client/ux/view-detail-consolidation.md, slice 3).
+  QWidget* frame =
+      WrapDisplayInFrame(diagram, diagram->title(), DisplayFrameContext{});
   std::unique_ptr<QWidget> owner{frame};
-
-  if (auto* display_frame = qobject_cast<DisplayFrame*>(frame)) {
-    std::vector<scada::NodeId> node_ids;
-    for (const std::string& path : MeasurementPaths(json))
-      node_ids.push_back(NodeIdFromScadaString(path));
-    // Same residency rule as the graph capture: a standalone widget is built
-    // outside the main-window/tree flow that would pull a node's attributes
-    // and property children resident, and TimedData fetches only the node
-    // itself — so without this the strip lists the signals with blank values.
-    scada::screenshot_generator::FetchNodesResident(executor, node_service,
-                                                    node_ids);
-    for (const scada::NodeId& node_id : node_ids)
-      display_frame->ShowMeasurement(node_id);
-  }
 
   frame->setFixedSize(spec.width, spec.height);
   frame->show();
-  // The Measurements rows fill from monitored-item deliveries, which arrive on
-  // the loop after the specs connect — a single processEvents would grab the
-  // strip before any value lands.
+  // Let the renderer settle its first paint before the grab.
   scada::screenshot_generator::PumpEventLoopFor(std::chrono::milliseconds(400));
-
-  // Guard the Measurements strip's live-value delivery: the current value
-  // arrives as a PROPERTY_CURRENT change, so the frame must refresh on the
-  // spec's property_change_handler, not only its update_handler (a
-  // current-only spec produces no buffer updates at all). If that regresses
-  // the Value column goes blank again, which the render alone would not catch.
-  if (auto* table = frame->findChild<QTableWidget*>(
-          QStringLiteral("displayMeasurements"));
-      table && table->rowCount() > 0) {
-    QTableWidgetItem* value = table->item(0, 1);
-    EXPECT_TRUE(value && !value->text().isEmpty())
-        << "Measurements strip value cell is blank - the current value did "
-           "not reach the row";
-  }
 
   QPixmap pixmap = GrabWhenSettled(frame);
   auto output_path = OutputPathFor(spec.filename);
