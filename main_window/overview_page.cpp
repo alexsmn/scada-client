@@ -30,18 +30,19 @@ Page MakeOverviewPage() {
   page.AddWindow(WindowDefinition{std::string_view{"Struct"}});
   page.AddWindow(WindowDefinition{std::string_view{"Portfolio"}});
 
-  // The mockup's cockpit proportions: the trend dominates (~two thirds of the
-  // workspace) with the actionable-alarm strip under it. `pos` is the top
-  // block's percentage share of the splitter. The panes above are not part of
-  // this block — docked panes live outside the central area.
+  // One tab block: the trend takes the whole workspace and the alarm table is
+  // the tab beside it. Until 2026-11-28 the page split the workspace, trend
+  // over alarms, but the docked Events pane under the workspace already lists
+  // the same actionable alarms, so the split showed them twice. A split is now
+  // something the operator asks for (Window > Split, or a tab dragged to an
+  // edge), never a default (docs/client/ux/view-detail-consolidation.md,
+  // slice 5). The panes above are not part of this block — docked panes live
+  // outside the central area.
   PageLayoutBlock& main = page.layout.main;
-  main.split(/*horizontally=*/true);
-  main.pos = 65;
-  main.top().central = true;
-  main.top().add(trend.id);
-  main.top().active_window = trend.id;
-  main.bottom().add(alarms.id);
-  main.bottom().active_window = alarms.id;
+  main.central = true;
+  main.add(trend.id);
+  main.add(alarms.id);
+  main.active_window = trend.id;
 
   return page;
 }

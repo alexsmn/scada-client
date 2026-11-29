@@ -150,8 +150,8 @@ TEST_F(ScreenshotGenerator, CaptureMainWindow) {
 // The Overview landing cockpit: a fresh (page-less) profile boots through the
 // production seeding path — BaseMainWindow falls back to CreateInitialPage,
 // which returns MakeOverviewPage — so the capture guards the initial-page
-// routing and the page's dominant-trend/alarm-strip split, not a
-// hand-assembled page.
+// routing and the page's one tab block (the trend fronted, the alarm table the
+// tab beside it; no split since 2026-11-28), not a hand-assembled page.
 TEST_F(ScreenshotGenerator, CaptureOverviewPage) {
   const char* filename = "workbench-overview.png";
   if (!ShouldCaptureScreenshot(filename))

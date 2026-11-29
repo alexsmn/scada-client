@@ -11,7 +11,7 @@
 
 namespace {
 
-TEST(OverviewPageTest, HasTrendAndActiveAlarmWindows) {
+TEST(OverviewPageTest, HasTrendAndActiveAlarmTabsInOneBlock) {
   Page page = MakeOverviewPage();
 
   ASSERT_EQ(page.GetWindowCount(), 4);
@@ -33,17 +33,17 @@ TEST(OverviewPageTest, HasTrendAndActiveAlarmWindows) {
     pane_types.insert(page.GetWindow(i).type);
   EXPECT_EQ(pane_types, (std::set<std::string>{"Struct", "Portfolio"}));
 
-  // The mockup's cockpit split: the trend dominates the top ~two thirds, the
-  // alarm strip sits under it.
+  // One tab block, no split: the trend is fronted over the whole workspace
+  // and the alarm table is the tab beside it. The docked Events pane already
+  // lists the actionable alarms under the workspace, so a split would show
+  // them twice (view-detail-consolidation slice 5).
   const PageLayoutBlock& main = page.layout.main;
-  ASSERT_EQ(main.type, PageLayoutBlock::SPLIT);
-  EXPECT_TRUE(main.horz);
-  EXPECT_EQ(main.pos, 65);
-  ASSERT_EQ(main.left->wins.size(), 1u);
-  EXPECT_EQ(main.left->wins.front(), page.GetWindow(0).id);
-  EXPECT_TRUE(main.left->central);
-  ASSERT_EQ(main.right->wins.size(), 1u);
-  EXPECT_EQ(main.right->wins.front(), page.GetWindow(1).id);
+  ASSERT_EQ(main.type, PageLayoutBlock::PANE);
+  EXPECT_TRUE(main.central);
+  ASSERT_EQ(main.wins.size(), 2u);
+  EXPECT_EQ(main.wins[0], page.GetWindow(0).id);
+  EXPECT_EQ(main.wins[1], page.GetWindow(1).id);
+  EXPECT_EQ(main.active_window, page.GetWindow(0).id);
 }
 
 // A fresh (page-less) profile lands on the Overview page under the reshell
