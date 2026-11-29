@@ -231,6 +231,13 @@ class ForeignServer {
     std::filesystem::rename(scratch, alarm_file_, ec);
   }
 
+  // Stops the server process, as a crash or a cut cable would end it.
+  void Stop() {
+    if (child_.IsRunning())
+      ForceTerminate(child_);
+    job_.Terminate();
+  }
+
   // Whether a raise is still waiting for the server to pick it up.
   bool AlarmPending() const { return std::filesystem::exists(alarm_file_); }
 
@@ -520,11 +527,18 @@ std::optional<ReportedReading> ParseReportedReading(std::string_view line) {
 // `data_dir`.
 class GuiClient {
  public:
+  // `connections` is the Connections list (services/connection_manager.h)
+  // the client reads at sign-in, `also_trusted` the certificates of the
+  // servers it names, and `readings` how many of the schematic's bindings the
+  // Display menu check waits to read.
   GuiClient(const std::filesystem::path& workdir,
             const std::filesystem::path& data_dir,
             const std::string& opcua_host,
             const std::string& user,
-            const std::filesystem::path& server_certificate)
+            const std::filesystem::path& server_certificate,
+            boost::json::array connections = {},
+            const std::vector<std::filesystem::path>& also_trusted = {},
+            size_t readings = 1)
       : workdir_{workdir},
         report_file_{workdir / "display-menu.txt"},
         status_file_{workdir / "client-status.txt"} {
@@ -533,7 +547,12 @@ class GuiClient {
     std::filesystem::copy_file(
         server_certificate,
         workdir_ / "ClientPki" / "trusted" / "ServerCertificate.pem");
-    const boost::json::object settings{
+    for (size_t i = 0; i < also_trusted.size(); ++i) {
+      std::filesystem::copy_file(
+          also_trusted[i], workdir_ / "ClientPki" / "trusted" /
+                               ("OtherServer" + std::to_string(i) + ".pem"));
+    }
+    boost::json::object settings{
         {"ServerType", "OpcUa"},
         {"Host:OpcUa", opcua_host},
         {"User", user},
@@ -546,6 +565,10 @@ class GuiClient {
         {"SecurityMode", "SignAndEncrypt"},
         {"OpcUaPkiDirectory", (workdir_ / "ClientPki").string()},
     };
+    if (!connections.empty()) {
+      // The settings store keeps the list as JSON text (kConnectionsSetting).
+      settings["Connections"] = boost::json::serialize(connections);
+    }
     std::ofstream{workdir_ / "client-settings.json"}
         << boost::json::serialize(settings);
 
@@ -557,7 +580,8 @@ class GuiClient {
          "--test-status-file=" + status_file_.string(),
          "--test-log-dir=" + (workdir_ / "ClientLogs").string(),
          "--test-data-dir=" + data_dir.string(),
-         "--test-display-menu-file=" + report_file_.string()},
+         "--test-display-menu-file=" + report_file_.string(),
+         "--test-display-menu-readings=" + std::to_string(readings)},
         exe.parent_path(), job_, child_, {{"QT_QPA_PLATFORM", "offscreen"}},
         workdir_ / "ClientProcess");
   }
@@ -1022,10 +1046,14 @@ class TwoServerClient {
 
   // Signs the primary in to `primary_url`, then the ConnectionManager in to
   // `second`. Returns the primary's status; the second's is in states().
+  // With `second_later`, the second is only registered here and signed in by
+  // ConnectSecond, as client_qt signs its other servers in after its views
+  // may have asked for their nodes.
   scada::Status Connect(const std::string& primary_url,
                         scada::SessionSecuritySettings primary_security,
                         ConnectionDefinition second,
-                        scada::SessionSecuritySettings second_security) {
+                        scada::SessionSecuritySettings second_security,
+                        bool second_later = false) {
     primary_->SetServices(CreateServices(scada::kPrimaryConnection));
     scada::Status status{scada::StatusCode::Bad};
     RunAwaitable(io_, [&]() -> Awaitable<void> {
@@ -1042,9 +1070,28 @@ class TwoServerClient {
             [second_security](const ConnectionDefinition&) {
               return second_security;
             }});
+    // As ClientApplication does: a node asked for before its server was up
+    // loads when it connects.
+    retry_connection_ = manager_->SubscribeStateChanged([this] {
+      if (node_service_)
+        node_service_->RetryDisconnectedFetches();
+    });
+    if (second_later) {
+      // Registered now, signed in by ConnectSecond, as ClientApplication does.
+      manager_->SetDefinitions({std::move(second)});
+      return status;
+    }
     RunAwaitable(io_,
                  [&] { return manager_->ConnectAll({std::move(second)}); });
     return status;
+  }
+
+  // Signs in the second server that Connect(..., second_later) held back,
+  // without waiting for it: its sign-in runs on the client's executor.
+  void ConnectSecond() {
+    CoSpawn(io_.get_executor(), [this]() -> Awaitable<void> {
+      co_await manager_->SignInPending();
+    });
   }
 
   // The alarm list as EventModule builds it: the primary's fetcher, then one
@@ -1108,6 +1155,7 @@ class TwoServerClient {
   }
 
   ConnectionManager& manager() { return *manager_; }
+  AnyExecutor executor() { return io_.get_executor(); }
   RoutingDataServices& routing() { return routing_; }
   scada::ConnectionNamespaceTable& table() { return *table_; }
 
@@ -1193,6 +1241,7 @@ class TwoServerClient {
   RoutingDataServices routing_{io_.get_executor(), table_};
   std::shared_ptr<MasterDataServices> primary_;
   std::unique_ptr<ConnectionManager> manager_;
+  boost::signals2::scoped_connection retry_connection_;
   std::map<scada::ConnectionId, std::shared_ptr<EventFetcher>> fetchers_;
   std::unique_ptr<MultiNodeEventProvider> events_;
   testing::NiceMock<MockNodeEventProvider> node_event_provider_;
@@ -1440,6 +1489,257 @@ TEST_F(ForeignDisplayE2eTest, OneDisplayBoundToTwoServersShowsBothValues) {
   ASSERT_TRUE(on_b.reading) << Describe(on_b.reading);
   ASSERT_TRUE(on_b.reading->value) << Describe(on_b.reading);
   EXPECT_DOUBLE_EQ(*on_b.reading->value, 22.0) << Describe(on_b.reading);
+}
+
+// The client itself, client_qt, signed in to one of our Servers -- a
+// scada-proxy aggregating server A -- with server B in its Connections list
+// (docs/product/qt-client-multi-server.md, "What ends this plan"). From the
+// Display menu it opens one display whose shape 0 the Designer bound on A and
+// shape 1 on B, as a second connection, and shows each its own server's value:
+// A's through our Server, B's straight from B.
+TEST_F(ForeignDisplayE2eTest, TheClientOnOurServerShowsAnotherServersValueToo) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  std::filesystem::create_directories(workdir_ / "designer-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+  ASSERT_TRUE(std::filesystem::exists(LicensePath()))
+      << "SCADA_SERVER_LICENSE_FILE must name the signed licence the "
+         "proxy runs under";
+
+  // Shape 0 on A (its value kLiveValue), shape 1 on B as a second
+  // connection, into the file the Display menu will list.
+  const std::filesystem::path half = workdir_ / "half.vds";
+  std::string a_binding;
+  BindAndMoveTheValue(a, half, a_binding);
+  ASSERT_FALSE(HasFatalFailure());
+  const std::filesystem::path vds = workdir_ / "foreign.vds";
+  int exit_code = -1;
+  const std::string output = RunDesignerBind(
+      b.endpoint_url(), kBoundObjectPath, half, vds, workdir_ / "designer-b",
+      exit_code, {"--server-uri", "urn:e2e:plant-b", "--shape", "1"});
+  ASSERT_EQ(exit_code, 0) << output;
+  std::smatch bound;
+  ASSERT_TRUE(std::regex_search(output, bound, std::regex{R"(bound (\S+))"}))
+      << output;
+  const std::string b_binding = bound[1];
+  {
+    ClientConnection writer;
+    ASSERT_TRUE(
+        writer.Connect(b.endpoint_url(), {}, ServerSecurity(b, "writer-b")));
+    const scada::NodeId node =
+        writer.Resolve(std::string{"nsu="} + std::string{kForeignNamespaceUri} +
+                       ";s=Plant.Setpoint");
+    ASSERT_TRUE(writer.Write(node, scada::Variant{22.0}));
+  }
+
+  std::unique_ptr<ServerTier> proxy = LaunchProxy(a);
+  ASSERT_TRUE(proxy);
+  const std::filesystem::path data_dir = PublishToThePublicFolder(vds);
+  const std::string host =
+      proxy->OpcUaUrl().substr(std::string_view{"opc.tcp://"}.size());
+  GuiClient client{
+      workdir_ / "client",
+      data_dir,
+      host,
+      /*user=*/"root",
+      TierCertificate(),
+      boost::json::array{boost::json::object{{"name", "Plant B"},
+                                             {"server_uri", "urn:e2e:plant-b"},
+                                             {"endpoint", b.endpoint_url()},
+                                             {"security", "sign-and-encrypt"},
+                                             {"user", ""}}},
+      {b.certificate_pem()},
+      /*readings=*/2};
+
+  const std::string report = client.WaitForReport(Timeout(120s));
+  const auto context = [&] {
+    return "client status '" + client.status() + "'; report:\n" + report +
+           "\nclient log tail:\n" + client.LogTail(6000);
+  };
+  ASSERT_FALSE(report.empty()) << context();
+  // Signed in to our Server: the proxy's port, a SCADA NamespaceArray.
+  EXPECT_THAT(ReportValues(report, "session"),
+              testing::ElementsAre(host + "\tscada"))
+      << context();
+  std::map<std::string, double> values;
+  for (const std::string& line : ReportValues(report, "reading")) {
+    if (const std::optional<ReportedReading> reading =
+            ParseReportedReading(line);
+        reading && reading->value) {
+      values[reading->data_source] = *reading->value;
+    }
+  }
+  ASSERT_TRUE(values.contains(a_binding)) << context();
+  ASSERT_TRUE(values.contains(b_binding)) << context();
+  EXPECT_DOUBLE_EQ(values[a_binding], kLiveValue) << context();
+  EXPECT_DOUBLE_EQ(values[b_binding], 22.0) << context();
+  EXPECT_NE(report.find("display-menu: ok"), std::string::npos) << context();
+  if (HasFailure())
+    proxy->PreserveWorkspace();
+  proxy->Terminate();
+}
+
+// A server that goes away takes only its own values with it: the other
+// server's keep updating (docs/product/qt-client-multi-server.md, "What ends
+// this plan").
+TEST_F(ForeignDisplayE2eTest, ADroppedServerTakesOnlyItsOwnValues) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  TwoServerClient client;
+  ASSERT_TRUE(
+      client.Connect(a.endpoint_url(), ServerSecurity(a, "client-a"),
+                     ConnectionDefinition{.display_name = u"Plant B",
+                                          .server_uri = "urn:e2e:plant-b",
+                                          .endpoint = b.endpoint_url()},
+                     ServerSecurity(b, "client-b")));
+  const std::optional<scada::ConnectionId> second =
+      client.manager().FindByServerUri("urn:e2e:plant-b");
+  ASSERT_TRUE(second);
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        const auto states = client.manager().states();
+        return !states.empty() && states[0].connected;
+      },
+      Timeout(30s)));
+  const std::optional<scada::NamespaceIndex> a_ns =
+      client.table().Find(scada::kPrimaryConnection, kForeignNamespaceUri);
+  const std::optional<scada::NamespaceIndex> b_ns =
+      client.table().Find(*second, kForeignNamespaceUri);
+  ASSERT_TRUE(a_ns && b_ns);
+  const scada::NodeId a_node{scada::String{"Plant.Setpoint"}, *a_ns};
+  const scada::NodeId b_node{scada::String{"Plant.Setpoint"}, *b_ns};
+
+  // Both watched through the router.
+  scada::LegacyMonitoredItemAdapter adapter{client.executor(),
+                                            client.routing()};
+  std::map<std::string, scada::DataValue> latest;
+  auto watch = [&](const scada::NodeId& node, std::string name) {
+    auto item = adapter.CreateMonitoredItem({.node_id = node}, {});
+    if (item) {
+      item->Subscribe(scada::DataChangeHandler{
+          [&latest, name](const scada::DataValue& value) {
+            latest[name] = value;
+          }});
+    }
+    return item;
+  };
+  auto a_item = watch(a_node, "a");
+  auto b_item = watch(b_node, "b");
+  ASSERT_TRUE(a_item && b_item);
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        return latest.contains("a") && latest.contains("b") &&
+               latest["a"].status_code == scada::StatusCode::Good &&
+               latest["b"].status_code == scada::StatusCode::Good;
+      },
+      Timeout(30s)))
+      << "both servers' values did not arrive";
+
+  b.Stop();
+  // The client notices B is gone...
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        const auto states = client.manager().states();
+        return !states.empty() && !states[0].connected;
+      },
+      Timeout(60s)))
+      << "the client did not notice B stopped";
+  // ...and B's value says so.
+  ASSERT_TRUE(client.RunUntil(
+      [&] { return !scada::IsGood(latest["b"].status_code); }, Timeout(60s)))
+      << "B's value stayed good after B stopped";
+
+  // A keeps updating.
+  {
+    ClientConnection writer;
+    ASSERT_TRUE(
+        writer.Connect(a.endpoint_url(), {}, ServerSecurity(a, "writer-a")));
+    const scada::NodeId node =
+        writer.Resolve(std::string{"nsu="} + std::string{kForeignNamespaceUri} +
+                       ";s=Plant.Setpoint");
+    ASSERT_TRUE(writer.Write(node, scada::Variant{33.0}));
+  }
+  EXPECT_TRUE(client.RunUntil(
+      [&] {
+        return latest["a"].status_code == scada::StatusCode::Good &&
+               latest["a"].value.get_or(0.0) == 33.0;
+      },
+      Timeout(30s)))
+      << "A stopped updating when B went away";
+  EXPECT_FALSE(scada::IsGood(latest["b"].status_code));
+  a_item.reset();
+  b_item.reset();
+}
+
+// A display open before another server signs in, as client_qt opens a
+// restored or chosen display while its other servers are still connecting:
+// that server's binding gets its value once it connects.
+TEST_F(ForeignDisplayE2eTest, ABindingWaitsForItsServerToSignIn) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  std::filesystem::create_directories(workdir_ / "designer-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  const std::filesystem::path vds = workdir_ / "b.vds";
+  int exit_code = -1;
+  const std::string output = RunDesignerBind(
+      b.endpoint_url(), kBoundObjectPath,
+      std::filesystem::path{SCADA_E2E_DISPLAY_TEMPLATE}, vds,
+      workdir_ / "designer-b", exit_code, {"--server-uri", "urn:e2e:plant-b"});
+  ASSERT_EQ(exit_code, 0) << output;
+  std::smatch bound;
+  ASSERT_TRUE(std::regex_search(output, bound, std::regex{R"(bound (\S+))"}))
+      << output;
+  const std::string b_binding = bound[1];
+  {
+    ClientConnection writer;
+    ASSERT_TRUE(
+        writer.Connect(b.endpoint_url(), {}, ServerSecurity(b, "writer-b")));
+    ASSERT_TRUE(writer.Write(
+        writer.Resolve(std::string{"nsu="} + std::string{kForeignNamespaceUri} +
+                       ";s=Plant.Setpoint"),
+        scada::Variant{22.0}));
+  }
+
+  TwoServerClient client;
+  ASSERT_TRUE(
+      client.Connect(a.endpoint_url(), ServerSecurity(a, "client-a"),
+                     ConnectionDefinition{.display_name = u"Plant B",
+                                          .server_uri = "urn:e2e:plant-b",
+                                          .endpoint = b.endpoint_url()},
+                     ServerSecurity(b, "client-b"), /*second_later=*/true));
+
+  DisplayWidget widget;
+  ASSERT_TRUE(widget.Open(vds, DisplayDocumentKind::kVds));
+  std::optional<DisplayDataSourceReading> latest;
+  DisplayLiveData live_data{client.timed_data_service(), widget.DataSources(),
+                            [&](const DisplayDataSourceReading& reading) {
+                              if (reading.data_source == b_binding)
+                                latest = reading;
+                            }};
+  // Asked for, and parked, while B is not signed in.
+  client.RunUntil([] { return false; }, 500ms);
+  client.ConnectSecond();
+  EXPECT_TRUE(client.RunUntil(
+      [&] { return latest && latest->value && latest->quality == 0; },
+      Timeout(30s)))
+      << Describe(latest);
+  if (latest && latest->value)
+    EXPECT_DOUBLE_EQ(*latest->value, 22.0);
 }
 
 }  // namespace

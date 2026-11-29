@@ -727,17 +727,18 @@ const DisplayWidget* FindOpenDisplayWidget(MainWindow& main_window) {
   return nullptr;
 }
 
-// The first reading of `widget`'s schematic that carries a value of good
-// quality, or nullopt.
-std::optional<DisplayDataSourceReading> FindGoodReading(
+// Every reading of `widget`'s schematic that carries a value of good quality,
+// in the order the schematic names its data sources.
+std::vector<DisplayDataSourceReading> FindGoodReadings(
     const DisplayWidget& widget) {
+  std::vector<DisplayDataSourceReading> readings;
   for (const std::string& data_source : widget.DataSources()) {
     std::optional<DisplayDataSourceReading> reading =
         widget.LastReading(data_source);
     if (reading && reading->value && reading->quality == 0)
-      return reading;
+      readings.push_back(std::move(*reading));
   }
-  return std::nullopt;
+  return readings;
 }
 
 // One line per fact, so the test side can match each with a plain search.
@@ -749,7 +750,8 @@ std::optional<DisplayDataSourceReading> FindGoodReading(
 //   opened-view=<type>     the window type the first row opened
 //   opened-path=<path>     the document the schematic widget shows
 //   data-source=<source>   one per binding the schematic names
-//   reading=<source>\t<text>\t<quality>\t<value>
+//   last-reading=<source>\t<text>\t<quality>   its last reading, any quality
+//   reading=<source>\t<text>\t<quality>\t<value>   one per good reading
 void WriteDisplayMenuReport(
     const std::filesystem::path& path,
     bool ok,
@@ -758,7 +760,7 @@ void WriteDisplayMenuReport(
     const std::vector<std::u16string>& rows,
     std::string_view opened_view,
     const DisplayWidget* widget,
-    const std::optional<DisplayDataSourceReading>& reading) {
+    const std::vector<DisplayDataSourceReading>& readings) {
   std::error_code ec;
   if (path.has_parent_path())
     std::filesystem::create_directories(path.parent_path(), ec);
@@ -777,19 +779,28 @@ void WriteDisplayMenuReport(
     output << "opened-view=" << opened_view << "\n";
   if (widget) {
     output << "opened-path=" << widget->path().string() << "\n";
-    for (const std::string& data_source : widget->DataSources())
+    for (const std::string& data_source : widget->DataSources()) {
       output << "data-source=" << data_source << "\n";
+      // Its last reading whatever its quality, so a failure says what the
+      // binding was given rather than only that it was given nothing good.
+      if (const std::optional<DisplayDataSourceReading> last =
+              widget->LastReading(data_source)) {
+        output << "last-reading=" << data_source << "\t" << last->text << "\t"
+               << last->quality << "\n";
+      }
+    }
   }
-  if (reading) {
-    output << "reading=" << reading->data_source << "\t" << reading->text
-           << "\t" << reading->quality << "\t"
-           << (reading->value ? std::to_string(*reading->value) : "") << "\n";
+  for (const DisplayDataSourceReading& reading : readings) {
+    output << "reading=" << reading.data_source << "\t" << reading.text << "\t"
+           << reading.quality << "\t"
+           << (reading.value ? std::to_string(*reading.value) : "") << "\n";
   }
 }
 
 Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
                                          AnyExecutor executor,
-                                         std::filesystem::path report_path) {
+                                         std::filesystem::path report_path,
+                                         size_t wanted_readings) {
   // As long as the other checks give a slow host: the first reading waits on
   // a session's subscription, which full-suite load delays.
   constexpr std::chrono::milliseconds kTimeout = 60s;
@@ -809,7 +820,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
       main_window ? FindDisplayMenuModel(*main_window) : nullptr;
   if (!display_menu) {
     WriteDisplayMenuReport(report_path, false, "no Display menu", session, {},
-                           {}, nullptr, std::nullopt);
+                           {}, nullptr, {});
     co_return;
   }
 
@@ -820,7 +831,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
     rows.push_back(display_menu->GetLabelAt(i));
   if (!display_menu->IsEnabledAt(0)) {
     WriteDisplayMenuReport(report_path, false, "the Display menu lists no file",
-                           session, rows, {}, nullptr, std::nullopt);
+                           session, rows, {}, nullptr, {});
     co_return;
   }
 
@@ -830,13 +841,14 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
   const auto deadline = std::chrono::steady_clock::now() + kTimeout;
   std::string opened_view;
   const DisplayWidget* widget = nullptr;
-  std::optional<DisplayDataSourceReading> reading;
+  std::vector<DisplayDataSourceReading> readings;
   for (;;) {
     // Re-found every pass: nothing here may outlive a view the client closes.
     main_window = GetFirstMainWindow(app);
     if (main_window) {
       widget = FindOpenDisplayWidget(*main_window);
-      reading = widget ? FindGoodReading(*widget) : std::nullopt;
+      readings = widget ? FindGoodReadings(*widget)
+                        : std::vector<DisplayDataSourceReading>{};
       // The view holding that document: its definition names the file
       // relative to the public folder, the widget by its full path.
       for (auto* view : main_window->opened_views()) {
@@ -846,18 +858,21 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
         }
       }
     }
-    if (reading || std::chrono::steady_clock::now() >= deadline)
+    if (readings.size() >= wanted_readings ||
+        std::chrono::steady_clock::now() >= deadline) {
       break;
+    }
     co_await Delay(executor, kPollInterval);
   }
 
   std::string_view detail;
   if (!widget)
     detail = "no schematic opened";
-  else if (!reading)
-    detail = "the schematic was given no good reading";
-  WriteDisplayMenuReport(report_path, reading.has_value(), detail, session,
-                         rows, opened_view, widget, reading);
+  else if (readings.size() < wanted_readings)
+    detail = "the schematic was given too few good readings";
+  const bool ok = widget && readings.size() >= wanted_readings;
+  WriteDisplayMenuReport(report_path, ok, detail, session, rows, opened_view,
+                         widget, readings);
 }
 }  // namespace
 
@@ -1019,7 +1034,8 @@ Awaitable<void> RunE2eDisplayMenuCheck(ClientApplication& app,
     co_return;
 
   co_await RunDisplayMenuCheckAsync(app, std::move(executor),
-                                    std::move(report_path));
+                                    std::move(report_path),
+                                    GetE2eDisplayMenuReadingCount());
 }
 
 }  // namespace client

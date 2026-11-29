@@ -4,6 +4,7 @@
 #include "base/program_options.h"
 
 #include <atomic>
+#include <charconv>
 #include <fstream>
 
 namespace client {
@@ -29,6 +30,8 @@ constexpr std::string_view kTestProfileSaveUserIdOption =
     "test-profile-save-user-id";
 constexpr std::string_view kTestDisplayMenuFileOption =
     "test-display-menu-file";
+constexpr std::string_view kTestDisplayMenuReadingsOption =
+    "test-display-menu-readings";
 
 std::atomic_bool& GetStatusReported() {
   static std::atomic_bool status_reported = false;
@@ -120,6 +123,16 @@ std::string GetE2eProfileSaveUserId() {
 
 std::filesystem::path GetE2eDisplayMenuReportPath() {
   return GetOptionPath(kTestDisplayMenuFileOption);
+}
+
+size_t GetE2eDisplayMenuReadingCount() {
+  const std::string value = GetOptionValue(kTestDisplayMenuReadingsOption);
+  size_t count = 0;
+  const auto [end, error] =
+      std::from_chars(value.data(), value.data() + value.size(), count);
+  if (error != std::errc{} || end != value.data() + value.size() || count == 0)
+    return 1;
+  return count;
 }
 
 }  // namespace client

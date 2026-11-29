@@ -239,8 +239,14 @@ scada::SessionSecuritySettings MakeClientSecuritySettings(
   scada::SessionSecuritySettings settings{.mode = mode};
   if (mode == scada::SessionSecuritySettings::Mode::None)
     return settings;
-  // As LoginController::Connect and MakeSecuritySettings do for the login.
-  opcua::ApplicationPki pki{DefaultPkiDirectory()};
+  // As LoginController::Connect and MakeSecuritySettings do for the login,
+  // in the PKI folder the login uses: the OpcUaPkiDirectory setting when it
+  // has one (an E2E run's, or an administrator's), else the default.
+  const std::string configured =
+      CreateUserSettingsStore()->ReadString(kPkiDirectoryKey);
+  opcua::ApplicationPki pki{configured.empty()
+                                ? DefaultPkiDirectory()
+                                : std::filesystem::path{configured}};
   const std::string host_name = boost::asio::ip::host_name();
   if (pki.EnsureOwnCertificate(std::string{kApplicationUriPrefix} + host_name +
                                    kApplicationUriSuffix,

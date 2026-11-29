@@ -23,6 +23,8 @@
 
 #include <boost/json.hpp>
 
+#include <boost/signals2/connection.hpp>
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -384,6 +386,8 @@ class ClientApplication : private ClientApplicationContext {
   std::unique_ptr<ConnectionManager> connection_manager_;
   // The Settings menu item is the application's; the command, each session's.
   bool connections_menu_item_added_ = false;
+  // Retries the node service's parked fetches as other servers connect.
+  boost::signals2::scoped_connection other_servers_changed_;
 
   // The signed-in session, wrapped so that `IsScada()` answers whether the
   // server is ours. Set at login, decided at the top of PostLoginAsync, before

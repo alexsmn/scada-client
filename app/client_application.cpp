@@ -43,6 +43,7 @@
 #include "modules/node_service_progress_tracker/node_service_progress_tracker.h"
 #include "modules/write/write_module.h"
 #include "modules/write/write_service_impl.h"
+#include "node_service/node_service.h"
 #include "node_service/node_service_factory.h"
 #include "portfolio/portfolio_module.h"
 #include "print/service/print_module.h"
@@ -637,6 +638,9 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
 
   CreateNodeService(ctx);
   ctx.alias_resolver = CreateAliasResolver(*node_service_);
+  // The other servers are registered now, before any view or the event module
+  // asks for their nodes, and sign in behind.
+  StartOtherConnections();
 
   // Before anything reads the profile. `CreateEventAndDataServices` hands
   // `*profile_` to EventModule by reference and `CreateMainWindow` lays out
@@ -664,7 +668,6 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
       &core_module_->selection_commands());
 
   filesystem_component_->StartUp();
-  StartOtherConnections();
   co_return;
 }
 
@@ -726,10 +729,10 @@ void ClientApplication::StartOtherConnections() {
   }
   LOG_INFO(*logger_) << "Connecting to other servers"
                      << LOG_TAG("Count", definitions.size());
-  CoSpawn(executor_, [manager = &EnsureConnectionManager(),
-                      definitions = std::move(definitions)]() mutable {
-    return manager->ConnectAll(std::move(definitions));
-  });
+  ConnectionManager& manager = EnsureConnectionManager();
+  manager.SetDefinitions(std::move(definitions));
+  CoSpawn(executor_,
+          [manager = &manager]() { return manager->SignInPending(); });
 }
 
 ConnectionManager& ClientApplication::EnsureConnectionManager() {
@@ -785,6 +788,15 @@ void ClientApplication::CreateNodeService(const PostLoginContext& ctx) {
         .scada_client_ = ctx.scada_client});
   }
   shutdown_stack_.Push([this] { node_service_.reset(); });
+
+  // A node of another server asked for before that server was up was parked,
+  // not failed; it loads when the server connects.
+  other_servers_changed_ =
+      EnsureConnectionManager().SubscribeStateChanged([this] {
+        if (node_service_)
+          node_service_->RetryDisconnectedFetches();
+      });
+  shutdown_stack_.Push([this] { other_servers_changed_.disconnect(); });
 }
 
 void ClientApplication::CreateEventAndDataServices(

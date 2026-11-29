@@ -63,6 +63,9 @@ void InitProgramOptions(int argc, char* argv[]) {
       "test-display-menu-file", po::value<std::string>(),
       "E2E-only Display menu report file: lists the menu's rows, opens the "
       "first and reports the readings its schematic is given")(
+      "test-display-menu-readings", po::value<std::string>(),
+      "E2E-only: how many of the schematic's bindings the Display menu check "
+      "waits to read with good quality before it reports (default 1)")(
       "test-data-dir", po::value<std::string>(),
       "E2E-only client data directory. Overrides the per-user profile and "
       "file-cache location so a run cannot read or write the developer's own "

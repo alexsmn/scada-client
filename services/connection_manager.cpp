@@ -161,17 +161,49 @@ std::optional<std::string> ConnectionManager::ServerUriOf(
 
 Awaitable<void> ConnectionManager::ConnectAll(
     std::vector<ConnectionDefinition> definitions) {
-  co_await DisconnectAll();
+  SetDefinitions(std::move(definitions));
+  co_await SignInPending();
+}
 
-  std::vector<std::shared_ptr<Entry>> started;
+void ConnectionManager::SetDefinitions(
+    std::vector<ConnectionDefinition> definitions) {
+  // Which entry each definition keeps or makes; a definition whose server URI
+  // an earlier one took is ignored.
+  std::map<scada::ConnectionId, ConnectionDefinition> wanted;
   for (ConnectionDefinition& definition : definitions) {
     const scada::ConnectionId id = ConnectionIdFor(definition.server_uri);
-    if (entries_.contains(id)) {
+    if (wanted.contains(id)) {
       LOG_WARNING(Logger()) << "Two connections share a server URI; the "
                                "second is ignored"
                             << LOG_TAG("ServerUri", definition.server_uri);
       continue;
     }
+    wanted.emplace(id, std::move(definition));
+  }
+
+  bool changed = false;
+  // Drop what is gone or changed: unregistered now, signed out behind.
+  for (auto it = entries_.begin(); it != entries_.end();) {
+    const auto keep = wanted.find(it->first);
+    if (keep != wanted.end() && keep->second == it->second->definition) {
+      wanted.erase(keep);
+      ++it;
+      continue;
+    }
+    std::shared_ptr<Entry> entry = it->second;
+    entry->retry_timer.Stop();
+    entry->state_connection.disconnect();
+    routing_.RemoveConnection(it->first);
+    if (entry->connected) {
+      CoSpawn(executor_, [entry]() -> Awaitable<void> {
+        co_await entry->master->Disconnect();
+      });
+    }
+    it = entries_.erase(it);
+    changed = true;
+  }
+
+  for (auto& [id, definition] : wanted) {
     auto entry = std::make_shared<Entry>();
     entry->id = id;
     entry->definition = std::move(definition);
@@ -183,17 +215,27 @@ Awaitable<void> ConnectionManager::ConnectAll(
           if (auto entry = weak.lock())
             OnSessionStateChanged(entry, connected, status);
         });
-    // Registered before it signs in, so its root shows and its nodes answer
-    // Bad_Disconnected rather than reach another server meanwhile.
+    // Registered before it signs in, so its root shows, its nodes answer
+    // Bad_Disconnected rather than reach another server meanwhile, and a
+    // view that subscribes to one gets the item its MasterDataServices
+    // subscribes once connected.
     routing_.AddConnection(
         id, entry->master->as_services(),
         scada::LocalizedText{entry->definition.display_name});
-    entries_.emplace(id, entry);
-    started.push_back(std::move(entry));
+    entries_.emplace(id, std::move(entry));
+    changed = true;
   }
-  state_changed_();
+  if (changed)
+    state_changed_();
+}
 
-  for (const std::shared_ptr<Entry>& entry : started)
+Awaitable<void> ConnectionManager::SignInPending() {
+  std::vector<std::shared_ptr<Entry>> pending;
+  for (const auto& [id, entry] : entries_) {
+    if (!entry->connected && !entry->params)
+      pending.push_back(entry);
+  }
+  for (const std::shared_ptr<Entry>& entry : pending)
     co_await SignIn(entry);
 }
 
@@ -247,20 +289,26 @@ Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
   entry->kind_session =
       std::make_shared<ServerKindSessionService>(services->session_service_);
   services->session_service_ = entry->kind_session;
-  const std::shared_ptr<scada::AttributeService> attribute_service =
-      services->attribute_service_;
-  entry->master->SetServices(std::move(*services));
+  // Signed in on its own session first, and handed to the MasterDataServices
+  // only once connected -- the primary's order (ClientApplication sets its
+  // services after the login). MasterDataServices takes services as up and
+  // subscribes every waiting monitored item on them at once; given a session
+  // still signing in, those subscriptions would fail and never be made again.
   const scada::Status status =
-      co_await entry->master->ConnectStatus(*entry->params);
+      co_await services->session_service_->ConnectStatus(*entry->params);
   if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
     co_return;  // disconnected meanwhile
-  if (status.good() && !entry->kind_known && attribute_service) {
-    entry->kind_session->set_server_kind(
-        co_await ReadServerKind(attribute_service));
-    if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
-      co_return;
-    entry->kind_known = true;
-    state_changed_();
+  if (status.good()) {
+    if (!entry->kind_known && services->attribute_service_) {
+      entry->kind_session->set_server_kind(
+          co_await ReadServerKind(services->attribute_service_));
+      if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
+        co_return;
+      entry->kind_known = true;
+    }
+    // Emits "connected" through the master, which OnSessionStateChanged hears.
+    entry->master->SetServices(std::move(*services));
+    co_return;
   }
   if (status.bad()) {
     LOG_WARNING(Logger()) << "Cannot sign in"

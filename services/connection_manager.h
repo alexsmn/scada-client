@@ -112,9 +112,20 @@ class ConnectionManager : private ConnectionManagerContext {
   ConnectionManager(const ConnectionManager&) = delete;
   ConnectionManager& operator=(const ConnectionManager&) = delete;
 
-  // Registers and signs in every definition, replacing what the manager held;
-  // completes when every first attempt has finished, whatever its result.
+  // SetDefinitions, then SignInPending.
   Awaitable<void> ConnectAll(std::vector<ConnectionDefinition> definitions);
+
+  // Makes the held connections `definitions`, at once: a connection no longer
+  // listed, or listed differently, is unregistered (and signed out behind);
+  // a new one is registered with the router, so its root shows and a view
+  // that subscribes to its nodes now gets values once it signs in. An
+  // unchanged one stays as it is, connected or not.
+  void SetDefinitions(std::vector<ConnectionDefinition> definitions);
+
+  // Signs in every held connection that has not tried yet; completes when
+  // each first attempt has finished, whatever its result. A failed one keeps
+  // retrying on its own timer.
+  Awaitable<void> SignInPending();
 
   // Signs every connection out and unregisters it.
   Awaitable<void> DisconnectAll();

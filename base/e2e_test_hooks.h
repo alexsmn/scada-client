@@ -2,6 +2,7 @@
 
 #include "base/settings_store.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -31,7 +32,11 @@ std::filesystem::path GetE2eProfileSaveReportPath();
 std::string GetE2eProfileSaveUserId();
 // Where the Display menu check reports (--test-display-menu-file): whom the
 // session is to, the menu's rows, the view its first row opened, and the
-// readings that view's schematic was given. Empty when the check is not requested.
+// readings that view's schematic was given. Empty when the check is not
+// requested.
 std::filesystem::path GetE2eDisplayMenuReportPath();
+// How many bindings the Display menu check waits to read with good quality
+// (--test-display-menu-readings); 1 when not given or not a positive number.
+size_t GetE2eDisplayMenuReadingCount();
 
 }  // namespace client
