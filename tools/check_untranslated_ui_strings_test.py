@@ -118,6 +118,11 @@ FORMAT_CASES = (
 # Correct code, or text no operator reads. None may produce a finding.
 QUIET_CASES = (
     ("Translate() call", 'void f(){ setWindowTitle(Translate("Device Setup")); }'),
+    # A column table whose titles are already translated, in a file that also
+    # draws text: the table scan must blank Translate() as the sink scan does.
+    ("translated column table beside a setText()",
+     'const TableColumn kColumns[] = {{.title = Translate("Time")}};\n'
+     'void f(){ b->setText(Translate("All")); }'),
     ("Tr() per-file wrapper", 'void f(){ b->setToolTip(Tr("Zoom out")); }'),
     ("Qt tr() call", 'void f(){ setWindowTitle(tr("Device Setup")); }'),
     # The whole mark-for-translation macro family, not just the one spelling

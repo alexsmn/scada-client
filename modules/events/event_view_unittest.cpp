@@ -10,7 +10,12 @@
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
 
+#include "aui/translation.h"
+#include "controller/contents_model.h"
 #include <gmock/gmock.h>
+
+#include <QComboBox>
+#include <QTableView>
 
 using namespace testing;
 
@@ -88,6 +93,59 @@ TEST_F(EventViewPanelSeverityTest, DefaultThresholdIsAll) {
 
 namespace {
 
+// A view's objects, as the active data view publishes them.
+class FakeContents final : public ContentsModel {
+ public:
+  explicit FakeContents(NodeIdSet items) : items_{std::move(items)} {}
+  NodeIdSet GetContainedItems() const override { return items_; }
+
+ private:
+  NodeIdSet items_;
+};
+
+}  // namespace
+
+// The pane's «Все / Это окно» scope (docs/client/ux/view-detail-
+// consolidation.md, slice 2): a page that saved «Это окно» reopens scoped to
+// the active view's objects and says so in its title; «Все» lists everything
+// again and restores the plain title.
+TEST_F(EventViewPanelSeverityTest, AViewScopeIsRestoredNamedAndCleared) {
+  const scada::NodeId item{1, 5};
+  FakeContents contents{NodeIdSet{item}};
+  ON_CALL(env_.controller_delegate_, GetActiveContentsModel())
+      .WillByDefault(Return(&contents));
+  // Held for the whole test: the matcher keeps a view into it.
+  const std::u16string scoped_title = Translate("Events: this view");
+  const std::u16string plain_title = Translate("Events");
+  EXPECT_CALL(env_.controller_delegate_,
+              SetTitle(std::u16string_view{scoped_title}));
+
+  WindowDefinition definition{};
+  definition.AddItem("Scope").SetString("value", "view");
+  view_ = std::make_unique<EventView>(env_.MakeControllerContext(),
+                                      local_events_, /*is_panel=*/true);
+  ui_view_ = view_->Init(definition);
+  ASSERT_THAT(ui_view_, NotNull());
+
+  auto* widget = static_cast<QWidget*>(ui_view_.get());
+  auto* scope = widget->findChild<QComboBox*>("eventPanelScope");
+  ASSERT_THAT(scope, NotNull());
+  EXPECT_EQ(scope->currentIndex(), 1) << "«События этого окна»";
+
+  WindowDefinition saved{};
+  view_->Save(saved);
+  EXPECT_THAT(saved.FindItem("Scope"), NotNull());
+
+  EXPECT_CALL(env_.controller_delegate_,
+              SetTitle(std::u16string_view{plain_title}));
+  scope->setCurrentIndex(0);
+  WindowDefinition cleared{};
+  view_->Save(cleared);
+  EXPECT_THAT(cleared.FindItem("Scope"), IsNull());
+}
+
+namespace {
+
 // Backlog 1119 (decided 2026-11-23): acknowledging in the journal is
 // read-then-act. A double-click opens the row in the Inspector instead of
 // acknowledging it, and «Квитировать все» asks a default-No question once it
@@ -103,8 +161,11 @@ class EventViewAcknowledgeTest : public Test {
   }
 
   scada::aui::Table& table() {
-    // The docked panel's view is the table itself (no filter bar or footer).
-    auto* table = dynamic_cast<scada::aui::Table*>(ui_view_.get());
+    // The docked panel's view holds the table under its scope bar (no filter
+    // bar or footer).
+    // `Table` has no Q_OBJECT, so it is found through its QTableView base.
+    auto* table = dynamic_cast<scada::aui::Table*>(
+        static_cast<QWidget*>(ui_view_.get())->findChild<QTableView*>());
     scada::base::Check(table != nullptr, "the panel's view is not a table");
     return *table;
   }

@@ -752,6 +752,18 @@
         <translation>Уставка задана не числом.</translation>
     </message>
     <message>
+        <source>All events</source>
+        <translation>Все события</translation>
+    </message>
+    <message>
+        <source>This view's events</source>
+        <translation>События этого окна</translation>
+    </message>
+    <message>
+        <source>Events: this view</source>
+        <translation>События: это окно</translation>
+    </message>
+    <message>
         <source>Above limit</source>
         <translation>Выше уставки</translation>
     </message>

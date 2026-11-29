@@ -13,6 +13,7 @@
 #include <boost/signals2/signal.hpp>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <unordered_map>
@@ -80,6 +81,16 @@ class EventTableModel : public scada::aui::TableModel,
 
   explicit EventTableModel(EventTableModelContext&& context);
   virtual ~EventTableModel();
+
+  // Limits the rows to events raised by `scope` or by nodes beneath them,
+  // apart from the operator's own object filter (filter_items). The Events
+  // pane sets it to the active view's objects for its «Это окно» (this view)
+  // scope; nullopt — the default — lists everything the other filters pass.
+  // An empty set lists nothing: the view shows no object.
+  void SetScope(std::optional<ItemIds> scope);
+  const std::optional<ItemIds>& scope() const SCADA_LIFETIME_BOUND {
+    return scope_node_ids_;
+  }
 
   void Init(const scada::RelativeTimeRange& range, ItemIds filter_items);
 
@@ -363,6 +374,8 @@ class EventTableModel : public scada::aui::TableModel,
   std::u16string text_filter_;
   std::u16string folded_text_filter_;
   ItemIds filter_node_ids_;
+  // See SetScope; nullopt when the rows are not scoped.
+  std::optional<ItemIds> scope_node_ids_;
 
   // Rows displayed in grid.
   struct Row {

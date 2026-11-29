@@ -563,7 +563,11 @@ def scan_file_for_display_literals(source: str):
         if table_holds_sources(source, m.group(1)):
             continue
         body = argument_region(source, m.end() - 1)
-        for text in literal_groups(body):
+        # A literal already inside Translate()/Tr() is a source the catalog
+        # translates, exactly as the sink scan above treats it. Without this a
+        # file that gained its first setText() had its translated column table
+        # (`.title = Translate("Time")`) reported as untranslated.
+        for text in literal_groups(blank_translator_calls(body or "")):
             if is_operator_text(text):
                 yield source[: m.start()].count("\n") + 1, m.group(2), normalize(text)
 

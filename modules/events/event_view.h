@@ -15,6 +15,7 @@
 #include "scada/event.h"
 
 #include <boost/signals2/connection.hpp>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -79,6 +80,14 @@ class EventView : protected ControllerContext,
  private:
   std::u16string MakeTitle() const;
 
+  // The Events pane's scope: every event (false, the default), or only those
+  // of the objects the active view shows («Это окно», this view; decided
+  // 2026-11-28 in docs/client/ux/view-detail-consolidation.md). Follows the
+  // active view while set.
+  void SetViewScoped(bool scoped);
+  // Re-reads the active view's objects into the model's scope.
+  void UpdateViewScope();
+
   void ExportToExcel();
 
   // Asks whether to acknowledge `targets`, then acknowledges exactly them.
@@ -110,6 +119,12 @@ class EventView : protected ControllerContext,
   // Forwards the model's working state to the shell. The table shares the
   // model, so the connection is scoped to this view rather than to the model.
   boost::signals2::scoped_connection working_connection_;
+
+  bool view_scoped_ = false;
+  boost::signals2::scoped_connection contents_connection_;
+  boost::signals2::scoped_connection contained_item_connection_;
+  // Called after the scope changes, so the pane's toggle can follow a restore.
+  std::function<void()> scope_changed_handler_;
 
   // The same journal with its flood groups expanded, handed to exports and
   // printouts so a record contains every occurrence rather than a count.

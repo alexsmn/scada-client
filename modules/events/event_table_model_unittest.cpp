@@ -1392,6 +1392,42 @@ TEST_F(EventAlarmChromeTest, AcknowledgeShownSkipsWhatTheFiltersHide) {
   EXPECT_FALSE(acked.contains(other_object));
 }
 
+// The Events pane's «Это окно» scope (docs/client/ux/view-detail-
+// consolidation.md, slice 2): only the active view's objects, apart from the
+// operator's own object filter; an empty scope lists nothing, and clearing it
+// lists everything again.
+TEST_F(EventAlarmChromeTest, AScopeListsOnlyTheViewsObjects) {
+  const scada::NodeId other_node{2, scada::NamespaceIndexes::TIT};
+  node_service_.Add(
+      {.node_id = other_node,
+       .type_definition_id = scada::data_items::id::AnalogItemType,
+       .attributes = {.browse_name = "n2", .display_name = u"N2"}});
+  auto& live = node_event_provider_.current_events_;
+  live.try_emplace(
+      1, scada::Event{
+             .event_id = 1, .source_node_id = node_id_, .message = u"in view"});
+  live.try_emplace(2, scada::Event{.event_id = 2,
+                                   .source_node_id = other_node,
+                                   .message = u"elsewhere"});
+  Rebuild();
+  ASSERT_EQ(model_.GetRowCount(), 2);
+
+  model_.SetScope(EventTableModel::ItemIds{node_id_});
+  Rebuild();
+  ASSERT_EQ(model_.GetRowCount(), 1);
+  EXPECT_EQ(model_.GetCellText(0, EventColumnMessage), u"in view");
+  EXPECT_TRUE(model_.filter_items().empty())
+      << "the scope is not the operator's object filter";
+
+  model_.SetScope(EventTableModel::ItemIds{});
+  Rebuild();
+  EXPECT_EQ(model_.GetRowCount(), 0) << "a view that shows no object";
+
+  model_.SetScope(std::nullopt);
+  Rebuild();
+  EXPECT_EQ(model_.GetRowCount(), 2);
+}
+
 // With every pending alarm filtered out, the command has nothing to do and
 // reports so — the footer's button and the menu item disable on it — even
 // though the server still holds unacknowledged alarms.

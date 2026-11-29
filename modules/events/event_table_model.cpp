@@ -457,6 +457,11 @@ bool EventTableModel::PassesFilters(const scada::Event& event,
     return false;
   }
 
+  // The Events pane's «Это окно» scope: only what the active view shows. An
+  // empty scope is a view that shows no object, and lists nothing.
+  if (scope_node_ids_ && !IsUnderAnyOf(event, *scope_node_ids_))
+    return false;
+
   if (!include_area_filter || filter_node_ids_.empty())
     return true;
 
@@ -884,6 +889,13 @@ bool EventTableModel::RemoveFilteredItem(const scada::NodeId& item) {
 
   Refilter();
   return true;
+}
+
+void EventTableModel::SetScope(std::optional<ItemIds> scope) {
+  if (scope_node_ids_ == scope)
+    return;
+  scope_node_ids_ = std::move(scope);
+  Refilter();
 }
 
 void EventTableModel::Refilter() {

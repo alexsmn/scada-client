@@ -11,11 +11,11 @@
       "notes": "Favorites pane: saved windows in two folders, showing all three window-type glyphs — folder, table and chart-spline (Lucide). Seeded from the fixture's `favourites` block, expanded via the spec's `expand` flag and guarded at min_rows 2; it rendered as a blank panel for months because nothing seeded the store and no guard noticed. Not published yet: no manual page embeds it. Re-pointed 2026-09-26 (backlog 39, option (a)): rendered with `frame: \"window\"`, so the capture is the whole main window around the pane — menu bar, context bar with the severity tiles, activity rail, tab strip, status strip — which is what tells a reader WHERE Favourites lives, and is what the bare panel could not say. It replaces menu-favorites.png. **It does not carry the OS title bar** that the hand-captured original had, and no offscreen grab can: `grab()` renders the Qt widget tree, and screenshot_fixture.cpp records that PrintWindow(PW_RENDERFULLCONTENT) was tried for exactly this and abandoned.",
       "published": true,
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "fd19453ee8c9d33d106f38a12daca28cb9284a75256dcdebb9a8042acc363996",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "3344ccb6e4b4157e06c006bbc0ce9342aaf6fa6d6d6b258858bc77b0f6072eac",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -27,11 +27,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of favorites.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "7f9d239860db1a323a820944292b5d83b4ba68a019afb4eef9540766686c2e52",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "7dd559528e0b5ff79150f2770c2772955d322dba31c5ff4a9df4394192ef02bb",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -56,7 +56,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4d365d9d9aefbbce74b80350e62ee190f65af1e63177135d9b71790a7d157ffa",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -89,7 +89,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "fc0ae7b8a47ddb5c4f30944d379fcd8bd763a55e435049721c470079dbf1166e",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -122,7 +122,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "0c4bcd3f0ada9e1f7e36cb8e0312d370d83c6842f9611cc658f9b857f3886c63",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -156,7 +156,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "92b29bde10275601c20889fc0cf881db83d6d209830ba4e01e637e8c926a14b7",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -190,7 +190,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c29db55e6b248a41ff9666e6ef8e9aa61e4cc8de866b717454829ccb8cef9f6f",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -224,7 +224,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "9d7028a7415686b578c777674ec886dea72f4bcb390cb7d05addcb20a0c338d7",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -258,7 +258,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "842d0b9772d4f027134d4e8e47d7ad6acc7f465925201d1ec7fb111fbbb3dab4",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -290,7 +290,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "563ed369926971600fe3613e1089c9268044a77ff7659f0034d397b213c3d5f1",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -324,7 +324,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "70a8322433271306329b5ca4d20cefeead6db9c520617cf8768b1c9b69820bf9",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -358,7 +358,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "fcb46a07abeecc0dae2d88dc75695e8f044436b519e44628d5dcf99408112fd8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -404,7 +404,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "502285068e77e94e8501c69873cc24e5556f50114cd55026734da010ce78ab9c",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -435,7 +435,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d128c9dd3052d8c0531391c4ba20eefb4e4a5a437bfc73ab7307813a36413c79",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "parity_key": "settings"
     },
@@ -465,11 +465,11 @@
       ],
       "notes": "The reshelled operator workbench: CaptureMainWindow under --theme renders the full shell (activity rail, context bar with KPI severity tiles, editor tabs over EventJournal/Summ/Struct, the Inspector fronted in the right dock, status strip) and saves it under this name so the legacy client-window.png is never overwritten by a themed render. Fixture pending alarms light the tiles and the journal chrome. Both STALE notes this row carried until 2026-09-19 are DISCHARGED, and were already wrong when they were read: they described the status strip's ping cell widening (120 -> 180, plus the \"no response\" marker, 0db08d4f8, 2026-08-01) and the context bar losing its identity/connection cluster to the status strip (2026-07-26), and asked for a Windows re-render. The tracked PNG already shows both — the context bar carries only breadcrumb, search and severity tiles, and user/connection/server/endpoint sit in the status strip — because it was re-rendered at 87b6a9b4b (2026-09-12), which has 0db08d4f8 as an ancestor. The request for a WINDOWS re-render is obsolete on its own terms too: either host may render the generated set (decided 2026-09-12), and only the manual-modus family needs Windows. This row is the README's hero image, so a note saying \"do not trust this picture\" is not a cheap thing to leave lying around. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22 and joined current_generator_owned_subset: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten.",
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "f452b71e899a083239781f01c543b48771e3b156a22b9ac6b0c27e4358ba1e7e",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "19a1ddd8025fd44f59d34c66b27c52a916659e8999fe5ff1e98559acdccacba5",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -480,11 +480,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-window.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-window.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling.",
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "4cd7cb9ae2c6eabe40faacc9070243a1afea97073057d2973b3749479668e633",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "92e702f54a6fa4345fb450fbe0fdf8c33ead67b8f7a4067e9b984dd74cf79f25",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -496,11 +496,11 @@
       ],
       "notes": "The Overview landing cockpit: a fresh page-less profile under the reshell theme boots through CreateInitialPage into MakeOverviewPage - the Explorer sidebar (tabified with its Favorites and Portfolio sibling panes) beside the dominant trend (65%) over the actionable-alarm strip, with the Inspector fronted on the right. Captured via the production seeding path (CaptureOverviewPage), so it guards the reshell initial-page routing too. In current_generator_owned_subset since 2026-09-12: the render was reviewed against the page that embeds it (scada-docs client/workbench.md and the en/ mirror, the «Обзор» section), which is what graduates an image into the published set. Re-rendered 2026-08-29: the Explorer trees stopped drawing a row for their root (ConfigurationTreeView now takes Tree's hidden-root default), because the pane's own dock title already names it — so the tree starts at its content. Re-rendered 2026-09-12: the landing published its whole right-hand third as the Inspector's «select an item» placeholder, because nothing on a freshly seeded page is selected — CaptureOverviewPage now makes the selection the shell's own way, through the Explorer pane the page already docks (SelectSignalForInspector, shared with workbench-window.png), so the card renders its readout, quality badge, limit bands and actions. Either host may render this image and the platform field is what keeps a diff readable (docs/ops/client-screenshots.md); the «pending a Windows re-render» this row used to claim is not owed. Rendered with --only, so no other image in the gallery moved, and provenance was stamped by hand for this row alone: --stamp rewrites every row whose digest differs — see backlog 642. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "ac28e27e36de802e24de3d3eb9e147c42994421f426c6a77109a3175e82d5292",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "56de64aa34939f71776455edc7456a8ce36c699cc041b0bba491910702d02c87",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -511,11 +511,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-overview.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-overview.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "aa158b822",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "f024e5b7e847fc28ffbc1324286447ac9b3d08faf75aa2931a5834338bee89f9",
-        "last_rendered": "aa158b822"
+        "dirty": true,
+        "sha256": "e861ab882530bdbbc304632ae69cfaa756b486a6001e6a419fae454ada0168dd",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -537,7 +537,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "de33471897044e53940643fe43440698c85a7cd1ad2e9954ad2fc43e21ad51b1",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -584,7 +584,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6cc7d0b4ccd5cc4d3e59f98b6a035a63dda9b3e36ae2d2ed6ce5e26b7ba856ba",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -705,7 +705,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5b21e82d0f33080598700d89edb5be04c77c9c34d174dbbea3358b508fee2adf",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -739,7 +739,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "fe3f220aa325f61b9c4952cc746d6ff5256b22838a726c80a473b2b88e8fdce3",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -772,7 +772,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c5efef108967c70ed063f4cffb45f00274103ec390301ddca41d8a9d194dcc7e",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -805,7 +805,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "00055c889f6e64914f9aeacc3d0f8efd2c1ca3eeb6aec34cf905012b5ee8aa68",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -837,7 +837,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "003d18fa96ea75f9f43f097616db95f140e320c16a4c48585f5ce83558f9eb47",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -871,7 +871,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f26e38a4a1901d6984850b73013e754b101209384283d37fd495582738b3c25b",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -905,7 +905,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5b72f6357f3fc7eb6c8c20cdd6d32ae2b7c4bf75b94c8ccf374c8699ee9e1683",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -939,7 +939,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7fcd2003a34625a9a3e73309a1e48e39d7f88d1d3fcb088a01129e0fa35cb9d8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -973,7 +973,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b3ad928d5abfba80692dd7709f51b84c252cb80c78ab393674bf0f524dec4609",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1007,7 +1007,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4c049964e90c0f27236341e8b75f25a167f03dc4ef1062f0babc318222bb000b",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1041,7 +1041,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "25acf36860e7a451e7e3bf95f9aa90c7c78d3cccaa6d174aa246fd26fa39cd28",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1075,7 +1075,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "19e623bb0f6f5a32dfee7a81b06e1dfbd61154e886ec352631827c4e90891cad",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1109,7 +1109,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "bed237feb5a450a2b4bec969652e74f0966b62556fee3ec20e1a7d630b94c4fa",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1142,7 +1142,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "76ed3fabd369a8e2f3539cd1acb283ae8b3924d7eec9f4db7f4af96b47727a09",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1175,7 +1175,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f6534ed6992dbddbe680040b55ba2cb4c1ae8b2734d5b3a4e27bb248375ea0f4",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1207,7 +1207,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "385f869cdc9cf77ffdddbf0f8664250fa77090c5d6d5be24d1bd7fa6779483d3",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1241,7 +1241,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c164ab90f3449ecd4414a559bf029ac4197c43fc361474efe4ea8d49a44f51a4",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1273,7 +1273,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b3c744b10527ca417b2e96b08a61340d16f1dcffd3cb1028390280be1ca806f8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1308,7 +1308,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7a7978cd6c5bff121c81e8137696839488563e66a36e4d1eafa55a5e53df5782",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1342,7 +1342,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7d0e0cfced61a65d9bbe6ca7102a7bd6646c920a986f1720f1c7014225be45af",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1376,7 +1376,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8e1cd456708e859dddfb285dd6947edfb4be79e20bed0b9d70f65ac21bd7a850",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1410,7 +1410,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d775101b9f4b595940422c8fb24d26f842003494c5455eb226a9e620fab23891",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1444,7 +1444,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4efbf0d9afab6d6902ab9639d5f21818444c28b5b1cbe6ee63be266898e0d57e",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1478,7 +1478,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "453e50c0cca3c3321577ff800f38515bd0aab4f3eaf989fef20aa590092feec1",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1512,7 +1512,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "bac928c6dbca88232b2d99867ab1af345533db9488c148da3ec82892102e054f",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1547,7 +1547,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "ca19af91096fb8d2e1d18f48253992099415882bfd670e274b8f097f1145d543",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1581,7 +1581,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c726a21d172cef313fc51e68e720eb24d67fd4fe54822030cd6e2159a40757cc",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1615,7 +1615,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "a360672b37449dc4b673cc9cf64e4afe4ae49acffd3929b24e2c2ce55b4f8e42",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1645,11 +1645,11 @@
       ],
       "notes": "Current-events panel (the docked Event window, EventView with is_panel=true) — the unacked-only surface, as distinct from the EventJournal history in events-log.png. Renders the fixture's two pending alarms (ids 1008/1009, acknowledged:false); every other fixture event defaults to acked and is deliberately absent. Untagged until 2026-08-01, so the managed-image gate skipped it and the on-disk render sat stale from before those pending alarms existed — showing a header row over an empty body. min_rows:2 on the fixture spec now fails the capture if the unacked path stops delivering. Published 2026-11-22 on client/events.md (every Qt view gets a manual figure).",
       "captured": {
-        "commit": "0e09cc669",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "cf86fd02896754cd9fcb5ed8b34334613d573add963a2bd1501ec639bbb437a3",
-        "last_rendered": "00960991c"
+        "dirty": true,
+        "sha256": "db04d4c714fc393ffe1457b52b9ec3169333ad9076c1ef207a6fe21c50b9cf45",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1661,11 +1661,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of events.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "0e09cc669",
+        "commit": "674c1d6ce",
         "platform": "macos",
-        "dirty": false,
-        "sha256": "659845b1a3629efbeff3d1f8789bf2763dac0ed8e5b2131f1eed53ad4281c255",
-        "last_rendered": "00960991c"
+        "dirty": true,
+        "sha256": "9fb14a8b6eba362f696f2f47d8cebb5c6cc8cac2a108a8c34ff9bfd562d49bfb",
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1689,7 +1689,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "710a9439c2aac13736e4f1c1f746bfbbeaa6d5b058454d7e81f6ac8172a2c829",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": true
     },
@@ -1723,7 +1723,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "7d4300d6e30a2265b7224717b92bbbe951b1a7196f5d9888b161056316141ae2",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1757,7 +1757,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "84aa4d633a4073bd68c7a323021800e4b9259c146335e8ff9e57e0b58434e9ef",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1791,7 +1791,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "30789223b2385b1f4b9bb9a030011e506c825ab384f89e679c91a03544a3d567",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1823,7 +1823,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "2d4c09231e73cee466c88b87c22144eabb909dc59d7dea1c6fe0f6653141207a",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1872,7 +1872,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5fe71e2bf78bbca015c9f4d527ba1dad5497e2c216545653eadf6d9a5200eabd",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1906,7 +1906,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8767ddbb57bbff8cb92ccc1c3ca454cbb3c245d92c2127aebcf86d357bdad7e2",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1945,7 +1945,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "317abbf8f513e1cd15463af83dd5b6ca73cd61a8bac72f350e24c3d71ccc90fe",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -1977,7 +1977,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "5937bbbaf36768b0bbf0b7aa7baa32045edd666a936e05b6cca5678ac1ca38a6",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2016,7 +2016,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "e89bc27a3918a7f7e0bafe6015537d1805295c359e9bdf95f2186daf29765bad",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2047,7 +2047,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "795b2b0117bee5940a5ad8031a61b24d0b34e2172d3eb0600eae50432284dc40",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2092,7 +2092,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "835837817fc60f7b1549db9fd0c965027ad00deaa8f772c0b744460d52b6a05c",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2144,7 +2144,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "63699eaf1940ea254185617c1bcd37a07669ae7b9404be8b1eb24d0118605ac5",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2175,7 +2175,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c7100ca5b9fcdb3932892748f5d9fb4add758473406f931c0c17e56d52525f47",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2206,7 +2206,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b89c92885a130fb7bacf2fd2dfcff78b23f498eb1e91b15b4344068e635ae8f8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2238,7 +2238,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "ff04ed5e83a51eacede34e253796f26b4b648534bba913d62a848ab489521287",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2269,7 +2269,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8c5efb0fc7997a67083842b7289dc8c3c2482f7006d8f8a0d0f968f05b1d7619",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2338,7 +2338,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d3cf53881836f32b49781893e4005d14a32d1483aae4fe5c84a8cbae83f0acb3",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2370,7 +2370,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "9e255d26266d02737f008681368ba8caa2b6d96415cae1d66f7800dedd8a7b2b",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2403,7 +2403,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "980010e23ac74a9f3c67025837809b06c821e564b288c9719bab07295015a748",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2437,7 +2437,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1c6db0a20a37e1d3b747323912abb8ad750de47682a58146c1bb4d99cbd82fb8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2468,7 +2468,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "853a15685481f6395c2db5c893630ec9e47315bdf2900068bee42886038be144",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2504,7 +2504,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b57930a62e7924157cdf5aa3f076f41b434c5bf58840728b8dfe4b79086746e8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2535,7 +2535,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c0ebba6188fa9b26244d268cbde056a2e13972cf38e375e28714b52e06d6a1a4",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2569,7 +2569,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "a71072bb3034cf042b1d39494e2ac23e4bca54385531cfc89ab3bd5823851f45",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2602,7 +2602,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c63f57dfb9f2a57dff1b2b532df09b31b8dd4d5331329767e55a1f9fb115adca",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2636,7 +2636,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "f3f2095f35fcadb2ef768037b6488508e38417d169eafd6b1c855d117d7007a2",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2667,7 +2667,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b001225fbfc3c0b5bf0d4cd8b8b4fc082e5dacd800ab7aed401632b909bd64d0",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2699,7 +2699,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "540447693f8f1074da2100e0e99697ea5df5e6793ebf5efbe71b75dfb8357afe",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2731,7 +2731,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "4a7f60afeb6cdb175bd17ca666c28b03284016a5bdf480cc19c09ba1bec5a6e8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2763,7 +2763,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "8d99290b5a2b71a6e3040c036b54f1f813f4d134d17ddce24cab95907d08bfbe",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": false
     },
@@ -2798,7 +2798,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "2e30fe2930bf29a97a0e2062df47c83337fb7f414e98b6c4be2a466c0c583c0c",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2832,7 +2832,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "c6c2afd725e726e837b7e0ea8bfb0207cb1130f82f5773fea741b8567f0950b8",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2866,7 +2866,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "15bc5eb69f0e93ea1c0604ad1dcf466137bba746bb74e4cefb367cfd3354f27f",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2906,7 +2906,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "554f9c96e0cd0879983557415dcab2ae8208acc9f094642b530d87e1ff808e2d",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2940,7 +2940,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "71381596ef90f8aec025408ef3d12d2242b181c2dba74b305485b41b78e3bf04",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -2974,7 +2974,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1ac59a1aece1c2186f9993f3508619d7a8acf99ccd7796b2291c56a46026236d",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3008,7 +3008,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "d80f30b054cb653fc29cb9be221cc2af36e0918b03f899d57d1a9b834253fc7b",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3040,7 +3040,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "dba139fb9c84420d23e52a8c47f89d28e79a73893125e30d2eb296be25849dcf",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3072,7 +3072,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "164c36cc108c30d4edd7e17ac362124525bc8c37c3cd0d6796c2fad5d5939e52",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3105,7 +3105,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "1bbaedc2cb3ec3dde6df1af83e9743da6728bf214a6f3ef563da37ad8117d8c4",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       },
       "published": true
     },
@@ -3138,7 +3138,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "cbbdf10fbcfab681b251b834b2bcec4f63620dab8dbc63483a9c2560a7e7d733",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3170,7 +3170,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "6e2fbe40841a0f7063aa5ca6fb812d95e862aef0a1ac5bc2c51585661ccc47e5",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {
@@ -3204,7 +3204,7 @@
         "platform": "macos",
         "dirty": false,
         "sha256": "b2ba52095db920916e37a8d4fe21328b90dd34efd0faae69343a9e1946034b20",
-        "last_rendered": "00960991c"
+        "last_rendered": "674c1d6ce"
       }
     },
     {

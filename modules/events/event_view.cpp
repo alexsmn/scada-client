@@ -35,7 +35,9 @@
 #include "events/qt/area_sidebar.h"
 #include "events/qt/event_filter_bar.h"
 #include "events/qt/event_statistics_dialog.h"
+#include <QComboBox>
 #include <QHeaderView>
+#include <QSignalBlocker>
 
 #include <QDialog>
 #include <QHBoxLayout>
@@ -438,6 +440,15 @@ std::unique_ptr<UiView> EventView::Init(const WindowDefinition& definition) {
         static_cast<scada::EventSeverity>(profile_.event_panel_severity_min)));
   }
 
+  // The pane's «Все / Это окно» scope, saved with the page. A page that saved
+  // none — every page before 2026-11-28 — lists every event.
+  if (is_panel_) {
+    if (const WindowItem* scope = definition.FindItem("Scope");
+        scope && scope->GetString("value") == "view") {
+      SetViewScoped(true);
+    }
+  }
+
   // The saved layout addresses columns by position. The Audit log's column set
   // changed with backlog 1127, so a layout saved over the old one, and the
   // journal's default (a different set), would scramble it.
@@ -553,9 +564,79 @@ std::unique_ptr<UiView> EventView::Init(const WindowDefinition& definition) {
     }
     return std::unique_ptr<UiView>{container};
   }
+
+  // The Events pane: the scope choice above the rows. «Все события» (all
+  // events) is what the pane always listed; «События этого окна» (this
+  // view's events) narrows it to the objects of the active view. The status
+  // strip's alarm cluster keeps counting every event whatever the pane shows,
+  // so a scope never hides an alarm's count.
+  if (is_panel_) {
+    auto* container = new QWidget;
+    auto* layout = new QVBoxLayout{container};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto* bar = new QWidget;
+    bar->setObjectName(QStringLiteral("eventPanelScopeBar"));
+    auto* bar_layout = new QHBoxLayout{bar};
+    bar_layout->setContentsMargins(6, 2, 6, 2);
+    bar_layout->setSpacing(2);
+    // A drop-down rather than two toggle buttons: under the native macOS style
+    // a checked tool button looks almost like an unchecked one, and which
+    // scope is on must never be guessed at.
+    auto* scope = new QComboBox;
+    scope->setObjectName(QStringLiteral("eventPanelScope"));
+    scope->addItem(QString::fromStdU16String(Translate("All events")));
+    scope->addItem(QString::fromStdU16String(Translate("This view's events")));
+    scope->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    bar_layout->addWidget(scope);
+    bar_layout->addStretch(1);
+    const auto sync = [scope, this] {
+      const QSignalBlocker blocker{scope};
+      scope->setCurrentIndex(view_scoped_ ? 1 : 0);
+    };
+    sync();
+    scope_changed_handler_ = sync;
+    QObject::connect(scope, &QComboBox::currentIndexChanged, bar,
+                     [this](int index) { SetViewScoped(index == 1); });
+    layout->addWidget(bar);
+    layout->addWidget(table_->CreateParentIfNecessary(), 1);
+    return std::unique_ptr<UiView>{container};
+  }
 #endif
 
   return std::unique_ptr<UiView>{table_->CreateParentIfNecessary()};
+}
+
+void EventView::SetViewScoped(bool scoped) {
+  if (view_scoped_ == scoped) {
+    if (scope_changed_handler_)
+      scope_changed_handler_();
+    return;
+  }
+  view_scoped_ = scoped;
+  if (scoped) {
+    contents_connection_ = controller_delegate_.SubscribeContentsChanged(
+        [this](const NodeIdSet&) { UpdateViewScope(); });
+    contained_item_connection_ =
+        controller_delegate_.SubscribeContainedItemChanged(
+            [this](const scada::NodeId&, bool) { UpdateViewScope(); });
+    UpdateViewScope();
+  } else {
+    contents_connection_.disconnect();
+    contained_item_connection_.disconnect();
+    model_->SetScope(std::nullopt);
+  }
+  // The pane's title says which scope it is in, so a narrowed list never
+  // reads as the whole picture.
+  controller_delegate_.SetTitle(scoped ? Translate("Events: this view")
+                                       : Translate("Events"));
+  if (scope_changed_handler_)
+    scope_changed_handler_();
+}
+
+void EventView::UpdateViewScope() {
+  ContentsModel* contents = controller_delegate_.GetActiveContentsModel();
+  model_->SetScope(contents ? contents->GetContainedItems() : NodeIdSet{});
 }
 
 bool EventView::OnKeyPressed(scada::aui::KeyCode key_code) {
@@ -581,6 +662,9 @@ void EventView::Save(WindowDefinition& definition) {
 
   if (!is_panel_ && !model_->text_filter().empty())
     definition.AddItem("Search").SetString("text", model_->text_filter());
+
+  if (is_panel_ && view_scoped_)
+    definition.AddItem("Scope").SetString("value", "view");
 
   for (auto& item : model_->filter_items()) {
     WindowItem& window_item = definition.AddItem("Item");
