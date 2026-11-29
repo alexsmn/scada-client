@@ -252,6 +252,8 @@ target_link_libraries(client_foreign_display_e2e_tests PRIVATE
   transport
   node_service
   timed_data
+  # The per-server event fetchers and the merged alarm list.
+  scada_common_events
 )
 
 target_compile_definitions(client_foreign_display_e2e_tests PRIVATE

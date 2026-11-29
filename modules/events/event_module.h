@@ -6,13 +6,19 @@
 #include "base/lifetime.h"
 #include "scada/services.h"
 
+#include <boost/signals2/connection.hpp>
+
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <string_view>
 
 template <class T>
 class BasicCommandRegistry;
 
+class ConnectionManager;
 class ControllerRegistry;
+class MultiNodeEventProvider;
 class DialogService;
 class EventFetcher;
 class LocalEvents;
@@ -36,6 +42,10 @@ struct EventModuleContext {
   // the module is rebuilt at every sign-in, and an unacknowledged Client
   // message must reach the next operator (backlog 1072).
   LocalEvents& local_events_;
+  // The servers besides the primary, whose alarms join the list as each one
+  // signs in (docs/product/qt-client-multi-server.md, phase 5). Null: the
+  // primary's alarms only.
+  ConnectionManager* connection_manager_ = nullptr;
 };
 
 class EventModule : private EventModuleContext {
@@ -60,5 +70,17 @@ class EventModule : private EventModuleContext {
   // it will acknowledge system-wide, and acknowledges them only on Yes.
   Awaitable<void> ConfirmAndAcknowledgeAll(DialogService& dialog_service);
 
+  // Builds one server's fetcher, its event ids XORed with `event_id_tag`.
+  std::shared_ptr<EventFetcher> BuildFetcher(scada::services services,
+                                             std::uint64_t event_id_tag);
+
+  // Adds the fetcher of every connection that has become ready, and removes
+  // that of every connection the manager no longer holds.
+  void SyncOtherServers();
+
   std::shared_ptr<EventFetcher> event_fetcher_;
+  // Every server's alarms as one list; the primary's is key 0.
+  std::shared_ptr<MultiNodeEventProvider> events_;
+  std::map<std::uint32_t, std::shared_ptr<EventFetcher>> other_fetchers_;
+  boost::signals2::scoped_connection connections_changed_;
 };

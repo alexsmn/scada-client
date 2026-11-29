@@ -5,6 +5,7 @@
 #include "base/awaitable.h"
 #include "scada/connection_namespace_table.h"
 #include "scada/data_services.h"
+#include "scada/services.h"
 #include "scada/session_service.h"
 #include "scada/status.h"
 
@@ -125,8 +126,17 @@ class ConnectionManager : private ConnectionManagerContext {
     bool connected = false;
     // The last sign-in or drop status; Good while connected.
     scada::Status status{scada::StatusCode::Good};
+    // Signed in at least once and asked whether it is our server, so its
+    // services can be built on (its alarms, docs/product/
+    // qt-client-multi-server.md phase 5).
+    bool ready = false;
   };
   std::vector<State> states() const;
+
+  // The services of connection `id`, as its own MasterDataServices hands
+  // them out; their session says whether the server is ours once `ready`.
+  // Empty for an id the manager does not hold.
+  scada::services ServicesOf(scada::ConnectionId id) const;
 
   // The connection whose server URI is `server_uri`, for a "svu=" reference.
   std::optional<scada::ConnectionId> FindByServerUri(

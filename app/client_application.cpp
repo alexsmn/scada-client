@@ -801,7 +801,9 @@ void ClientApplication::CreateEventAndDataServices(
       .global_commands_ = core_module_->global_commands(),
       .selection_commands_ = core_module_->selection_commands(),
       .ui_command_registry_ = *ui_command_registry_,
-      .local_events_ = *local_events_});
+      .local_events_ = *local_events_,
+      // The other servers' alarms join the list as each signs in.
+      .connection_manager_ = &EnsureConnectionManager()});
 
   if (timed_data_service_override_) {
     timed_data_service_ = std::move(timed_data_service_override_);

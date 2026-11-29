@@ -22,10 +22,12 @@
 #include "events/event_view.h"
 #include "events/local_event_util.h"
 #include "events/local_events.h"
+#include "events/multi_node_event_provider.h"
 #include "events/node_event_provider.h"
 #include "main_window/main_window_interface.h"
 #include "main_window/opened_view/opened_view_interface.h"
 #include "profile/profile.h"
+#include "services/connection_manager.h"
 
 namespace {
 
@@ -68,19 +70,15 @@ Awaitable<void> OpenWindowDefinition(
 
 EventModule::EventModule(EventModuleContext&& context)
     : EventModuleContext(std::move(context)) {
-  event_fetcher_ = EventFetcherBuilder{
-      .executor_ = executor_,
-      .logger_ = logger_,
-      .services_ = services_,
-      // A refusal (e.g. no Call permission) would otherwise leave the
-      // event unacknowledged with nothing said (backlog 848).
-      .ack_failed_handler_ = [&local_events = local_events_,
-                              &profile = profile_](
-                                 std::span<const scada::EventId> /*event_ids*/,
-                                 const scada::Status& status) {
-        ReportRequestResult(Translate("Event acknowledgement"), status,
-                            local_events, profile);
-      }}.Build();
+  event_fetcher_ = BuildFetcher(services_, /*event_id_tag=*/0);
+  events_ = std::make_shared<MultiNodeEventProvider>();
+  if (event_fetcher_)
+    events_->AddProvider(0, event_fetcher_);
+  if (connection_manager_) {
+    connections_changed_ = connection_manager_->SubscribeStateChanged(
+        [this] { SyncOtherServers(); });
+    SyncOtherServers();
+  }
 
   // Profiles written before ADR 0005 phase 1 stored the 0-100 severity
   // scale; the severityScale marker (written below) distinguishes them.
@@ -271,6 +269,52 @@ EventModule::EventModule(EventModuleContext&& context)
 
 EventModule::~EventModule() {}
 
+std::shared_ptr<EventFetcher> EventModule::BuildFetcher(
+    scada::services services,
+    std::uint64_t event_id_tag) {
+  return EventFetcherBuilder{
+      .executor_ = executor_,
+      .logger_ = logger_,
+      .services_ = std::move(services),
+      // A refusal (e.g. no Call permission) would otherwise leave the
+      // event unacknowledged with nothing said (backlog 848).
+      .ack_failed_handler_ =
+          [&local_events = local_events_, &profile = profile_](
+              std::span<const scada::EventId> /*event_ids*/,
+              const scada::Status& status) {
+            ReportRequestResult(Translate("Event acknowledgement"), status,
+                                local_events, profile);
+          },
+      .event_id_tag_ = event_id_tag}
+      .Build();
+}
+
+void EventModule::SyncOtherServers() {
+  std::map<std::uint32_t, bool> held;
+  for (const ConnectionManager::State& state : connection_manager_->states()) {
+    held[state.id] = true;
+    if (!state.ready || other_fetchers_.contains(state.id))
+      continue;
+    // The connection id in the top byte keeps two servers' event ids apart
+    // (EventFetcherContext::event_id_tag_).
+    std::shared_ptr<EventFetcher> fetcher =
+        BuildFetcher(connection_manager_->ServicesOf(state.id),
+                     static_cast<std::uint64_t>(state.id) << 56);
+    if (!fetcher)
+      continue;
+    other_fetchers_.emplace(state.id, fetcher);
+    events_->AddProvider(state.id, std::move(fetcher));
+  }
+  for (auto it = other_fetchers_.begin(); it != other_fetchers_.end();) {
+    if (held.contains(it->first)) {
+      ++it;
+      continue;
+    }
+    events_->RemoveProvider(it->first);
+    it = other_fetchers_.erase(it);
+  }
+}
+
 bool EventModule::HasAcknowledgeableServerEvents() {
   // An acknowledged alarm still standing is current but has nothing left to
   // acknowledge (backlog 1117).
@@ -304,7 +348,7 @@ Awaitable<void> EventModule::ConfirmAndAcknowledgeAll(
 }
 
 NodeEventProvider& EventModule::node_event_provider() {
-  return *event_fetcher_;
+  return *events_;
 }
 
 void EventModule::AddOpenCommand(unsigned command_id,

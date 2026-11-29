@@ -5,6 +5,7 @@
 #include "base/utf_convert.h"
 #include "common/master_data_services.h"
 #include "common/routing_data_services.h"
+#include "services/server_kind.h"
 
 #include <boost/json.hpp>
 
@@ -123,6 +124,10 @@ struct ConnectionManager::Entry {
   // failed first sign-in builds its services again and retries.
   bool ever_connected = false;
   scada::Status status{scada::StatusCode::Good};
+  // The session wrapped to answer IsScada() for this server, and whether it
+  // has been asked.
+  std::shared_ptr<ServerKindSessionService> kind_session;
+  bool kind_known = false;
   std::size_t retry = 0;
   AnyExecutorTimer retry_timer;
   boost::signals2::scoped_connection state_connection;
@@ -237,11 +242,26 @@ Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
     state_changed_();
     co_return;
   }
+  // As ClientApplication wraps the primary's: the OPC UA session cannot say
+  // whether the server is ours, so it is asked once signed in.
+  entry->kind_session =
+      std::make_shared<ServerKindSessionService>(services->session_service_);
+  services->session_service_ = entry->kind_session;
+  const std::shared_ptr<scada::AttributeService> attribute_service =
+      services->attribute_service_;
   entry->master->SetServices(std::move(*services));
   const scada::Status status =
       co_await entry->master->ConnectStatus(*entry->params);
   if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
     co_return;  // disconnected meanwhile
+  if (status.good() && !entry->kind_known && attribute_service) {
+    entry->kind_session->set_server_kind(
+        co_await ReadServerKind(attribute_service));
+    if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
+      co_return;
+    entry->kind_known = true;
+    state_changed_();
+  }
   if (status.bad()) {
     LOG_WARNING(Logger()) << "Cannot sign in"
                           << LOG_TAG("Endpoint", entry->definition.endpoint)
@@ -301,9 +321,17 @@ std::vector<ConnectionManager::State> ConnectionManager::states() const {
     states.push_back(State{.id = id,
                            .definition = entry->definition,
                            .connected = entry->connected,
-                           .status = entry->status});
+                           .status = entry->status,
+                           .ready = entry->kind_known});
   }
   return states;
+}
+
+scada::services ConnectionManager::ServicesOf(scada::ConnectionId id) const {
+  const auto it = entries_.find(id);
+  if (it == entries_.end())
+    return {};
+  return it->second->master->as_services();
 }
 
 std::optional<scada::ConnectionId> ConnectionManager::FindByServerUri(

@@ -41,6 +41,9 @@
 #include "common/master_data_services.h"
 #include "common/routing_data_services.h"
 #include "common/test/scoped_temp_dir.h"
+#include "events/event_fetcher.h"
+#include "events/event_fetcher_builder.h"
+#include "events/multi_node_event_provider.h"
 #include "events/node_event_provider_mock.h"
 #include "model/namespace_uris.h"
 #include "model/node_id_util.h"
@@ -148,16 +151,22 @@ constexpr std::string_view kFixturePassword = "secret";
 // connection and the certificate's fingerprint file is in `<dir>`.
 class ForeignServer {
  public:
+  // `alarm_file`, when given, lets the test raise the fixture's alarm by
+  // writing it (see test/e2e/foreign_server/main.cpp, --alarm-file).
   ForeignServer(const std::filesystem::path& exe,
                 int port,
-                const std::filesystem::path& workdir)
+                const std::filesystem::path& workdir,
+                const std::filesystem::path& alarm_file = {})
       : port_{port},
         certificate_dir_{workdir / "certificate"},
-        stdout_log_{workdir / "process.stdout.log"} {
-    LaunchProcess(exe,
-                  {"--port=" + std::to_string(port),
-                   "--encrypted=" + certificate_dir_.string()},
-                  workdir, job_, child_, {}, workdir);
+        stdout_log_{workdir / "process.stdout.log"},
+        alarm_file_{alarm_file} {
+    std::vector<std::string> args = {
+        "--port=" + std::to_string(port),
+        "--encrypted=" + certificate_dir_.string()};
+    if (!alarm_file.empty())
+      args.push_back("--alarm-file=" + alarm_file.string());
+    LaunchProcess(exe, args, workdir, job_, child_, {}, workdir);
     const auto ready = [this] {
       return CanConnectTcp(port_) &&
              std::filesystem::exists(certificate_dir_ /
@@ -210,10 +219,35 @@ class ForeignServer {
     return "opc.tcp://127.0.0.1:" + std::to_string(port_);
   }
 
+  // Raises the fixture's HighTemperature alarm with `message`. Written to a
+  // scratch name and renamed, so the server never reads half of it.
+  void RaiseAlarm(const std::string& message) const {
+    const std::filesystem::path scratch = alarm_file_.string() + ".tmp";
+    {
+      std::ofstream out{scratch};
+      out << message << "\n";
+    }
+    std::error_code ec;
+    std::filesystem::rename(scratch, alarm_file_, ec);
+  }
+
+  // Whether a raise is still waiting for the server to pick it up.
+  bool AlarmPending() const { return std::filesystem::exists(alarm_file_); }
+
+  // How many acknowledgements the server has applied to the alarm.
+  std::size_t AcknowledgementCount() const {
+    std::ifstream in{alarm_file_.string() + ".acked"};
+    std::size_t count = 0;
+    for (std::string line; std::getline(in, line);)
+      ++count;
+    return count;
+  }
+
  private:
   const int port_;
   const std::filesystem::path certificate_dir_;
   const std::filesystem::path stdout_log_;
+  const std::filesystem::path alarm_file_;
   JobObject job_;
   ChildProcess child_;
   bool started_ = false;
@@ -960,6 +994,8 @@ class TwoServerClient {
   }
 
   ~TwoServerClient() {
+    events_.reset();
+    fetchers_.clear();
     if (manager_)
       RunAwaitable(io_, [this] { return manager_->DisconnectAll(); });
     RunAwaitable(io_, [this] { return primary_->Disconnect(); });
@@ -994,6 +1030,29 @@ class TwoServerClient {
                  [&] { return manager_->ConnectAll({std::move(second)}); });
     return status;
   }
+
+  // The alarm list as EventModule builds it: the primary's fetcher, then one
+  // per other server once it is ready, its event ids tagged by its id.
+  // Returns whether every server's fetcher is in.
+  bool SyncEvents() {
+    if (!events_) {
+      events_ = std::make_unique<MultiNodeEventProvider>();
+      AddFetcher(scada::kPrimaryConnection, primary_->as_services());
+    }
+    bool all = true;
+    for (const ConnectionManager::State& state : manager_->states()) {
+      if (fetchers_.contains(state.id))
+        continue;
+      if (!state.ready) {
+        all = false;
+        continue;
+      }
+      AddFetcher(state.id, manager_->ServicesOf(state.id));
+    }
+    return all;
+  }
+
+  MultiNodeEventProvider& events() { return *events_; }
 
   ConnectionManager& manager() { return *manager_; }
   RoutingDataServices& routing() { return routing_; }
@@ -1051,6 +1110,21 @@ class TwoServerClient {
   }
 
  private:
+  void AddFetcher(scada::ConnectionId id, scada::services services) {
+    services.monitored_item_executor = io_.get_executor();
+    std::shared_ptr<EventFetcher> fetcher =
+        EventFetcherBuilder{
+            .executor_ = io_.get_executor(),
+            .logger_ = std::make_shared<BoostLogger>(LOG_NAME("E2eEvents")),
+            .services_ = services,
+            .event_id_tag_ = static_cast<scada::EventId>(id) << 56}
+            .Build();
+    if (!fetcher)
+      return;
+    fetchers_[id] = fetcher;
+    events_->AddProvider(id, std::move(fetcher));
+  }
+
   DataServices CreateServices(scada::ConnectionId id) {
     return scada::opcua_bridge::CreateRemappingClientDataServices(
         std::make_shared<opcua::ClientSession>(io_.get_executor(),
@@ -1066,6 +1140,8 @@ class TwoServerClient {
   RoutingDataServices routing_{io_.get_executor(), table_};
   std::shared_ptr<MasterDataServices> primary_;
   std::unique_ptr<ConnectionManager> manager_;
+  std::map<scada::ConnectionId, std::shared_ptr<EventFetcher>> fetchers_;
+  std::unique_ptr<MultiNodeEventProvider> events_;
 };
 
 // Two installs of one vendor's server: the same namespace URIs, the same
@@ -1144,6 +1220,93 @@ TEST_F(ForeignDisplayE2eTest, TwoServersWithTheSameNamespacesEachKeepTheirOwn) {
   EXPECT_TRUE(std::ranges::none_of(below, [&](const auto& reference) {
     return reference.node_id.namespace_index() == *a_ns;
   }));
+}
+
+// Each server's alarm reaches the one alarm list, and acknowledging each
+// there acknowledges it on its own server and on no other
+// (docs/product/qt-client-multi-server.md, phase 5).
+TEST_F(ForeignDisplayE2eTest, TwoServersAlarmsJoinOneListEachAckedOnItsOwn) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server", workdir_ / "alarm-a"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b",
+                  workdir_ / "alarm-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  TwoServerClient client;
+  ASSERT_TRUE(
+      client.Connect(a.endpoint_url(), ServerSecurity(a, "client-a"),
+                     ConnectionDefinition{.display_name = u"Plant B",
+                                          .server_uri = "urn:e2e:plant-b",
+                                          .endpoint = b.endpoint_url()},
+                     ServerSecurity(b, "client-b")));
+  ASSERT_TRUE(
+      client.RunUntil([&] { return client.SyncEvents(); }, Timeout(30s)))
+      << "the second server's alarms never started";
+
+  // The event with `message` in the merged list, if any.
+  const auto find = [&](std::u16string_view message) -> const scada::Event* {
+    for (const auto& [id, event] : client.events().current_events()) {
+      if (event.message.text == message)
+        return &event;
+    }
+    return nullptr;
+  };
+
+  // A fetcher subscribes after it is built, and a condition raised before it
+  // subscribed is never seen (no ConditionRefresh), so each alarm is raised
+  // again until it shows -- paced, since every raise gives the condition a
+  // new EventId, and an acknowledgement carrying a superseded one is refused.
+  const auto paced = [](std::chrono::steady_clock::time_point& last) {
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last < 3s)
+      return false;
+    last = now;
+    return true;
+  };
+  std::chrono::steady_clock::time_point a_raised{}, b_raised{};
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        if (!find(u"alarm on A") && paced(a_raised))
+          a.RaiseAlarm("alarm on A");
+        if (!find(u"alarm on B") && paced(b_raised))
+          b.RaiseAlarm("alarm on B");
+        return find(u"alarm on A") && find(u"alarm on B");
+      },
+      Timeout(30s)))
+      << "the merged list did not get both alarms";
+  const scada::EventId a_id = find(u"alarm on A")->event_id;
+  const scada::EventId b_id = find(u"alarm on B")->event_id;
+  EXPECT_NE(a_id, b_id);
+  EXPECT_EQ(CountUnackedEvents(client.events()), 2u);
+
+  // Acknowledged as an operator would: again if a late raise superseded the
+  // EventId the first one carried.
+  std::chrono::steady_clock::time_point acked_at{};
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        if (paced(acked_at))
+          client.events().AcknowledgeEvent(b_id);
+        return b.AcknowledgementCount() >= 1;
+      },
+      Timeout(30s)))
+      << "B's alarm was not acknowledged on B";
+  EXPECT_EQ(a.AcknowledgementCount(), 0u) << "acknowledging B's reached A";
+
+  acked_at = {};
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        if (paced(acked_at))
+          client.events().AcknowledgeEvent(a_id);
+        return a.AcknowledgementCount() >= 1;
+      },
+      Timeout(30s)))
+      << "A's alarm was not acknowledged on A";
+  EXPECT_EQ(b.AcknowledgementCount(), 1u) << "acknowledging A's reached B";
+  ASSERT_TRUE(client.RunUntil(
+      [&] { return CountUnackedEvents(client.events()) == 0; }, Timeout(30s)));
 }
 
 }  // namespace
