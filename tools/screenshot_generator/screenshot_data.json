@@ -2133,10 +2133,10 @@
       "height": 34
     },
     {
-      "_comment": "The panel overlays the main window and is grabbed at the window's natural size. 1176 since 2026-11-27, when the Inspector dock began at 340 px (MainWindow::CreateSelectionPanels); it was 1088.",
+      "_comment": "The panel overlays the main window and is grabbed at the window's natural size, which is the window's minimum width (the fixture's 800x800 desktop opens it narrower). 956 since 2026-11-28, when the event journal's filter bar stopped setting that minimum (it would have reached 1426 once the bar gained «Зона»); 1176 from 2026-11-27, when the Inspector dock began at 340 px (MainWindow::CreateSelectionPanels); it was 1088.",
       "capture": "settings",
       "filename": "settings.png",
-      "width": 1176,
+      "width": 956,
       "height": 572
     }
   ],

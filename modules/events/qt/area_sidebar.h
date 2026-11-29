@@ -10,14 +10,15 @@
 #include <span>
 #include <vector>
 
-class QWidget;
+class QComboBox;
 
-// Inputs for the journal's Areas sidebar (Qt): the mockup's left rail listing
-// "All areas" plus the top-level areas, each with its unacknowledged count,
-// driving the journal's area filter. The full journal only, not the docked
-// panel.
+// Inputs for the journal's area choice (Qt): "All areas" plus the top-level
+// areas, each with its unacknowledged count, driving the journal's area
+// filter. A drop-down in the filter bar since 2026-11-28; it was a sidebar
+// beside the table (docs/client/ux/view-detail-consolidation.md, slice 4).
+// The full journal only, not the docked panel.
 //
-// The sidebar is decoupled from the journal model behind callbacks so the
+// The choice is decoupled from the journal model behind callbacks so the
 // widget is testable: `browse_areas` enumerates the areas asynchronously
 // (BrowseEventAreas in production), `counts` supplies the unacknowledged
 // counts for the listed areas
@@ -33,6 +34,6 @@ struct EventAreaSidebarContext {
   std::function<void(const std::optional<scada::NodeId>&)> on_area;
 };
 
-// Builds the sidebar. The returned widget owns its rows and invokes `on_area`
-// on selection changes.
-QWidget* MakeEventAreaSidebar(EventAreaSidebarContext context);
+// Builds the area drop-down. It owns its items and invokes `on_area` when the
+// choice changes.
+QComboBox* MakeEventAreaFilter(EventAreaSidebarContext context);

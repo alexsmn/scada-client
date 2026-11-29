@@ -488,6 +488,23 @@ std::unique_ptr<UiView> EventView::Init(const WindowDefinition& definition) {
       *applied_area = area;
       controller_delegate_.SetTitle(MakeTitle());
     };
+    // The area choice, a filter like the others in the bar: every top-level
+    // area with its unacknowledged count. Not on the Audit log: an audit entry
+    // is about an account or a role, not a plant area, and the per-area
+    // pending counts are counts of alarms (backlog 1127).
+    QComboBox* area_filter =
+        audit_only_
+            ? nullptr
+            : MakeEventAreaFilter(EventAreaSidebarContext{
+                  .executor = executor_,
+                  .model = *model_,
+                  .browse_areas =
+                      [this] { return BrowseEventAreas(node_service_); },
+                  .counts =
+                      [this](std::span<const scada::NodeId> areas) {
+                        return model_->CountUnacknowledgedByArea(areas);
+                      },
+                  .on_area = apply_area});
     layout->addWidget(MakeEventFilterBar(EventFilterBarContext{
         .executor = executor_,
         .node_service = node_service_,
@@ -523,30 +540,9 @@ std::unique_ptr<UiView> EventView::Init(const WindowDefinition& definition) {
                                         MakeTitle(), container)
                   ->show();
             },
+        .area_filter = area_filter,
     }));
-    // Areas sidebar beside the journal: every top-level area with its
-    // unacknowledged count, driving the same area-filter scope the filter
-    // bar's dropdown used to.
-    auto* body = new QWidget;
-    auto* body_layout = new QHBoxLayout{body};
-    body_layout->setContentsMargins(0, 0, 0, 0);
-    body_layout->setSpacing(0);
-    // Not on the Audit log: an audit entry is about an account or a role, not
-    // a plant area, and the rail's per-area pending counts are counts of
-    // alarms (backlog 1127).
-    if (!audit_only_) {
-      body_layout->addWidget(MakeEventAreaSidebar(EventAreaSidebarContext{
-          .executor = executor_,
-          .model = *model_,
-          .browse_areas = [this] { return BrowseEventAreas(node_service_); },
-          .counts =
-              [this](std::span<const scada::NodeId> areas) {
-                return model_->CountUnacknowledgedByArea(areas);
-              },
-          .on_area = apply_area}));
-    }
-    body_layout->addWidget(table_->CreateParentIfNecessary(), 1);
-    layout->addWidget(body, 1);
+    layout->addWidget(table_->CreateParentIfNecessary(), 1);
     // Alarm footer: the displayed backlog summary plus Acknowledge-all, so
     // the journal's actionable state and the action on it sit together.
     //

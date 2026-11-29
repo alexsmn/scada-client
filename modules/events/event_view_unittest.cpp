@@ -15,6 +15,7 @@
 #include <gmock/gmock.h>
 
 #include <QComboBox>
+#include <QListWidget>
 #include <QTableView>
 
 using namespace testing;
@@ -142,6 +143,36 @@ TEST_F(EventViewPanelSeverityTest, AViewScopeIsRestoredNamedAndCleared) {
   WindowDefinition cleared{};
   view_->Save(cleared);
   EXPECT_THAT(cleared.FindItem("Scope"), IsNull());
+}
+
+// The journal's area scope is a choice in its filter bar, not a sidebar
+// beside the table (docs/client/ux/view-detail-consolidation.md, slice 4).
+TEST_F(EventViewPanelSeverityTest, TheJournalsAreaChoiceIsInItsFilterBar) {
+  view_ = std::make_unique<EventView>(env_.MakeControllerContext(),
+                                      local_events_, /*is_panel=*/false);
+  ui_view_ = view_->Init(WindowDefinition{});
+  ASSERT_THAT(ui_view_, NotNull());
+
+  auto* widget = static_cast<QWidget*>(ui_view_.get());
+  auto* area = widget->findChild<QComboBox*>("eventAreaFilter");
+  ASSERT_THAT(area, NotNull());
+  EXPECT_THAT(widget->findChild<QListWidget*>(), IsNull())
+      << "no areas sidebar beside the table";
+}
+
+// The filter bar's controls are wider than a journal tab may be, and their
+// width once became the main window's minimum (1406 px with «Зона»). The bar
+// must clip instead of widening the journal.
+TEST_F(EventViewPanelSeverityTest, TheFilterBarDoesNotSetTheJournalsWidth) {
+  view_ = std::make_unique<EventView>(env_.MakeControllerContext(),
+                                      local_events_, /*is_panel=*/false);
+  ui_view_ = view_->Init(WindowDefinition{});
+  ASSERT_THAT(ui_view_, NotNull());
+
+  auto* widget = static_cast<QWidget*>(ui_view_.get());
+  auto* bar = widget->findChild<QWidget*>("eventFilterBar");
+  ASSERT_THAT(bar, NotNull());
+  EXPECT_LT(widget->minimumSizeHint().width(), bar->sizeHint().width());
 }
 
 namespace {

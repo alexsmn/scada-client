@@ -6,7 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <QApplication>
-#include <QListWidget>
+#include <QComboBox>
 
 #include <memory>
 #include <optional>
@@ -27,8 +27,8 @@ class StubTableModel : public scada::aui::TableModel {
 
 class EventAreaSidebarTest : public testing::Test {
  protected:
-  QListWidget* MakeSidebar() {
-    auto* sidebar = MakeEventAreaSidebar(EventAreaSidebarContext{
+  QComboBox* MakeSidebar() {
+    auto* list = MakeEventAreaFilter(EventAreaSidebarContext{
         .executor = executor_,
         .model = model_,
         .browse_areas = [this] { return BrowseFixedAreas(); },
@@ -43,7 +43,6 @@ class EventAreaSidebarTest : public testing::Test {
             [this](const std::optional<scada::NodeId>& area) {
               chosen_.push_back(area);
             }});
-    auto* list = qobject_cast<QListWidget*>(sidebar);
     // Pump until the async browse fills the area rows.
     for (int i = 0; i < 200 && list->count() < 3; ++i)
       QApplication::processEvents(QEventLoop::WaitForMoreEvents);
@@ -73,20 +72,20 @@ class EventAreaSidebarTest : public testing::Test {
   std::vector<std::optional<scada::NodeId>> chosen_;
 };
 
-// The sidebar lists "All areas" plus the browsed areas, and selecting a row
+// The area choice lists "All areas" plus the browsed areas, and choosing one
 // publishes its scope (an area id, or nullopt for "All areas").
 TEST_F(EventAreaSidebarTest, ListsAreasAndPublishesTheChosenScope) {
-  QListWidget* list = MakeSidebar();
+  QComboBox* list = MakeSidebar();
   ASSERT_NE(list, nullptr);
   ASSERT_EQ(list->count(), 3);
-  EXPECT_EQ(list->currentRow(), 0);
+  EXPECT_EQ(list->currentIndex(), 0);
 
-  list->setCurrentRow(1);
+  list->setCurrentIndex(1);
   ASSERT_EQ(chosen_.size(), 1u);
   ASSERT_TRUE(chosen_.back().has_value());
   EXPECT_EQ(*chosen_.back(), (scada::NodeId{100, 4}));
 
-  list->setCurrentRow(0);
+  list->setCurrentIndex(0);
   ASSERT_EQ(chosen_.size(), 2u);
   EXPECT_FALSE(chosen_.back().has_value());
 
@@ -97,7 +96,7 @@ TEST_F(EventAreaSidebarTest, ListsAreasAndPublishesTheChosenScope) {
 // carries its count, the quiet ones stay plain, and "All areas" carries the
 // total.
 TEST_F(EventAreaSidebarTest, ModelChangeRefreshesTheCounts) {
-  QListWidget* list = MakeSidebar();
+  QComboBox* list = MakeSidebar();
   ASSERT_NE(list, nullptr);
   ASSERT_EQ(list->count(), 3);
 
@@ -105,14 +104,14 @@ TEST_F(EventAreaSidebarTest, ModelChangeRefreshesTheCounts) {
   model_.NotifyChanged();
   Pump();
 
-  EXPECT_TRUE(list->item(0)->text().contains(QStringLiteral("3")));
-  EXPECT_TRUE(list->item(1)->text().contains(QStringLiteral("2")));
-  EXPECT_FALSE(list->item(2)->text().contains(QStringLiteral("·")));
+  EXPECT_TRUE(list->itemText(0).contains(QStringLiteral("3")));
+  EXPECT_TRUE(list->itemText(1).contains(QStringLiteral("2")));
+  EXPECT_FALSE(list->itemText(2).contains(QStringLiteral("·")));
 
   counts_ = {.total = 0, .per_area = {0, 0}};
   model_.NotifyChanged();
   Pump();
-  EXPECT_FALSE(list->item(1)->text().contains(QStringLiteral("·")));
+  EXPECT_FALSE(list->itemText(1).contains(QStringLiteral("·")));
 
   delete list;
 }
@@ -121,7 +120,7 @@ TEST_F(EventAreaSidebarTest, ModelChangeRefreshesTheCounts) {
 // during a flood the journal notifies once per arriving event — so a batch of
 // arrivals used to cost one full recount each. They now coalesce into one.
 TEST_F(EventAreaSidebarTest, ABurstOfNotificationsCostsOneRecount) {
-  QListWidget* list = MakeSidebar();
+  QComboBox* list = MakeSidebar();
   ASSERT_NE(list, nullptr);
   Pump();
 
@@ -134,14 +133,14 @@ TEST_F(EventAreaSidebarTest, ABurstOfNotificationsCostsOneRecount) {
 
   Pump();
   EXPECT_EQ(count_calls_, 1);
-  EXPECT_TRUE(list->item(0)->text().contains(QStringLiteral("40")));
+  EXPECT_TRUE(list->itemText(0).contains(QStringLiteral("40")));
 
   // And the next burst is not swallowed by the first.
   counts_ = {.total = 41, .per_area = {41, 0}};
   model_.NotifyItemAdded(40, 1);
   Pump();
   EXPECT_EQ(count_calls_, 2);
-  EXPECT_TRUE(list->item(0)->text().contains(QStringLiteral("41")));
+  EXPECT_TRUE(list->itemText(0).contains(QStringLiteral("41")));
 
   delete list;
 }

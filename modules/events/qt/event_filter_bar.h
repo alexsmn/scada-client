@@ -18,9 +18,9 @@ class NodeService;
 // The bar is the discoverable, always-visible surfacing of the journal filters,
 // complementing the right-click context menu (`EventMenuModel`). It hosts an
 // "Unacknowledged only" toggle, a minimum-severity control, a Period
-// selector, a message search box and a Statistics button; the area scope lives
-// in the Areas sidebar beside the journal
-// (`MakeEventAreaSidebar`). The caller gates it
+// selector, an area choice when the caller supplies one (`area_filter`, from
+// `MakeEventAreaFilter`), a message search box and a Statistics button. The
+// caller gates it
 // on the active UX theme and only builds it for the full historical journal
 // (where the time range is meaningful), not the docked current-events panel.
 //
@@ -55,6 +55,9 @@ struct EventFilterBarContext {
   std::function<void(const std::u16string&)> on_text_filter;
   // Opens the statistics of what the journal shows. Empty hides the button.
   std::function<void()> on_statistics;
+  // The area choice, placed after the Period selector under a «Зона» label;
+  // the bar takes it over. Null leaves it out (the Audit log).
+  QWidget* area_filter = nullptr;
 };
 
 // Builds the filter strip. The returned widget owns its controls and invokes

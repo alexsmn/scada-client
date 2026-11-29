@@ -89,6 +89,12 @@ int EventPeriodPresetIndex(const scada::RelativeTimeRange& range) {
 QWidget* MakeEventFilterBar(EventFilterBarContext context) {
   auto* bar = new QWidget;
   bar->setObjectName(QStringLiteral("eventFilterBar"));
+  // The bar's controls must not set the minimum width of the journal, and
+  // through it the main window's: the screenshot fixture, which opens the
+  // window below its minimum, measured 1176 px with the old controls and 1406
+  // once «Зона» joined them (2026-11-28), wider than a 1366 px laptop screen.
+  // Horizontally Ignored, a narrow journal clips the bar's right end instead.
+  bar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
   const scada::aui::ThemeTokens& tokens = BarTokens();
   bar->setStyleSheet(
@@ -145,6 +151,15 @@ QWidget* MakeEventFilterBar(EventFilterBarContext context) {
           callback(ranges[index]);
       });
   layout->addWidget(period);
+
+  // The area scope, a filter like the others, so it sits in their row. It was
+  // a 190 px sidebar beside the table until 2026-11-28
+  // (docs/client/ux/view-detail-consolidation.md, slice 4).
+  if (context.area_filter) {
+    layout->addWidget(
+        new QLabel{QString::fromStdU16String(Translate("Area")), bar});
+    layout->addWidget(context.area_filter);
+  }
 
   layout->addStretch(1);
 
