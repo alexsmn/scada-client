@@ -261,18 +261,30 @@ std::string RunDesignerBind(const std::string& url,
                             const std::filesystem::path& template_vds,
                             const std::filesystem::path& out_vds,
                             const std::filesystem::path& workdir,
-                            int& exit_code) {
+                            int& exit_code,
+                            std::vector<std::string> extra_args = {}) {
   JobObject job;
   ChildProcess child;
   // The session the Tags dock opens (ServerSession::Connect): Basic256Sha256
   // SignAndEncrypt with the engineer's user and password. The certificate is
   // new to this PKI, so the probe prints its fingerprint and, with --trust,
   // trusts it, as the engineer does after comparing it.
-  LaunchProcess(std::filesystem::path{SCADA_E2E_DESIGNER_PROBE_EXE},
-                {url, std::string{kFixtureUser}, std::string{kFixturePassword},
-                 "--trust", "--pki", (workdir / "designer-pki").string(),
-                 "--depth", "0", "--bind", std::string{object_path}, "--into",
-                 template_vds.string(), "--save", out_vds.string()},
+  std::vector<std::string> args = {url,
+                                   std::string{kFixtureUser},
+                                   std::string{kFixturePassword},
+                                   "--trust",
+                                   "--pki",
+                                   (workdir / "designer-pki").string(),
+                                   "--depth",
+                                   "0",
+                                   "--bind",
+                                   std::string{object_path},
+                                   "--into",
+                                   template_vds.string(),
+                                   "--save",
+                                   out_vds.string()};
+  args.insert(args.end(), extra_args.begin(), extra_args.end());
+  LaunchProcess(std::filesystem::path{SCADA_E2E_DESIGNER_PROBE_EXE}, args,
                 workdir, job, child, {}, workdir);
   WaitForExit(child, 30000);
   exit_code = child.ExitCode().value_or(-1);
@@ -422,8 +434,10 @@ struct Shown {
 };
 
 // Opens `vds` as a Vidicon display view does and waits for a good reading of
-// `binding` through `connection`.
-Shown OpenDisplay(ClientConnection& connection,
+// `binding` through `connection`: anything with the client's
+// timed_data_service() and a RunUntil that drives its executor.
+template <class Connection>
+Shown OpenDisplay(Connection& connection,
                   const std::filesystem::path& vds,
                   const std::string& binding) {
   Shown shown;
@@ -994,6 +1008,8 @@ class TwoServerClient {
   }
 
   ~TwoServerClient() {
+    timed_data_service_.reset();
+    node_service_.reset();
     events_.reset();
     fetchers_.clear();
     if (manager_)
@@ -1053,6 +1069,43 @@ class TwoServerClient {
   }
 
   MultiNodeEventProvider& events() { return *events_; }
+
+  // The node and timed-data services over the router, as ClientApplication
+  // builds them: a `{nsu=…}` reference resolves on the primary, a
+  // `{svu=…;nsu=…}` one on the server it names (phase 4).
+  TimedDataService& timed_data_service() {
+    if (!timed_data_service_) {
+      const AnyExecutor executor{io_.get_executor()};
+      scada::services services = routing_.as_services();
+      services.monitored_item_executor = executor;
+      node_service_ = CreateNodeService(NodeServiceContext{
+          .executor_ = executor,
+          .session_service_ = *services.session_service,
+          .attribute_service_ = *services.attribute_service,
+          .view_service_ = *services.view_service,
+          .monitored_item_service_ = *services.monitored_item_service,
+          .method_service_ = *services.method_service,
+          .scada_client_ = scada::client{services}});
+      timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
+          .executor_ = executor,
+          .alias_resolver_ = CreateAliasResolver(*node_service_),
+          .node_service_ = *node_service_,
+          .history_service_ =
+              std::shared_ptr<scada::HistoryService>{std::shared_ptr<void>{},
+                                                     &routing_},
+          .node_event_provider_ = node_event_provider_,
+          .namespace_index_for_uri_ = [this](std::string_view uri)
+              -> std::optional<scada::NamespaceIndex> {
+            return table_->GetOrAdd(scada::kPrimaryConnection, uri);
+          },
+          .namespace_index_for_server_uri_ = [this](std::string_view server_uri,
+                                                    std::string_view uri)
+              -> std::optional<scada::NamespaceIndex> {
+            return table_->GetOrAdd(manager_->ConnectionIdFor(server_uri), uri);
+          }});
+    }
+    return *timed_data_service_;
+  }
 
   ConnectionManager& manager() { return *manager_; }
   RoutingDataServices& routing() { return routing_; }
@@ -1142,6 +1195,9 @@ class TwoServerClient {
   std::unique_ptr<ConnectionManager> manager_;
   std::map<scada::ConnectionId, std::shared_ptr<EventFetcher>> fetchers_;
   std::unique_ptr<MultiNodeEventProvider> events_;
+  testing::NiceMock<MockNodeEventProvider> node_event_provider_;
+  std::shared_ptr<NodeService> node_service_;
+  std::unique_ptr<TimedDataService> timed_data_service_;
 };
 
 // Two installs of one vendor's server: the same namespace URIs, the same
@@ -1307,6 +1363,83 @@ TEST_F(ForeignDisplayE2eTest, TwoServersAlarmsJoinOneListEachAckedOnItsOwn) {
   EXPECT_EQ(b.AcknowledgementCount(), 1u) << "acknowledging A's reached B";
   ASSERT_TRUE(client.RunUntil(
       [&] { return CountUnackedEvents(client.events()) == 0; }, Timeout(30s)));
+}
+
+// Phase 6's end check (docs/product/qt-client-multi-server.md, "What ends
+// this plan", without the third server): the Designer binds one shape on
+// server A and another on server B, as a second connection, into one
+// display; the client signed in to both shows each shape its own server's
+// value. The two servers have identical namespaces, so only the "svu=" the
+// Designer wrote can tell the bindings apart.
+TEST_F(ForeignDisplayE2eTest, OneDisplayBoundToTwoServersShowsBothValues) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  std::filesystem::create_directories(workdir_ / "designer-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  // Shape 0 on A, as the first connection binds it.
+  const std::filesystem::path half = workdir_ / "half.vds";
+  const std::filesystem::path vds = workdir_ / "two-servers.vds";
+  int exit_code = -1;
+  std::string output =
+      RunDesignerBind(a.endpoint_url(), kBoundObjectPath,
+                      std::filesystem::path{SCADA_E2E_DISPLAY_TEMPLATE}, half,
+                      workdir_ / "designer", exit_code);
+  ASSERT_EQ(exit_code, 0) << output;
+  std::smatch bound;
+  ASSERT_TRUE(std::regex_search(output, bound, std::regex{R"(bound (\S+))"}))
+      << output;
+  const std::string a_binding = bound[1];
+  // Shape 1 on B, as another connection binds it.
+  output = RunDesignerBind(b.endpoint_url(), kBoundObjectPath, half, vds,
+                           workdir_ / "designer-b", exit_code,
+                           {"--server-uri", "urn:e2e:plant-b", "--shape", "1"});
+  ASSERT_EQ(exit_code, 0) << output;
+  ASSERT_TRUE(std::regex_search(output, bound, std::regex{R"(bound (\S+))"}))
+      << output;
+  const std::string b_binding = bound[1];
+  EXPECT_EQ(a_binding.find("svu="), std::string::npos) << a_binding;
+  EXPECT_NE(b_binding.find("{svu=urn:e2e:plant-b;nsu="), std::string::npos)
+      << b_binding;
+
+  // A different value on each server.
+  for (auto [server, value, name] :
+       {std::tuple{&a, 11.0, "writer-a"}, std::tuple{&b, 22.0, "writer-b"}}) {
+    ClientConnection writer;
+    ASSERT_TRUE(writer.Connect(server->endpoint_url(), {},
+                               ServerSecurity(*server, name)));
+    const scada::NodeId node =
+        writer.Resolve(std::string{"nsu="} + std::string{kForeignNamespaceUri} +
+                       ";s=Plant.Setpoint");
+    ASSERT_TRUE(writer.Write(node, scada::Variant{value}));
+  }
+
+  TwoServerClient client;
+  ASSERT_TRUE(
+      client.Connect(a.endpoint_url(), ServerSecurity(a, "client-a"),
+                     ConnectionDefinition{.display_name = u"Plant B",
+                                          .server_uri = "urn:e2e:plant-b",
+                                          .endpoint = b.endpoint_url()},
+                     ServerSecurity(b, "client-b")));
+  ASSERT_TRUE(client.RunUntil(
+      [&] {
+        const auto states = client.manager().states();
+        return !states.empty() && states[0].connected;
+      },
+      Timeout(30s)));
+
+  const Shown on_a = OpenDisplay(client, vds, a_binding);
+  ASSERT_TRUE(on_a.reading) << Describe(on_a.reading);
+  ASSERT_TRUE(on_a.reading->value) << Describe(on_a.reading);
+  EXPECT_DOUBLE_EQ(*on_a.reading->value, 11.0) << Describe(on_a.reading);
+  const Shown on_b = OpenDisplay(client, vds, b_binding);
+  ASSERT_TRUE(on_b.reading) << Describe(on_b.reading);
+  ASSERT_TRUE(on_b.reading->value) << Describe(on_b.reading);
+  EXPECT_DOUBLE_EQ(*on_b.reading->value, 22.0) << Describe(on_b.reading);
 }
 
 }  // namespace
