@@ -46,10 +46,22 @@ void LoadPortfolios(const boost::json::value& profile_data,
                     const scada::NamespaceIndexForUri& index_for_uri,
                     PortfolioManager& portfolio_manager);
 
+// LoadPortfolios with server lookups: an item naming its server ("svu=")
+// resolves through them (scada::NodeIdLookups).
+void LoadPortfolios(const boost::json::value& profile_data,
+                    const scada::NodeIdLookups& lookups,
+                    PortfolioManager& portfolio_manager);
+
 // Writes `portfolio_manager`'s portfolios under `profile_data["portfolios"]`,
 // replacing whatever was there. `profile_data` must be a JSON object. An item
 // in a namespace the model has no short name for is written by URI, from
 // `uri_for_index` (scada::NodeIdToStoredString).
 void SavePortfolios(const PortfolioManager& portfolio_manager,
                     const scada::NamespaceUriForIndex& uri_for_index,
+                    boost::json::value& profile_data);
+
+// SavePortfolios with server lookups: an item of a connection other than the
+// primary is written naming its server.
+void SavePortfolios(const PortfolioManager& portfolio_manager,
+                    const scada::NodeIdLookups& lookups,
                     boost::json::value& profile_data);

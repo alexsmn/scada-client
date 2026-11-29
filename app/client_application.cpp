@@ -279,6 +279,13 @@ Awaitable<void> ClientApplication::LoadProfileAsync() {
           return services->NamespaceUriForIndex(index);
         });
   }
+  // And a node of another server by that server's URI ("svu=",
+  // docs/product/qt-client-multi-server.md, phase 4).
+  profile_->SetServerLookups(
+      [this](std::string_view server_uri, std::string_view uri) {
+        return IndexForServerUri(server_uri, uri);
+      },
+      [this](scada::NamespaceIndex index) { return ServerUriForIndex(index); });
 
   const ServerProfileRead read = co_await ReadServerProfileAsync();
   const boost::json::value& server = read.document;
@@ -688,12 +695,44 @@ Awaitable<void> ClientApplication::EditConnectionsAsync() {
   StartOtherConnections();
 }
 
+std::optional<scada::NamespaceIndex> ClientApplication::IndexForServerUri(
+    std::string_view server_uri,
+    std::string_view uri) {
+  // A server no definition names still gets an id, so its references keep
+  // resolving (and are saved back unchanged); its nodes are disconnected.
+  return namespace_table_->GetOrAdd(
+      EnsureConnectionManager().ConnectionIdFor(server_uri), uri);
+}
+
+std::optional<std::string> ClientApplication::ServerUriForIndex(
+    scada::NamespaceIndex index) const {
+  const std::optional<scada::ConnectionId> owner =
+      namespace_table_->OwnerOf(index);
+  if (!owner || *owner == scada::kPrimaryConnection ||
+      *owner == RoutingDataServices::kServerRootsOwner ||
+      !connection_manager_) {
+    return std::nullopt;
+  }
+  return connection_manager_->ServerUriOf(*owner);
+}
+
 void ClientApplication::StartOtherConnections() {
   if (!read_connections_)
     return;
   std::vector<ConnectionDefinition> definitions = read_connections_();
-  if (definitions.empty() && !connection_manager_)
+  if (definitions.empty() &&
+      (!connection_manager_ || connection_manager_->states().empty())) {
     return;
+  }
+  LOG_INFO(*logger_) << "Connecting to other servers"
+                     << LOG_TAG("Count", definitions.size());
+  CoSpawn(executor_, [manager = &EnsureConnectionManager(),
+                      definitions = std::move(definitions)]() mutable {
+    return manager->ConnectAll(std::move(definitions));
+  });
+}
+
+ConnectionManager& ClientApplication::EnsureConnectionManager() {
   if (!connection_manager_) {
     connection_manager_ =
         std::make_unique<ConnectionManager>(ConnectionManagerContext{
@@ -726,12 +765,7 @@ void ClientApplication::StartOtherConnections() {
                       Translate("Connect to Server"));
                 }});
   }
-  LOG_INFO(*logger_) << "Connecting to other servers"
-                     << LOG_TAG("Count", definitions.size());
-  CoSpawn(executor_, [manager = connection_manager_.get(),
-                      definitions = std::move(definitions)]() mutable {
-    return manager->ConnectAll(std::move(definitions));
-  });
+  return *connection_manager_;
 }
 
 void ClientApplication::CreateNodeService(const PostLoginContext& ctx) {
@@ -784,6 +818,10 @@ void ClientApplication::CreateEventAndDataServices(
         .namespace_index_for_uri_ =
             [services = master_data_services_](std::string_view uri) {
               return services->NamespaceIndexForUri(uri);
+            },
+        .namespace_index_for_server_uri_ =
+            [this](std::string_view server_uri, std::string_view uri) {
+              return IndexForServerUri(server_uri, uri);
             }});
   }
   shutdown_stack_.Push([this] { timed_data_service_.reset(); });

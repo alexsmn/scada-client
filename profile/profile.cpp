@@ -72,20 +72,37 @@ void Profile::SetNamespaceLookups(NamespaceIndexForUri index_for_uri,
   namespace_uri_for_index_ = std::move(uri_for_index);
 }
 
+void Profile::SetServerLookups(NamespaceIndexForServerUri index_for_server_uri,
+                               ServerUriForIndex server_uri_for_index) {
+  namespace_index_for_server_uri_ = std::move(index_for_server_uri);
+  server_uri_for_index_ = std::move(server_uri_for_index);
+}
+
+namespace {
+
+scada::NodeIdLookups MakeLookups(const Profile& profile) {
+  return {.index_for_uri = profile.namespace_index_for_uri(),
+          .uri_for_index = profile.namespace_uri_for_index(),
+          .index_for_server_uri = profile.namespace_index_for_server_uri(),
+          .server_uri_for_index = profile.server_uri_for_index()};
+}
+
+}  // namespace
+
 std::string Profile::StoreNodeId(const scada::NodeId& node_id) const {
-  return scada::NodeIdToStoredString(node_id, namespace_uri_for_index_);
+  return scada::NodeIdToStoredString(node_id, MakeLookups(*this));
 }
 
 scada::NodeId Profile::LoadNodeId(std::string_view text) const {
-  return scada::NodeIdFromStoredString(text, namespace_index_for_uri_);
+  return scada::NodeIdFromStoredString(text, MakeLookups(*this));
 }
 
 void Profile::RewritePageReferences(boost::json::value& page,
                                     bool to_stored) const {
+  const scada::NodeIdLookups lookups = MakeLookups(*this);
   const auto rewrite = [&](std::string_view formula) {
-    return to_stored
-               ? FormulaReferencesToStored(formula, namespace_uri_for_index_)
-               : FormulaReferencesFromStored(formula, namespace_index_for_uri_);
+    return to_stored ? FormulaReferencesToStored(formula, lookups)
+                     : FormulaReferencesFromStored(formula, lookups);
   };
   auto* page_object = page.if_object();
   auto* windows = page_object ? page_object->if_contains("windows") : nullptr;

@@ -132,6 +132,16 @@ class ConnectionManager : private ConnectionManagerContext {
   std::optional<scada::ConnectionId> FindByServerUri(
       std::string_view server_uri) const;
 
+  // The connection id of `server_uri`, reserving one when no definition has
+  // named it yet. A stored reference naming a server that is not in the
+  // Connections list (or not yet connected) so still resolves to a NodeId,
+  // whose nodes answer Bad_Disconnected, and is written back unchanged.
+  scada::ConnectionId ConnectionIdFor(std::string_view server_uri);
+
+  // The server URI a connection id was given for; nullopt for the primary and
+  // an id this manager never gave.
+  std::optional<std::string> ServerUriOf(scada::ConnectionId id) const;
+
   // Fires after any connection's state changes.
   boost::signals2::scoped_connection SubscribeStateChanged(
       const std::function<void()>& callback);
@@ -139,7 +149,6 @@ class ConnectionManager : private ConnectionManagerContext {
  private:
   struct Entry;
 
-  scada::ConnectionId IdFor(const std::string& server_uri);
   Awaitable<void> SignIn(std::shared_ptr<Entry> entry);
   void OnSessionStateChanged(const std::shared_ptr<Entry>& entry,
                              bool connected,

@@ -44,6 +44,12 @@ class Profile {
       std::function<std::optional<scada::NamespaceIndex>(std::string_view)>;
   using NamespaceUriForIndex =
       std::function<std::optional<std::string>(scada::NamespaceIndex)>;
+  // And of scada::NamespaceIndexForServerUri and scada::ServerUriForIndex.
+  using NamespaceIndexForServerUri =
+      std::function<std::optional<scada::NamespaceIndex>(std::string_view,
+                                                         std::string_view)>;
+  using ServerUriForIndex =
+      std::function<std::optional<std::string>(scada::NamespaceIndex)>;
 
   using PageMap = std::map<int, Page>;
 
@@ -103,6 +109,21 @@ class Profile {
   // reference to any other namespace is stored as `NS<n>`, as before.
   void SetNamespaceLookups(NamespaceIndexForUri index_for_uri,
                            NamespaceUriForIndex uri_for_index);
+
+  // In a client holding several connections, how a reference naming its
+  // server ("svu=") is read and when one is written
+  // (docs/product/qt-client-multi-server.md, phase 4). Set before `Load`.
+  // Without them a stored reference naming a server reads as nothing.
+  void SetServerLookups(NamespaceIndexForServerUri index_for_server_uri,
+                        ServerUriForIndex server_uri_for_index);
+
+  const NamespaceIndexForServerUri& namespace_index_for_server_uri() const
+      SCADA_LIFETIME_BOUND {
+    return namespace_index_for_server_uri_;
+  }
+  const ServerUriForIndex& server_uri_for_index() const SCADA_LIFETIME_BOUND {
+    return server_uri_for_index_;
+  }
 
   const NamespaceIndexForUri& namespace_index_for_uri() const
       SCADA_LIFETIME_BOUND {
@@ -224,6 +245,8 @@ class Profile {
 
   NamespaceIndexForUri namespace_index_for_uri_;
   NamespaceUriForIndex namespace_uri_for_index_;
+  NamespaceIndexForServerUri namespace_index_for_server_uri_;
+  ServerUriForIndex server_uri_for_index_;
 
   // Empty for the shared per-OS-user file; see SetAccountKey.
   std::string file_suffix_;

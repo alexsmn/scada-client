@@ -136,11 +136,22 @@ ConnectionManager::~ConnectionManager() {
     routing_.RemoveConnection(id);
 }
 
-scada::ConnectionId ConnectionManager::IdFor(const std::string& server_uri) {
-  const auto [it, inserted] = ids_.try_emplace(server_uri, next_id_);
+scada::ConnectionId ConnectionManager::ConnectionIdFor(
+    std::string_view server_uri) {
+  const auto [it, inserted] =
+      ids_.try_emplace(std::string{server_uri}, next_id_);
   if (inserted)
     ++next_id_;
   return it->second;
+}
+
+std::optional<std::string> ConnectionManager::ServerUriOf(
+    scada::ConnectionId id) const {
+  for (const auto& [server_uri, server_id] : ids_) {
+    if (server_id == id)
+      return server_uri;
+  }
+  return std::nullopt;
 }
 
 Awaitable<void> ConnectionManager::ConnectAll(
@@ -149,7 +160,7 @@ Awaitable<void> ConnectionManager::ConnectAll(
 
   std::vector<std::shared_ptr<Entry>> started;
   for (ConnectionDefinition& definition : definitions) {
-    const scada::ConnectionId id = IdFor(definition.server_uri);
+    const scada::ConnectionId id = ConnectionIdFor(definition.server_uri);
     if (entries_.contains(id)) {
       LOG_WARNING(Logger()) << "Two connections share a server URI; the "
                                "second is ignored"

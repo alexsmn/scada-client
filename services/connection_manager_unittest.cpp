@@ -183,4 +183,18 @@ TEST_F(ConnectionManagerTest, StateChangesAreAnnounced) {
   EXPECT_GT(changes, 0);
 }
 
+TEST_F(ConnectionManagerTest, AServerNoDefinitionNamesStillGetsAnId) {
+  // A stored reference may name a server the list does not (yet) have.
+  const scada::ConnectionId reserved = manager().ConnectionIdFor("urn:old");
+  EXPECT_NE(reserved, scada::kPrimaryConnection);
+  EXPECT_EQ(manager().ConnectionIdFor("urn:old"), reserved);
+  EXPECT_EQ(manager().ServerUriOf(reserved), "urn:old");
+  EXPECT_EQ(manager().ServerUriOf(scada::kPrimaryConnection), std::nullopt);
+  // When the list names it later, it connects under the id already given.
+  ConnectionDefinition old = PlantC();
+  old.server_uri = "urn:old";
+  WaitAwaitable(executor_, manager().ConnectAll({old}));
+  EXPECT_EQ(manager().FindByServerUri("urn:old"), reserved);
+}
+
 }  // namespace

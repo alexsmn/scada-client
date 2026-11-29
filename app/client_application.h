@@ -223,6 +223,19 @@ class ClientApplication : private ClientApplicationContext {
   // the background; their roots and nodes appear as they sign in.
   void StartOtherConnections();
 
+  // The ConnectionManager, made on first use and kept for the client's life.
+  ConnectionManager& EnsureConnectionManager();
+
+  // The lookups a stored reference naming its server ("svu=") is read and
+  // written with (scada::NodeIdLookups): a server URI's index for a namespace,
+  // reserving a connection id for a server no definition names, and the
+  // server URI of a non-primary index.
+  std::optional<scada::NamespaceIndex> IndexForServerUri(
+      std::string_view server_uri,
+      std::string_view uri);
+  std::optional<std::string> ServerUriForIndex(
+      scada::NamespaceIndex index) const;
+
   // Adds Settings → Connections... for this session's main window.
   void RegisterConnectionsCommand();
 
