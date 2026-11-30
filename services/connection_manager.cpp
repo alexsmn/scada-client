@@ -243,6 +243,11 @@ Awaitable<void> ConnectionManager::SignInPending() {
     if (co_await PrepareSignIn(entry))
       ready.push_back(entry);
   }
+  // A prompt is modal but not exclusive: the list may have been replaced or
+  // signed out while it was open.
+  std::erase_if(ready, [this](const std::shared_ptr<Entry>& entry) {
+    return !IsCurrent(entry);
+  });
   if (ready.empty())
     co_return;
 
@@ -277,6 +282,11 @@ Awaitable<void> ConnectionManager::DisconnectAll() {
   }
   if (!entries.empty())
     state_changed_();
+}
+
+bool ConnectionManager::IsCurrent(const std::shared_ptr<Entry>& entry) const {
+  const auto i = entries_.find(entry->id);
+  return i != entries_.end() && i->second == entry;
 }
 
 Awaitable<bool> ConnectionManager::PrepareSignIn(std::shared_ptr<Entry> entry) {
@@ -328,14 +338,20 @@ Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
   // still signing in, those subscriptions would fail and never be made again.
   const scada::Status status =
       co_await services->session_service_->ConnectStatus(*entry->params);
-  if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
-    co_return;  // disconnected meanwhile
+  if (!IsCurrent(entry)) {
+    // Disconnected meanwhile: the session just opened belongs to nobody.
+    if (status.good())
+      co_await services->session_service_->Disconnect();
+    co_return;
+  }
   if (status.good()) {
     if (!entry->kind_known && services->attribute_service_) {
       entry->kind_session->set_server_kind(
           co_await ReadServerKind(services->attribute_service_));
-      if (!entries_.contains(entry->id) || entries_.at(entry->id) != entry)
+      if (!IsCurrent(entry)) {
+        co_await services->session_service_->Disconnect();
         co_return;
+      }
       entry->kind_known = true;
     }
     // Emits "connected" through the master, which OnSessionStateChanged hears.

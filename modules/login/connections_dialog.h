@@ -23,8 +23,10 @@ std::u16string ValidateConnectionDefinitions(
 std::string ConnectionDefinitionsToFileText(
     const std::vector<ConnectionDefinition>& definitions);
 
-// A file the dialog imports; nullopt when `text` is not a JSON array. Entries
-// that are not connections are skipped, as in the settings store.
+// A file the dialog imports; nullopt when `text` is not a JSON array of
+// connections. Unlike the settings store, one entry that is not a connection
+// refuses the whole file: an import replaces the list, so a file that would
+// silently lose rows is the operator's to fix.
 std::optional<std::vector<ConnectionDefinition>>
 ConnectionDefinitionsFromFileText(std::string_view text);
 

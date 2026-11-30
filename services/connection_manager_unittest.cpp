@@ -162,6 +162,8 @@ class ConnectionManagerTest : public testing::Test {
           .ask_password_ = [this](const ConnectionDefinition& definition)
               -> Awaitable<std::optional<std::u16string>> {
             asked_.push_back(definition.user_name);
+            if (prompt_answered_)
+              co_await prompt_answered_->Wait();
             co_return std::u16string{u"secret"};
           },
           .reconnect_delays_ = {},
@@ -191,6 +193,9 @@ class ConnectionManagerTest : public testing::Test {
   // Whether connections get a FakeSession, and what their sign-ins wait for.
   bool with_sessions_ = false;
   std::optional<scada::base::AsyncCompletion> release_;
+  // What a password prompt waits for before it is answered; none waits when
+  // unset.
+  std::optional<scada::base::AsyncCompletion> prompt_answered_;
   std::map<scada::ConnectionId, std::shared_ptr<FakeSession>> sessions_;
   std::vector<std::pair<std::u16string, scada::Status>> dropped_;
   std::unique_ptr<ConnectionManager> manager_;
@@ -289,6 +294,25 @@ TEST_F(ConnectionManagerTest, ServersSignInConcurrently) {
     EXPECT_TRUE(state.connected) << state.definition.server_uri;
   // The passwords were still asked for, and one at a time.
   EXPECT_EQ(asked_, std::vector<std::u16string>{u"operator"});
+}
+
+TEST_F(ConnectionManagerTest, ASignOutDuringAPromptSignsNothingIn) {
+  with_sessions_ = true;
+  prompt_answered_.emplace(executor_);
+  CoSpawn(executor_, [&]() -> Awaitable<void> {
+    co_await manager().ConnectAll({PlantB(), PlantC()});
+  });
+  Drain(executor_);
+  ASSERT_EQ(asked_, std::vector<std::u16string>{u"operator"});
+
+  // The client signs out while the prompt is still open; the operator then
+  // answers it.
+  WaitAwaitable(executor_, manager().DisconnectAll());
+  prompt_answered_->Complete();
+  Drain(executor_);
+
+  EXPECT_TRUE(created_.empty());
+  EXPECT_TRUE(manager().states().empty());
 }
 
 TEST_F(ConnectionManagerTest, ADropIsReportedOnceAndASignOutIsNot) {

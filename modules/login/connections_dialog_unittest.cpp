@@ -50,11 +50,16 @@ TEST(ConnectionDefinitionsFileTest, AFileThatIsNotAListIsRefused) {
   EXPECT_EQ(ConnectionDefinitionsFromFileText("not json ["), std::nullopt);
   EXPECT_EQ(ConnectionDefinitionsFromFileText(R"({"server_uri": "urn:a"})"),
             std::nullopt);
-  // A list keeps what is a connection and skips the rest.
-  const auto definitions = ConnectionDefinitionsFromFileText(
-      R"([42, {"server_uri": "urn:a", "endpoint": "opc.tcp://a"}])");
-  ASSERT_TRUE(definitions);
-  EXPECT_EQ(definitions->size(), 1u);
+  // An import replaces the list, so one entry that is not a connection
+  // refuses the file rather than dropping the row unseen.
+  EXPECT_EQ(ConnectionDefinitionsFromFileText(
+                R"([42, {"server_uri": "urn:a", "endpoint": "opc.tcp://a"}])"),
+            std::nullopt);
+  EXPECT_EQ(ConnectionDefinitionsFromFileText(R"([{"name": "no endpoint"}])"),
+            std::nullopt);
+  const auto empty = ConnectionDefinitionsFromFileText("[]");
+  ASSERT_TRUE(empty);
+  EXPECT_TRUE(empty->empty());
 }
 
 }  // namespace

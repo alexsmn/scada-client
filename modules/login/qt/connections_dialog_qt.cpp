@@ -166,12 +166,20 @@ class ConnectionsDialog final : public QDialog {
 
   // Writes the rows as they stand to a file the operator names.
   void Export() {
+    // Only a list OK would save: an incomplete row would not import back.
+    const std::vector<ConnectionDefinition> definitions = Definitions();
+    if (const std::u16string problem =
+            ValidateConnectionDefinitions(definitions);
+        !problem.empty()) {
+      ShowProblem(problem);
+      return;
+    }
     const QString path = QFileDialog::getSaveFileName(
         this, QString::fromStdU16String(Translate("Export Connections")),
         QStringLiteral("connections.json"), FileFilter());
     if (path.isEmpty())
       return;
-    const std::string text = ConnectionDefinitionsToFileText(Definitions());
+    const std::string text = ConnectionDefinitionsToFileText(definitions);
     QFile file{path};
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
         file.write(text.data(), static_cast<qint64>(text.size())) !=

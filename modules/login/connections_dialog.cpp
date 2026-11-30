@@ -77,5 +77,9 @@ ConnectionDefinitionsFromFileText(std::string_view text) {
   const boost::json::value json = boost::json::parse(text, error);
   if (error || !json.is_array())
     return std::nullopt;
-  return ConnectionDefinitionsFromJson(json);
+  std::vector<ConnectionDefinition> definitions =
+      ConnectionDefinitionsFromJson(json);
+  if (definitions.size() != json.get_array().size())
+    return std::nullopt;
+  return definitions;
 }

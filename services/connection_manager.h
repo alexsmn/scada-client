@@ -182,6 +182,9 @@ class ConnectionManager : private ConnectionManagerContext {
  private:
   struct Entry;
 
+  // Whether `entry` is still held: DisconnectAll and SetDefinitions drop
+  // entries while a sign-in is under way.
+  bool IsCurrent(const std::shared_ptr<Entry>& entry) const;
   // Builds `entry`'s sign-in parameters once, asking for its password if it
   // has a user; false when the operator cancelled the prompt.
   Awaitable<bool> PrepareSignIn(std::shared_ptr<Entry> entry);
