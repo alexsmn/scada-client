@@ -1387,10 +1387,11 @@ TEST_F(ForeignDisplayE2eTest, TwoServersAlarmsJoinOneListEachAckedOnItsOwn) {
     return nullptr;
   };
 
-  // A fetcher subscribes after it is built, and a condition raised before it
-  // subscribed is never seen (no ConditionRefresh), so each alarm is raised
-  // again until it shows -- paced, since every raise gives the condition a
-  // new EventId, and an acknowledgement carrying a superseded one is refused.
+  // A fetcher subscribes after it is built. A condition raised before then
+  // reaches it through the ConditionRefresh2 its event item asks for (backlog
+  // 1055); each alarm is still raised again until it shows, which predates
+  // that -- paced, since every raise gives the condition a new EventId, and
+  // an acknowledgement carrying a superseded one is refused.
   const auto paced = [](std::chrono::steady_clock::time_point& last) {
     const auto now = std::chrono::steady_clock::now();
     if (now - last < 3s)
@@ -1994,9 +1995,10 @@ TEST_F(ForeignDisplayE2eTest, TheClientAcknowledgesEachServersAlarmOnItsOwn) {
     return std::nullopt;
   };
 
-  // Raised until the client holds it, as the in-process case does: a fetcher
-  // that subscribed after a raise never sees it (no ConditionRefresh). Paced,
-  // since every raise gives the condition a new EventId.
+  // Raised until the client holds it, as the in-process case does (a raise
+  // before the fetcher subscribed now arrives by ConditionRefresh2, backlog
+  // 1055; the retry predates that). Paced, since every raise gives the
+  // condition a new EventId.
   const auto paced = [](std::chrono::steady_clock::time_point& last) {
     const auto now = std::chrono::steady_clock::now();
     if (now - last < 3s)
