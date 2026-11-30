@@ -5,6 +5,7 @@
 #include "base/time/time.h"
 #include "base/utf_convert.h"
 #include "export/configuration/configuration_transfer_client.h"
+#include "model/data_items_node_ids.h"
 #include "model/namespace_uris.h"
 #include "opcua/client/application_pki.h"
 #include "opcua/client/client_session.h"
@@ -1471,12 +1472,12 @@ std::string DescribeNotifications(std::span<const scada::Event> events) {
   return events.empty() ? "nothing" : description.str();
 }
 
-// Whether an edge's events reach the historian's archive. They do not yet:
-// edges link no history module (ADR 0002) and the historian archives only the
-// events of its own router, so nothing collects a limit alarm an edge raises
-// (ADR 0004 known gap 3; backlog 1203). Events_LimitAlarmThroughProxy checks
-// the archive half of the alarm's life once this is true.
-constexpr bool kEdgeEventsReachTheArchive = false;
+// Whether an edge's events reach the historian's archive. Edges link no history
+// module (ADR 0002), so they do only because the historian subscribes to each
+// edge's events (historyCollection sources with "events": true; backlog 1203).
+// Events_LimitAlarmThroughProxy checks the archive half of the alarm's life
+// while this is true.
+constexpr bool kEdgeEventsReachTheArchive = true;
 
 // A limit alarm through its ISA-18.2 states, across real tiers (backlog 1150):
 // an analog item crosses its Hi limit and comes back. Live, the proxy forwards
@@ -1500,17 +1501,26 @@ TEST_P(ClientServerE2eTest, Events_LimitAlarmThroughProxy) {
                     "launches the cluster with";
 
   const scada::Time window_start = scada::Now() - std::chrono::minutes(1);
-  AddConfigurationSql("UPDATE AnalogItemType SET LimitHi=" +
-                      std::to_string(kLimitHi) + " WHERE ID=3;");
+  // Detached from its simulation signal, so only the test moves TIT.3. It
+  // sits in the simulated group, where the random signal SIM_ITEM.2 sets it
+  // every second, so the random walk crossed the limit on its own and could
+  // raise a second activation, or swallow the test's crossing.
+  AddConfigurationSql(
+      "UPDATE AnalogItemType SET LimitHi=" + std::to_string(kLimitHi) +
+      ", HasSimulationSignalNS=NULL, HasSimulationSignalID=NULL "
+      "WHERE ID=3;");
   EnableSingleOwnerItems();
   StartServer();
 
   ProxyOpcUaSession session;
   ASSERT_TRUE(session.Connect(opcua_port_));
-  // The process event stream with the Condition fields, as the Qt client's
-  // event journal subscribes to it (EventFilter::Fields::kScadaWithConditions).
+  // The item alarms with the Condition fields, as the Qt client's event
+  // journal asks for them (EventFilter::Fields::kScadaWithConditions). Not the
+  // whole process stream the journal takes: the edges raise device events
+  // every second, and a burst of them can push an alarm out of the item's
+  // queue before a Publish collects it (see SubscribeServerEvents).
   ASSERT_TRUE(session.SubscribeServerEvents(scada::EventFilter{
-      .of_type = {scada::id::SystemEventType},
+      .of_type = {scada::data_items::id::ItemAlarmEventType},
       .fields = scada::EventFilter::Fields::kScadaWithConditions}));
   ProxyOpcUaSession::PumpUntil({&session}, std::chrono::seconds{2},
                                [] { return false; });
@@ -1569,9 +1579,8 @@ TEST_P(ClientServerE2eTest, Events_LimitAlarmThroughProxy) {
 
   // --- Archive --------------------------------------------------------------
   if (!kEdgeEventsReachTheArchive)
-    GTEST_SKIP() << "an edge's events do not reach the historian yet "
-                    "(backlog 1203), so the retained read has nothing of "
-                    "TIT.3's to return";
+    GTEST_SKIP() << "an edge's events do not reach the historian, so the "
+                    "retained read has nothing of TIT.3's to return";
 
   const scada::EventFilter retained_filter{
       .types = scada::EventFilter::UNACKED | scada::EventFilter::RETAINED};
@@ -1638,8 +1647,23 @@ TEST_P(ClientServerE2eTest, Events_LimitAlarmThroughProxy) {
   const scada::EventId activation_id =
       std::ranges::find_if(retained, is_active_unacked)->event_id;
 
-  // Acknowledged and still active: retained.
+  // Acknowledged and still active: retained. The proxy routes Acknowledge to
+  // the historian, which holds the archive; the acknowledged copy it raises
+  // reaches the proxy's subscribers live as well.
   ASSERT_TRUE(acknowledge(activation_id));
+  EXPECT_TRUE(ProxyOpcUaSession::PumpUntil(
+      {&session}, std::chrono::seconds{30},
+      [&] {
+        return std::ranges::any_of(
+            ConditionNotifications(session.received_events(), kLimitAlarmItem),
+            [&](const scada::Event& event) {
+              return event.event_id == activation_id && event.acked;
+            });
+      }))
+      << "the proxy's subscribers never saw the acknowledgement; TIT.3's "
+         "notifications were "
+      << DescribeNotifications(ConditionNotifications(session.received_events(),
+                                                      kLimitAlarmItem));
   EXPECT_TRUE(poll_retained([&](std::span<const scada::Event> events) {
     return std::ranges::any_of(events, [&](const scada::Event& event) {
       return event.event_id == activation_id && event.acked;
