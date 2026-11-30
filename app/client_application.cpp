@@ -34,7 +34,11 @@
 #include "main_window/main_window_module.h"
 #include "main_window/main_window_util.h"
 #include "main_window/opened_view/opened_view_command_registry.h"
+#include "metrics/otel_log_sink.h"
+#include "metrics/otel_logs.h"
 #include "metrics/otel_metrics.h"
+#include "metrics/tracer.h"
+#include "metrics/tracing.h"
 #include "model/namespace_uris.h"
 #include "model/node_id_util.h"
 #include "model/security_node_ids.h"
@@ -65,6 +69,7 @@
 #include "services/server_kind.h"
 #include "services/speech_service_impl.h"
 #include "services/task_manager_impl.h"
+#include "services/tracing_data_services.h"
 #include "timed_data/timed_data_service_factory.h"
 #include "transmission_rules/qt/transmission_rule_selection_panel.h"
 #include "user_access/qt/user_access_selection_panel.h"
@@ -94,11 +99,13 @@ scada::ServiceLogParams ReadServiceLogParamsFromCommandLine() {
               client::HasOption("log-service-node-semantics-change-event")};
 }
 
-// OTLP/gRPC collector the process metrics are exported to, from
-// `--otlp-endpoint=<host:port>`. Empty (the default) means no export: an empty
-// endpoint makes the OTLP gRPC exporter log "empty endpoint" and hand back a
-// null channel, so nothing leaves the process. Point it at a local viewer
-// (otel-desktop-viewer, an OTel Collector, Jaeger) to see client metrics.
+// OTLP/gRPC collector all three signals are exported to, from
+// `--otlp-endpoint=<host:port>`: metrics, traces (CoreModule) and logs
+// (ClientOtelLogExport). Empty (the default) means no export: an empty
+// endpoint makes the OTLP gRPC metric exporter log "empty endpoint" and hand
+// back a null channel, and the trace and log pipelines are not built at all,
+// so nothing leaves the process. Point it at a local viewer
+// (otel-desktop-viewer, an OTel Collector, Jaeger) to see client telemetry.
 std::string ReadOtlpEndpointFromCommandLine() {
   return client::GetOptionValue("otlp-endpoint");
 }
@@ -124,7 +131,29 @@ std::chrono::milliseconds ReadOtlpExportIntervalFromCommandLine() {
   }
 }
 
+// The OTel `service.name` the client's metrics, traces and logs share.
+constexpr char kOtelServiceName[] = "scada-client";
+
 }  // namespace
+
+// Owns the client's OTLP log pipeline: the OpenTelemetry logger provider plus
+// the Boost.Log bridge sink on the global logging core — the client's copy of
+// the server framework's ServerOtelLogExport (base/server.cpp). Declaration
+// order matters: the sink must detach from the core before the provider
+// flushes and shuts down. The floor is info, as the server's `log.otlp`
+// default is: debug records stay in the local log files.
+class ClientOtelLogExport {
+ public:
+  explicit ClientOtelLogExport(std::string endpoint)
+      : runtime_{scada::metrics::OpenTelemetryLogsOptions{
+            .service_name = kOtelServiceName,
+            .endpoint = std::move(endpoint)}},
+        sink_{runtime_.logger(), BoostLogSeverity::info} {}
+
+ private:
+  scada::metrics::OpenTelemetryLogs runtime_;
+  scada::metrics::ScopedOtelLogSink sink_;
+};
 
 REGISTER_DATA_SERVICES("Scada",
                        u"Telecontrol",
@@ -153,7 +182,7 @@ ClientApplication::ClientApplication(ClientApplicationContext&& context)
     : ClientApplicationContext{std::move(context)},
       metrics_runtime_{std::make_unique<scada::metrics::OpenTelemetryMetrics>(
           scada::metrics::OpenTelemetryMetricsOptions{
-              .service_name = "scada-client",
+              .service_name = kOtelServiceName,
               .export_interval = ReadOtlpExportIntervalFromCommandLine(),
               .endpoint = ReadOtlpEndpointFromCommandLine()})},
       controller_registry_{std::make_unique<ControllerRegistry>()},
@@ -179,7 +208,13 @@ ClientApplication::ClientApplication(ClientApplicationContext&& context)
 
   transport_factory_ = transport::CreateTransportFactory();
 
-  core_module_ = std::make_unique<CoreModule>(executor_);
+  const std::string otlp_endpoint = ReadOtlpEndpointFromCommandLine();
+  if (!otlp_endpoint.empty())
+    otel_log_export_ = std::make_unique<ClientOtelLogExport>(otlp_endpoint);
+
+  core_module_ = std::make_unique<CoreModule>(
+      executor_, CoreTraceExportOptions{.service_name = kOtelServiceName,
+                                        .endpoint = otlp_endpoint});
 
   shutdown_stack_.Push([this] { transport_factory_.reset(); });
   shutdown_stack_.Push([this] { core_module_.reset(); });
@@ -605,6 +640,14 @@ Awaitable<void> ClientApplication::StartAsync() {
 }
 
 Awaitable<void> ClientApplication::PostLoginAsync() {
+  // The bootstrap is where a slow start hurts, so it is one span with a child
+  // per phase. The spans live in this frame: an
+  // abandoned bootstrap (the client quitting mid-login) ends them when the
+  // frame is destroyed. No phase waits on the operator, so the hung-span
+  // watchdog only fires on a genuinely stalled Server.
+  TraceSpan post_login_span =
+      core_module_->tracer().StartSpan("scada.client/PostLogin");
+
   // Everything pushed from here on is the session's, for `TearDownSession`.
   post_login_mark_ = shutdown_stack_.size();
   default_node_commands_before_login_ = default_node_commands_;
@@ -618,6 +661,7 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   // front rather than failing into a node the server does not have
   // (docs/product/multi-server-and-distribution.md, "foreign server" item 1).
   if (server_kind_session_) {
+    TraceSpan phase_span = post_login_span.StartSpan("ReadServerKind");
     const scada::model::ServerKind kind = co_await ReadServerKind(
         std::static_pointer_cast<scada::AttributeService>(
             master_data_services_));
@@ -636,7 +680,10 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
               routing_data_services_),
       .alias_resolver = {}};
 
-  CreateNodeService(ctx);
+  {
+    TraceSpan phase_span = post_login_span.StartSpan("CreateNodeService");
+    CreateNodeService(ctx);
+  }
   ctx.alias_resolver = CreateAliasResolver(*node_service_);
   // The other servers are registered now, before any view or the event module
   // asks for their nodes, and sign in behind.
@@ -646,7 +693,10 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   // `*profile_` to EventModule by reference and `CreateMainWindow` lays out
   // whatever it holds, so this is the last point at which the profile can
   // still be replaced wholesale.
-  co_await LoadProfileAsync();
+  {
+    TraceSpan phase_span = post_login_span.StartSpan("LoadProfile");
+    co_await LoadProfileAsync();
+  }
 
   singletons_.emplace(std::make_shared<CsvExportModule>(CsvExportModuleContext{
       .ui_command_registry_ = *ui_command_registry_,
@@ -656,12 +706,18 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
           .ui_command_registry_ = *ui_command_registry_,
           .opened_view_commands_ = *opened_view_command_registry_}));
 
-  CreateEventAndDataServices(ctx);
-  CreateUserServices(ctx);
-  CreateFeatureComponents(ctx);
-  RunModuleConfigurator(ctx);
-  RegisterConnectionsCommand();
-  CreateMainWindow(ctx);
+  {
+    TraceSpan phase_span = post_login_span.StartSpan("CreateModules");
+    CreateEventAndDataServices(ctx);
+    CreateUserServices(ctx);
+    CreateFeatureComponents(ctx);
+    RunModuleConfigurator(ctx);
+    RegisterConnectionsCommand();
+  }
+  {
+    TraceSpan phase_span = post_login_span.StartSpan("CreateMainWindow");
+    CreateMainWindow(ctx);
+  }
 
   // TODO: Move selection command registry out of `MainWindowModule`.
   filesystem_component_->set_selection_commands(
@@ -754,7 +810,8 @@ ConnectionManager& ClientApplication::EnsureConnectionManager() {
                   id};
               if (!CreateDataServices("OpcUa", context, services))
                 return std::nullopt;
-              return services;
+              return TraceDataServices(std::move(services),
+                                       core_module_->tracer());
             },
             .security_settings_ = connection_security_,
             // Decision C: a password is asked for at each sign-in, never
@@ -1110,9 +1167,11 @@ void ClientApplication::OnLoginCompleted(const DataServices& data_services) {
 
   // A Server from before 2.6 sends event severities on its 0-100 scale; every
   // consumer below bands on 1-1000, so they are rescaled here, at the one
-  // boundary all events cross (backlog 1026).
+  // boundary all events cross (backlog 1026). The CLIENT spans go innermost,
+  // next to the transport, so a span times the round trip and nothing else.
   auto audited_services =
-      *AuditDataServices(RescaleLegacyEventSeverities(data_services),
+      *AuditDataServices(RescaleLegacyEventSeverities(TraceDataServices(
+                             data_services, core_module_->tracer())),
                          core_module_->tracer(), executor_);
   // Every surface that asks `IsScada()` reaches the session through here.
   // PostLoginAsync decides the answer before it builds any of them.

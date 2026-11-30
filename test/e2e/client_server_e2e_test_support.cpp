@@ -659,9 +659,9 @@ void ClientServerE2eTest::StartClient(std::vector<std::string> extra_args) {
       // English host is answered in English — the static nodesets carry both
       // since backlog 790 — and every Russian label assertion fails.
       "--locale=ru"};
-  // Client-side telemetry is metrics only today (the client runs no trace sink
-  // and no OTLP log sink — see docs/ops/e2e-client-server.md, "Viewing a run's
-  // telemetry"), so this exports "scada-client" meters and nothing else.
+  // One switch turns on all three client signals — "scada-client" metrics,
+  // CLIENT spans the server's spans continue, and info+ log records (see
+  // docs/ops/e2e-client-server.md, "Viewing a run's telemetry").
   if (const std::string otlp_endpoint = GetOtlpEndpoint();
       !otlp_endpoint.empty()) {
     args.push_back("--otlp-endpoint=" + otlp_endpoint);

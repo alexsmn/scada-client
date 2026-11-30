@@ -32,8 +32,8 @@ void InitProgramOptions(int argc, char* argv[]) {
       "Log node semantics change events")("log-alias-service",
                                           "Log alias service operations")(
       "otlp-endpoint", po::value<std::string>(),
-      "OTLP/gRPC endpoint (host:port) process metrics are exported to; "
-      "unset disables export")(
+      "OTLP/gRPC endpoint (host:port) process metrics, traces and logs are "
+      "exported to; unset disables export")(
       "otlp-export-interval-ms", po::value<std::string>(),
       "Metric export period in milliseconds (default 60000)")(
       "test-settings-file", po::value<std::string>(),

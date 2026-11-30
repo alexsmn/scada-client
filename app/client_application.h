@@ -103,6 +103,8 @@ class UiCommandRegistry;
 struct GlobalCommandContext;
 class WriteService;
 
+class ClientOtelLogExport;
+
 namespace scada::metrics {
 class OpenTelemetryMetrics;
 }
@@ -354,6 +356,12 @@ class ClientApplication : private ClientApplicationContext {
   // header need not include local_events.h, whose `#undef ReportEvent` would
   // break ATL's atlbase.h in every file that includes both (main.cpp).
   std::unique_ptr<LocalEvents> local_events_;
+
+  // The OTLP log pipeline, when `--otlp-endpoint` is given: every Boost.Log
+  // record at info or above also goes to the collector. Null otherwise.
+  // Declared early so it is torn down late, and records logged during
+  // shutdown still leave the process.
+  std::unique_ptr<ClientOtelLogExport> otel_log_export_;
 
   std::unique_ptr<CoreModule> core_module_;
 

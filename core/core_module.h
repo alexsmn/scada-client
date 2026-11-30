@@ -8,13 +8,31 @@
 
 #include <memory>
 #include <stack>
+#include <string>
 
 class ProgressHost;
+class TraceSink;
 class Tracer;
+
+namespace scada::metrics {
+class OpenTelemetryTraces;
+}  // namespace scada::metrics
+
+// Where the client's spans are exported. An empty `endpoint` (the default)
+// keeps the tracer watchdog-only: spans are checked for hangs and dropped.
+struct CoreTraceExportOptions {
+  // The OTel `service.name` resource attribute.
+  std::string service_name = "scada-client";
+  // OTLP/gRPC collector (host:port); empty disables export.
+  std::string endpoint;
+  // Root sampling ratio in [0, 1] (ParentBased(TraceIdRatioBased)).
+  double sampling_ratio = 1.0;
+};
 
 class CoreModule {
  public:
-  explicit CoreModule(AnyExecutor executor);
+  explicit CoreModule(AnyExecutor executor,
+                      CoreTraceExportOptions trace_export = {});
   ~CoreModule();
 
   Tracer& tracer() SCADA_LIFETIME_BOUND { return *tracer_; }
@@ -40,6 +58,12 @@ class CoreModule {
  private:
   std::stack<std::shared_ptr<void>> singletons_;
 
+  // Declaration order is teardown order in reverse: the tracer goes first,
+  // then the composite sink, then the sinks it fans out to, and the OTel
+  // provider last, so no span event reaches a destroyed sink.
+  std::unique_ptr<scada::metrics::OpenTelemetryTraces> otel_traces_;
+  std::unique_ptr<TraceSink> otel_trace_sink_;
+  std::unique_ptr<TraceSink> trace_sink_;
   std::unique_ptr<Tracer> tracer_;
 
   BasicCommandRegistry<GlobalCommandContext> global_commands_;
