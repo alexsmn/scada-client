@@ -766,6 +766,23 @@ ConnectionManager& ClientApplication::EnsureConnectionManager() {
                       u16format(Translate("Password for {} on {}:"),
                                 definition.user_name, definition.display_name),
                       Translate("Connect to Server"));
+                },
+            // One event per drop, worded as the primary's
+            // (ConnectionStateReporter) but naming the connection.
+            .on_dropped_ =
+                [this](const ConnectionDefinition& definition,
+                       const scada::Status& status,
+                       std::chrono::milliseconds reconnect_in) {
+                  const auto delay_s = static_cast<unsigned>(
+                      std::chrono::duration_cast<std::chrono::seconds>(
+                          reconnect_in)
+                          .count());
+                  local_events_->ReportEvent(
+                      LocalEvents::SEV_WARNING,
+                      u16format(Translate("Connection to server {} lost. {}. "
+                                          "Reconnecting in {} seconds."),
+                                definition.display_name, ToString16(status),
+                                delay_s));
                 }});
   }
   return *connection_manager_;

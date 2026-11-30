@@ -243,6 +243,10 @@ int main(int argc, char* argv[]) {
             [&app, executor] {
               return client::RunE2eDisplayMenuCheck(app, executor);
             },
+        .run_alarms_check =
+            [&app, executor] {
+              return client::RunE2eAlarmsCheck(app, executor);
+            },
         .run_application = [&app] { return app.Run(); },
         .log_startup_exception = &LogStartupException,
         .report_startup_success_if_unset =

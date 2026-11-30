@@ -28,4 +28,33 @@ TEST(ValidateConnectionDefinitionsTest, RefusesTwoRowsWithOneServerUri) {
   EXPECT_NE(problem.find(u"urn:a"), std::u16string::npos);
 }
 
+TEST(ConnectionDefinitionsFileTest, AnExportedListImportsAsItWas) {
+  const std::vector<ConnectionDefinition> definitions = {
+      Row("urn:a", "opc.tcp://a"),
+      {.display_name = u"Plant B",
+       .server_uri = "urn:b",
+       .endpoint = "opc.tcp://b:4840",
+       .security_mode = scada::SessionSecuritySettings::Mode::SignAndEncrypt,
+       .user_name = u"operator"}};
+  const std::string text = ConnectionDefinitionsToFileText(definitions);
+  // One field to a line, for the integrator who reads or diffs the file.
+  EXPECT_NE(text.find("\n    \"server_uri\": \"urn:b\""), std::string::npos)
+      << text;
+  EXPECT_EQ(ConnectionDefinitionsFromFileText(text), definitions);
+  EXPECT_EQ(
+      ConnectionDefinitionsFromFileText(ConnectionDefinitionsToFileText({})),
+      std::vector<ConnectionDefinition>{});
+}
+
+TEST(ConnectionDefinitionsFileTest, AFileThatIsNotAListIsRefused) {
+  EXPECT_EQ(ConnectionDefinitionsFromFileText("not json ["), std::nullopt);
+  EXPECT_EQ(ConnectionDefinitionsFromFileText(R"({"server_uri": "urn:a"})"),
+            std::nullopt);
+  // A list keeps what is a connection and skips the rest.
+  const auto definitions = ConnectionDefinitionsFromFileText(
+      R"([42, {"server_uri": "urn:a", "endpoint": "opc.tcp://a"}])");
+  ASSERT_TRUE(definitions);
+  EXPECT_EQ(definitions->size(), 1u);
+}
+
 }  // namespace

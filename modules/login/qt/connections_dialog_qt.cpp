@@ -3,10 +3,13 @@
 #include "aui/dialog_service.h"
 #include "aui/qt/dialog_util.h"
 #include "aui/translation.h"
+#include "base/u16format.h"
 
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QFile>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -80,10 +83,22 @@ class ConnectionsDialog final : public QDialog {
       if (const int row = table_->currentRow(); row >= 0)
         table_->removeRow(row);
     });
+    // Decision B: the list is set up once per site and copied to each
+    // workstation as a file.
+    auto* export_button =
+        new QPushButton{QString::fromStdU16String(Translate("Export..."))};
+    auto* import_button =
+        new QPushButton{QString::fromStdU16String(Translate("Import..."))};
+    connect(export_button, &QPushButton::clicked, this,
+            &ConnectionsDialog::Export);
+    connect(import_button, &QPushButton::clicked, this,
+            &ConnectionsDialog::Import);
     auto* row_buttons = new QHBoxLayout;
     row_buttons->addWidget(add);
     row_buttons->addWidget(remove);
     row_buttons->addStretch();
+    row_buttons->addWidget(export_button);
+    row_buttons->addWidget(import_button);
 
     problem_ = new QLabel;
     problem_->setWordWrap(true);
@@ -95,8 +110,7 @@ class ConnectionsDialog final : public QDialog {
       const std::u16string problem =
           ValidateConnectionDefinitions(Definitions());
       if (!problem.empty()) {
-        problem_->setText(QString::fromStdU16String(problem));
-        problem_->show();
+        ShowProblem(problem);
         return;
       }
       accept();
@@ -141,6 +155,60 @@ class ConnectionsDialog final : public QDialog {
   }
 
  private:
+  static QString FileFilter() {
+    return QString::fromStdU16String(Translate("Connection lists (*.json)"));
+  }
+
+  void ShowProblem(const std::u16string& problem) {
+    problem_->setText(QString::fromStdU16String(problem));
+    problem_->show();
+  }
+
+  // Writes the rows as they stand to a file the operator names.
+  void Export() {
+    const QString path = QFileDialog::getSaveFileName(
+        this, QString::fromStdU16String(Translate("Export Connections")),
+        QStringLiteral("connections.json"), FileFilter());
+    if (path.isEmpty())
+      return;
+    const std::string text = ConnectionDefinitionsToFileText(Definitions());
+    QFile file{path};
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+        file.write(text.data(), static_cast<qint64>(text.size())) !=
+            static_cast<qint64>(text.size())) {
+      ShowProblem(
+          u16format(Translate("Cannot write {}."), path.toStdU16String()));
+      return;
+    }
+    problem_->hide();
+  }
+
+  // Replaces the rows with a file's list; nothing is saved until OK.
+  void Import() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, QString::fromStdU16String(Translate("Import Connections")),
+        QString{}, FileFilter());
+    if (path.isEmpty())
+      return;
+    QFile file{path};
+    std::optional<std::vector<ConnectionDefinition>> definitions;
+    if (file.open(QIODevice::ReadOnly)) {
+      const QByteArray bytes = file.readAll();
+      definitions = ConnectionDefinitionsFromFileText(std::string_view{
+          bytes.constData(), static_cast<std::size_t>(bytes.size())});
+    }
+    if (!definitions) {
+      ShowProblem(u16format(Translate("{} is not a list of connections."),
+                            path.toStdU16String()));
+      return;
+    }
+    table_->setRowCount(0);
+    for (const ConnectionDefinition& definition : *definitions)
+      AddRow(definition);
+    table_->resizeColumnsToContents();
+    problem_->hide();
+  }
+
   void AddRow(const ConnectionDefinition& definition) {
     const int row = table_->rowCount();
     table_->insertRow(row);

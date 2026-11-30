@@ -93,6 +93,16 @@ struct ConnectionManagerContext {
   // repeats. The primary waits 5 s, then 30 s.
   std::vector<std::chrono::milliseconds> reconnect_delays_ = {
       std::chrono::seconds{5}, std::chrono::seconds{30}};
+
+  // Told when a connection that was signed in drops: its definition, why, and
+  // how long until it tries again (zero when it does not). The client writes
+  // one local event for it, as it does for the primary
+  // (docs/product/qt-client-multi-server.md, "Sign-in, status and identity").
+  // A sign-out the client asked for is not a drop. May be null.
+  std::function<void(const ConnectionDefinition&,
+                     const scada::Status&,
+                     std::chrono::milliseconds reconnect_in)>
+      on_dropped_;
 };
 
 // The client's connections besides the primary: it builds each one's services
@@ -123,8 +133,10 @@ class ConnectionManager : private ConnectionManagerContext {
   void SetDefinitions(std::vector<ConnectionDefinition> definitions);
 
   // Signs in every held connection that has not tried yet; completes when
-  // each first attempt has finished, whatever its result. A failed one keeps
-  // retrying on its own timer.
+  // each first attempt has finished, whatever its result. The passwords are
+  // asked for one connection after another, so two prompts never stack; the
+  // sign-ins then run concurrently, so a server that is slow to answer does
+  // not hold the others back. A failed one keeps retrying on its own timer.
   Awaitable<void> SignInPending();
 
   // Signs every connection out and unregisters it.
@@ -170,11 +182,16 @@ class ConnectionManager : private ConnectionManagerContext {
  private:
   struct Entry;
 
+  // Builds `entry`'s sign-in parameters once, asking for its password if it
+  // has a user; false when the operator cancelled the prompt.
+  Awaitable<bool> PrepareSignIn(std::shared_ptr<Entry> entry);
   Awaitable<void> SignIn(std::shared_ptr<Entry> entry);
   void OnSessionStateChanged(const std::shared_ptr<Entry>& entry,
                              bool connected,
                              const scada::Status& status);
-  void ScheduleReconnect(const std::shared_ptr<Entry>& entry);
+  // Starts `entry`'s retry timer; returns its delay, zero when there is none.
+  std::chrono::milliseconds ScheduleReconnect(
+      const std::shared_ptr<Entry>& entry);
 
   std::map<scada::ConnectionId, std::shared_ptr<Entry>> entries_;
   std::map<std::string, scada::ConnectionId> ids_;

@@ -1,5 +1,6 @@
 #include "services/connection_manager.h"
 
+#include "base/async_completion.h"
 #include "base/memory_settings_store.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
@@ -9,8 +10,11 @@
 #include <boost/json/parse.hpp>
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -81,6 +85,56 @@ class EmptyView final : public scada::ViewService {
   }
 };
 
+// A session that signs in -- once `release` completes, when it is given one --
+// and can be dropped from the server's side.
+class FakeSession final : public scada::SessionService {
+ public:
+  explicit FakeSession(std::optional<scada::base::AsyncCompletion> release)
+      : release_{std::move(release)} {}
+
+  // How many sign-ins have started, finished or not.
+  int sign_ins_started() const { return sign_ins_started_; }
+
+  // The server ends the session.
+  void Drop(scada::Status status) {
+    connected_ = false;
+    state_changed_(false, status);
+  }
+
+  scada::CoStatus ConnectStatus(scada::SessionConnectParams) override {
+    ++sign_ins_started_;
+    if (release_)
+      co_await release_->Wait();
+    connected_ = true;
+    co_return scada::StatusCode::Good;
+  }
+  Awaitable<void> Connect(scada::SessionConnectParams params) override {
+    (void)co_await ConnectStatus(std::move(params));
+  }
+  Awaitable<void> Reconnect() override { co_return; }
+  Awaitable<void> Disconnect() override { co_return; }
+  bool IsConnected(scada::Duration* ping_delay) const override {
+    if (ping_delay)
+      *ping_delay = scada::Duration::zero();
+    return connected_;
+  }
+  scada::NodeId GetUserId() const override { return {}; }
+  std::uint32_t GetAccessRights() const override { return 0; }
+  std::string GetHostName() const override { return {}; }
+  bool IsScada() const override { return false; }
+  boost::signals2::scoped_connection SubscribeSessionStateChanged(
+      const SessionStateChangedCallback& callback) override {
+    return state_changed_.connect(callback);
+  }
+  scada::SessionDebugger* GetSessionDebugger() override { return nullptr; }
+
+ private:
+  const std::optional<scada::base::AsyncCompletion> release_;
+  int sign_ins_started_ = 0;
+  bool connected_ = false;
+  boost::signals2::signal<void(bool, const scada::Status&)> state_changed_;
+};
+
 class ConnectionManagerTest : public testing::Test {
  protected:
   ConnectionManagerTest() {
@@ -94,18 +148,28 @@ class ConnectionManagerTest : public testing::Test {
           .executor_ = executor_,
           .namespace_table_ = table_,
           .routing_ = routing_,
-          // No backend: every connection is registered and stays signed out.
+          // No backend unless a test asks for sessions: every connection is
+          // registered and stays signed out.
           .create_services_ =
               [this](scada::ConnectionId id) -> std::optional<DataServices> {
             created_.push_back(id);
-            return std::nullopt;
+            if (!with_sessions_)
+              return std::nullopt;
+            auto session = std::make_shared<FakeSession>(release_);
+            sessions_[id] = session;
+            return DataServices{.session_service_ = session};
           },
           .ask_password_ = [this](const ConnectionDefinition& definition)
               -> Awaitable<std::optional<std::u16string>> {
             asked_.push_back(definition.user_name);
             co_return std::u16string{u"secret"};
           },
-          .reconnect_delays_ = {}});
+          .reconnect_delays_ = {},
+          .on_dropped_ =
+              [this](const ConnectionDefinition& definition,
+                     const scada::Status& status, std::chrono::milliseconds) {
+                dropped_.emplace_back(definition.display_name, status);
+              }});
     }
     return *manager_;
   }
@@ -124,6 +188,11 @@ class ConnectionManagerTest : public testing::Test {
   RoutingDataServices routing_{executor_, table_};
   std::vector<scada::ConnectionId> created_;
   std::vector<std::u16string> asked_;
+  // Whether connections get a FakeSession, and what their sign-ins wait for.
+  bool with_sessions_ = false;
+  std::optional<scada::base::AsyncCompletion> release_;
+  std::map<scada::ConnectionId, std::shared_ptr<FakeSession>> sessions_;
+  std::vector<std::pair<std::u16string, scada::Status>> dropped_;
   std::unique_ptr<ConnectionManager> manager_;
 };
 
@@ -195,6 +264,46 @@ TEST_F(ConnectionManagerTest, AServerNoDefinitionNamesStillGetsAnId) {
   old.server_uri = "urn:old";
   WaitAwaitable(executor_, manager().ConnectAll({old}));
   EXPECT_EQ(manager().FindByServerUri("urn:old"), reserved);
+}
+
+TEST_F(ConnectionManagerTest, ServersSignInConcurrently) {
+  // Neither server answers until released: one signed in after the other
+  // would have only the first one started.
+  with_sessions_ = true;
+  release_.emplace(executor_);
+  bool done = false;
+  CoSpawn(executor_, [&]() -> Awaitable<void> {
+    co_await manager().ConnectAll({PlantB(), PlantC()});
+    done = true;
+  });
+  Drain(executor_);
+  ASSERT_EQ(sessions_.size(), 2u);
+  for (const auto& [id, session] : sessions_)
+    EXPECT_EQ(session->sign_ins_started(), 1) << "connection " << id;
+  EXPECT_FALSE(done);
+
+  release_->Complete();
+  Drain(executor_);
+  EXPECT_TRUE(done);
+  for (const ConnectionManager::State& state : manager().states())
+    EXPECT_TRUE(state.connected) << state.definition.server_uri;
+  // The passwords were still asked for, and one at a time.
+  EXPECT_EQ(asked_, std::vector<std::u16string>{u"operator"});
+}
+
+TEST_F(ConnectionManagerTest, ADropIsReportedOnceAndASignOutIsNot) {
+  with_sessions_ = true;
+  WaitAwaitable(executor_, manager().ConnectAll({PlantB(), PlantC()}));
+  const scada::ConnectionId c = *manager().FindByServerUri("urn:plant-c");
+  sessions_.at(c)->Drop(scada::Status{scada::StatusCode::Bad_Timeout});
+  Drain(executor_);
+  ASSERT_EQ(dropped_.size(), 1u);
+  EXPECT_EQ(dropped_[0].first, u"Plant C");
+  EXPECT_EQ(dropped_[0].second.code(), scada::StatusCode::Bad_Timeout);
+
+  // Signing out is the client's own doing, not a drop.
+  WaitAwaitable(executor_, manager().DisconnectAll());
+  EXPECT_EQ(dropped_.size(), 1u);
 }
 
 }  // namespace

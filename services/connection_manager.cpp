@@ -1,5 +1,6 @@
 #include "services/connection_manager.h"
 
+#include "base/async_completion.h"
 #include "base/boost_log.h"
 #include "base/settings_store.h"
 #include "base/utf_convert.h"
@@ -235,8 +236,33 @@ Awaitable<void> ConnectionManager::SignInPending() {
     if (!entry->connected && !entry->params)
       pending.push_back(entry);
   }
-  for (const std::shared_ptr<Entry>& entry : pending)
-    co_await SignIn(entry);
+
+  // The prompts, one at a time: a modal dialog per server, never two at once.
+  std::vector<std::shared_ptr<Entry>> ready;
+  for (const std::shared_ptr<Entry>& entry : pending) {
+    if (co_await PrepareSignIn(entry))
+      ready.push_back(entry);
+  }
+  if (ready.empty())
+    co_return;
+
+  // The sign-ins, all at once: a server that takes its time to answer (or
+  // never does, until the transport gives up) delays only itself.
+  auto remaining = std::make_shared<std::size_t>(ready.size());
+  const scada::base::AsyncCompletion done{executor_};
+  for (const std::shared_ptr<Entry>& entry : ready) {
+    CoSpawn(executor_, [this, entry, remaining, done]() -> Awaitable<void> {
+      try {
+        co_await SignIn(entry);
+      } catch (...) {
+        // SignIn reports a failure as the entry's status; an exception here
+        // must still let the wait below finish.
+      }
+      if (--*remaining == 0)
+        done.Complete();
+    });
+  }
+  co_await done.Wait();
 }
 
 Awaitable<void> ConnectionManager::DisconnectAll() {
@@ -253,28 +279,34 @@ Awaitable<void> ConnectionManager::DisconnectAll() {
     state_changed_();
 }
 
-Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
-  if (!entry->params) {
-    std::u16string password;
-    if (!entry->definition.user_name.empty() && ask_password_) {
-      std::optional<std::u16string> asked =
-          co_await ask_password_(entry->definition);
-      if (!asked) {
-        entry->status = scada::Status{scada::StatusCode::Bad_UserAccessDenied};
-        state_changed_();
-        co_return;
-      }
-      password = std::move(*asked);
+Awaitable<bool> ConnectionManager::PrepareSignIn(std::shared_ptr<Entry> entry) {
+  if (entry->params)
+    co_return true;
+  std::u16string password;
+  if (!entry->definition.user_name.empty() && ask_password_) {
+    std::optional<std::u16string> asked =
+        co_await ask_password_(entry->definition);
+    if (!asked) {
+      entry->status = scada::Status{scada::StatusCode::Bad_UserAccessDenied};
+      state_changed_();
+      co_return false;
     }
-    entry->params = scada::SessionConnectParams{
-        .connection_string = entry->definition.endpoint,
-        .user_name = scada::LocalizedText{entry->definition.user_name},
-        .password = scada::LocalizedText{std::move(password)},
-        .security = security_settings_
-                        ? security_settings_(entry->definition)
-                        : scada::SessionSecuritySettings{
-                              .mode = entry->definition.security_mode}};
+    password = std::move(*asked);
   }
+  entry->params = scada::SessionConnectParams{
+      .connection_string = entry->definition.endpoint,
+      .user_name = scada::LocalizedText{entry->definition.user_name},
+      .password = scada::LocalizedText{std::move(password)},
+      .security = security_settings_
+                      ? security_settings_(entry->definition)
+                      : scada::SessionSecuritySettings{
+                            .mode = entry->definition.security_mode}};
+  co_return true;
+}
+
+Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
+  if (!co_await PrepareSignIn(entry))
+    co_return;
 
   // A failed first sign-in leaves a session that never opened; build the
   // services again rather than reuse it.
@@ -325,6 +357,7 @@ void ConnectionManager::OnSessionStateChanged(
     const std::shared_ptr<Entry>& entry,
     bool connected,
     const scada::Status& status) {
+  const bool was_connected = entry->connected;
   entry->connected = connected;
   if (connected) {
     entry->ever_connected = true;
@@ -335,14 +368,17 @@ void ConnectionManager::OnSessionStateChanged(
     entry->status = status.bad()
                         ? status
                         : scada::Status{scada::StatusCode::Bad_Disconnected};
-    ScheduleReconnect(entry);
+    const std::chrono::milliseconds delay = ScheduleReconnect(entry);
+    if (was_connected && on_dropped_)
+      on_dropped_(entry->definition, entry->status, delay);
   }
   state_changed_();
 }
 
-void ConnectionManager::ScheduleReconnect(const std::shared_ptr<Entry>& entry) {
+std::chrono::milliseconds ConnectionManager::ScheduleReconnect(
+    const std::shared_ptr<Entry>& entry) {
   if (reconnect_delays_.empty())
-    return;
+    return {};
   const auto delay =
       reconnect_delays_[std::min(entry->retry, reconnect_delays_.size() - 1)];
   ++entry->retry;
@@ -361,6 +397,7 @@ void ConnectionManager::ScheduleReconnect(const std::shared_ptr<Entry>& entry) {
           });
         }
       });
+  return delay;
 }
 
 std::vector<ConnectionManager::State> ConnectionManager::states() const {

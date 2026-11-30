@@ -109,5 +109,14 @@ Awaitable<void> RunE2eProfileSaveCheck(ClientApplication& app);
 // --test-display-menu-file; does nothing without it.
 Awaitable<void> RunE2eDisplayMenuCheck(ClientApplication& app,
                                        AnyExecutor executor);
+// The client's one alarm list across its servers, as an operator works it
+// (docs/product/qt-client-multi-server.md, "Events"): reports every event it
+// holds -- the server it came from (the connection id in the EventId's top
+// byte), whether it is acknowledged, its message -- and acknowledges each
+// unacknowledged one, again every few seconds while it stays so (a re-raised
+// condition carries a new EventId). Reports "done" once it holds
+// --test-alarms-count events, all acknowledged, "timeout" if it never does.
+// Does nothing without --test-alarms-file.
+Awaitable<void> RunE2eAlarmsCheck(ClientApplication& app, AnyExecutor executor);
 
 }  // namespace client

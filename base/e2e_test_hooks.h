@@ -42,5 +42,13 @@ size_t GetE2eDisplayMenuReadingCount();
 // quality (--test-display-menu-table-rows); 0, so it waits for none, when not
 // given or not a number.
 size_t GetE2eDisplayMenuTableRowCount();
+// Where the alarms check reports (--test-alarms-file): the events in the
+// client's one alarm list and whether each is acknowledged. Empty when the
+// check is not requested.
+std::filesystem::path GetE2eAlarmsReportPath();
+// How many events the alarms check waits to hold, all acknowledged, before it
+// reports done (--test-alarms-count); 1 when not given or not a positive
+// number.
+size_t GetE2eAlarmsCount();
 
 }  // namespace client

@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class DialogService;
@@ -15,6 +16,17 @@ class DialogService;
 // (docs/product/qt-client-multi-server.md, decision A).
 std::u16string ValidateConnectionDefinitions(
     const std::vector<ConnectionDefinition>& definitions);
+
+// The Connections list as the file the dialog exports, so a site configures it
+// once and copies it to each workstation (decision B): the JSON the settings
+// store keeps, indented.
+std::string ConnectionDefinitionsToFileText(
+    const std::vector<ConnectionDefinition>& definitions);
+
+// A file the dialog imports; nullopt when `text` is not a JSON array. Entries
+// that are not connections are skipped, as in the settings store.
+std::optional<std::vector<ConnectionDefinition>>
+ConnectionDefinitionsFromFileText(std::string_view text);
 
 // Shows the Connections dialog over `definitions`; resolves to the edited
 // list when accepted, nullopt when cancelled.

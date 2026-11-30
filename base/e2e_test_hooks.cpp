@@ -34,6 +34,8 @@ constexpr std::string_view kTestDisplayMenuReadingsOption =
     "test-display-menu-readings";
 constexpr std::string_view kTestDisplayMenuTableRowsOption =
     "test-display-menu-table-rows";
+constexpr std::string_view kTestAlarmsFileOption = "test-alarms-file";
+constexpr std::string_view kTestAlarmsCountOption = "test-alarms-count";
 
 std::atomic_bool& GetStatusReported() {
   static std::atomic_bool status_reported = false;
@@ -129,6 +131,20 @@ std::filesystem::path GetE2eDisplayMenuReportPath() {
 
 size_t GetE2eDisplayMenuReadingCount() {
   const std::string value = GetOptionValue(kTestDisplayMenuReadingsOption);
+  size_t count = 0;
+  const auto [end, error] =
+      std::from_chars(value.data(), value.data() + value.size(), count);
+  if (error != std::errc{} || end != value.data() + value.size() || count == 0)
+    return 1;
+  return count;
+}
+
+std::filesystem::path GetE2eAlarmsReportPath() {
+  return GetOptionPath(kTestAlarmsFileOption);
+}
+
+size_t GetE2eAlarmsCount() {
+  const std::string value = GetOptionValue(kTestAlarmsCountOption);
   size_t count = 0;
   const auto [end, error] =
       std::from_chars(value.data(), value.data() + value.size(), count);

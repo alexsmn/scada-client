@@ -537,8 +537,10 @@ class GuiClient {
   // `connections` is the Connections list (services/connection_manager.h)
   // the client reads at sign-in, `also_trusted` the certificates of the
   // servers it names, `readings` how many of the schematic's bindings the
-  // Display menu check waits to read, and `table_rows` how many rows of the
-  // Table views the client restored it waits to read.
+  // Display menu check waits to read, `table_rows` how many rows of the
+  // Table views the client restored it waits to read, and `alarms`, when not
+  // zero, how many events its alarms check waits to hold and acknowledge
+  // (--test-alarms-file; read with alarms()).
   GuiClient(const std::filesystem::path& workdir,
             const std::filesystem::path& data_dir,
             const std::string& opcua_host,
@@ -547,9 +549,11 @@ class GuiClient {
             boost::json::array connections = {},
             const std::vector<std::filesystem::path>& also_trusted = {},
             size_t readings = 1,
-            size_t table_rows = 0)
+            size_t table_rows = 0,
+            size_t alarms = 0)
       : workdir_{workdir},
         report_file_{workdir / "display-menu.txt"},
+        alarms_file_{workdir / "alarms.txt"},
         status_file_{workdir / "client-status.txt"} {
     std::filesystem::create_directories(workdir_ / "ClientProcess");
     std::filesystem::create_directories(workdir_ / "ClientPki" / "trusted");
@@ -582,18 +586,22 @@ class GuiClient {
         << boost::json::serialize(settings);
 
     const std::filesystem::path exe{SCADA_E2E_CLIENT_EXE};
+    std::vector<std::string> args = {
+        "--test-settings-file=" + (workdir_ / "client-settings.json").string(),
+        "--test-status-file=" + status_file_.string(),
+        "--test-log-dir=" + (workdir_ / "ClientLogs").string(),
+        "--test-data-dir=" + data_dir.string(),
+        "--test-display-menu-file=" + report_file_.string(),
+        "--test-display-menu-readings=" + std::to_string(readings),
+        "--test-display-menu-table-rows=" + std::to_string(table_rows)};
+    if (alarms != 0) {
+      args.push_back("--test-alarms-file=" + alarms_file_.string());
+      args.push_back("--test-alarms-count=" + std::to_string(alarms));
+    }
     // SCADA_DISPLAY_RUNTIME, set by the fixture, is inherited.
-    LaunchProcess(
-        exe,
-        {"--test-settings-file=" + (workdir_ / "client-settings.json").string(),
-         "--test-status-file=" + status_file_.string(),
-         "--test-log-dir=" + (workdir_ / "ClientLogs").string(),
-         "--test-data-dir=" + data_dir.string(),
-         "--test-display-menu-file=" + report_file_.string(),
-         "--test-display-menu-readings=" + std::to_string(readings),
-         "--test-display-menu-table-rows=" + std::to_string(table_rows)},
-        exe.parent_path(), job_, child_, {{"QT_QPA_PLATFORM", "offscreen"}},
-        workdir_ / "ClientProcess");
+    LaunchProcess(exe, args, exe.parent_path(), job_, child_,
+                  {{"QT_QPA_PLATFORM", "offscreen"}},
+                  workdir_ / "ClientProcess");
   }
 
   ~GuiClient() {
@@ -617,6 +625,12 @@ class GuiClient {
 
   std::string status() const { return ReadTextFile(status_file_); }
 
+  // The alarms check's latest report: "running", "done" or "timeout", then
+  // one `event<TAB>server<TAB>acked|unacked<TAB>message` line per event.
+  std::string alarms() const { return ReadTextFile(alarms_file_); }
+
+  bool running() const { return child_.IsRunning(); }
+
   // The last `max_chars` of everything the client logged and printed.
   std::string LogTail(size_t max_chars) const {
     std::string text;
@@ -636,6 +650,7 @@ class GuiClient {
  private:
   const std::filesystem::path workdir_;
   const std::filesystem::path report_file_;
+  const std::filesystem::path alarms_file_;
   const std::filesystem::path status_file_;
   JobObject job_;
   ChildProcess child_;
@@ -1917,6 +1932,112 @@ TEST_F(ForeignDisplayE2eTest, ThreeServersOneDisplayAndOneTable) {
   if (HasFailure())
     proxy->PreserveWorkspace();
   proxy->Terminate();
+}
+
+// The end check's alarm half in client_qt itself
+// (docs/product/qt-client-multi-server.md, "What ends this plan"): signed in
+// to one open62541 server, with a second one that publishes the same
+// namespaces as a connection of its own, the client's one alarm list holds an
+// alarm from each, and acknowledging each reaches its own server. The
+// in-process TwoServersAlarmsJoinOneListEachAckedOnItsOwn proves the parts;
+// this proves EventModule builds the second server's fetcher once that
+// connection is signed in and asked what kind of server it is.
+TEST_F(ForeignDisplayE2eTest, TheClientAcknowledgesEachServersAlarmOnItsOwn) {
+  std::filesystem::create_directories(workdir_ / "server-b");
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server", workdir_ / "alarm-a"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b",
+                  workdir_ / "alarm-b"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+
+  // No display: the Display menu check finds no file and the alarms check
+  // runs after it.
+  const std::filesystem::path data_dir = workdir_ / "client-data";
+  std::filesystem::create_directories(data_dir);
+  const std::string host =
+      a.endpoint_url().substr(std::string_view{"opc.tcp://"}.size());
+  GuiClient client{
+      workdir_ / "client",
+      data_dir,
+      host,
+      /*user=*/"",
+      a.certificate_pem(),
+      boost::json::array{boost::json::object{{"name", "Plant B"},
+                                             {"server_uri", "urn:e2e:plant-b"},
+                                             {"endpoint", b.endpoint_url()},
+                                             {"security", "sign-and-encrypt"},
+                                             {"user", ""}}},
+      {b.certificate_pem()},
+      /*readings=*/1,
+      /*table_rows=*/0,
+      /*alarms=*/2};
+  const auto context = [&] {
+    return "client status '" + client.status() + "'; alarms:\n" +
+           client.alarms() + "\nclient log tail:\n" + client.LogTail(6000);
+  };
+
+  // The server each message's event came from, per the report; nullopt
+  // while the client does not hold it.
+  const auto server_of =
+      [&](std::string_view message) -> std::optional<std::string> {
+    std::istringstream lines{client.alarms()};
+    for (std::string line; std::getline(lines, line);) {
+      std::vector<std::string> fields;
+      std::istringstream input{line};
+      for (std::string field; std::getline(input, field, '\t');)
+        fields.push_back(field);
+      if (fields.size() == 4 && fields[0] == "event" && fields[3] == message)
+        return fields[1];
+    }
+    return std::nullopt;
+  };
+
+  // Raised until the client holds it, as the in-process case does: a fetcher
+  // that subscribed after a raise never sees it (no ConditionRefresh). Paced,
+  // since every raise gives the condition a new EventId.
+  const auto paced = [](std::chrono::steady_clock::time_point& last) {
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last < 3s)
+      return false;
+    last = now;
+    return true;
+  };
+  std::chrono::steady_clock::time_point a_raised{}, b_raised{};
+  ASSERT_TRUE(WaitUntil(
+      [&] {
+        if (!client.running())
+          return true;
+        if (!server_of("alarm on A") && paced(a_raised))
+          a.RaiseAlarm("alarm on A");
+        if (!server_of("alarm on B") && paced(b_raised))
+          b.RaiseAlarm("alarm on B");
+        return server_of("alarm on A") && server_of("alarm on B");
+      },
+      Timeout(120s)))
+      << context();
+  ASSERT_TRUE(client.running()) << context();
+  // No assertion on the ids' top byte: a foreign server's EventId is opaque
+  // bytes, so the primary's untagged id has any top byte, and B's tag is XORed
+  // into bytes just as arbitrary. Which server applies each acknowledgement is
+  // the observable proof of the routing.
+
+  // The client acknowledges each; each server applies its own.
+  EXPECT_TRUE(WaitUntil(
+      [&] {
+        return !client.running() ||
+               (a.AcknowledgementCount() >= 1 && b.AcknowledgementCount() >= 1);
+      },
+      Timeout(60s)))
+      << "A acknowledged " << a.AcknowledgementCount() << ", B "
+      << b.AcknowledgementCount() << "; " << context();
+  ASSERT_TRUE(client.running()) << "the client exited; " << context();
+  EXPECT_GE(a.AcknowledgementCount(), 1) << context();
+  EXPECT_GE(b.AcknowledgementCount(), 1) << context();
+  EXPECT_TRUE(WaitUntil([&] { return client.alarms().starts_with("done\n"); },
+                        Timeout(60s)))
+      << context();
 }
 
 }  // namespace

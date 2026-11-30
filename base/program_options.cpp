@@ -69,6 +69,12 @@ void InitProgramOptions(int argc, char* argv[]) {
       "test-display-menu-table-rows", po::value<std::string>(),
       "E2E-only: how many rows of the open Table views the Display menu "
       "check also waits to read with good quality (default 0)")(
+      "test-alarms-file", po::value<std::string>(),
+      "E2E-only alarms report file: lists the events in the alarm list and "
+      "acknowledges each one")(
+      "test-alarms-count", po::value<std::string>(),
+      "E2E-only: how many events the alarms check waits to hold, all "
+      "acknowledged, before it reports done (default 1)")(
       "test-data-dir", po::value<std::string>(),
       "E2E-only client data directory. Overrides the per-user profile and "
       "file-cache location so a run cannot read or write the developer's own "

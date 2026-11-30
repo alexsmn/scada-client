@@ -16,6 +16,7 @@
 #include "controller/command_handler.h"
 #include "controller/window_info.h"
 #include "display_view/qt/display_widget.h"
+#include "events/node_event_provider.h"
 #include "export/csv/csv_export_util.h"
 #include "main_window/main_menu/main_menu_model.h"
 #include "main_window/main_window.h"
@@ -42,6 +43,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -1084,6 +1086,71 @@ Awaitable<void> RunE2eProfileSaveCheck(ClientApplication& app) {
   auto status = co_await app.SaveProfileToServer(std::move(target_user_id));
   WriteProfileSaveReport(report_path, scada::IsGood(status.code()), status,
                          added_page.id, added_page.title);
+}
+
+Awaitable<void> RunE2eAlarmsCheck(ClientApplication& app,
+                                  AnyExecutor executor) {
+  const std::filesystem::path report_path = GetE2eAlarmsReportPath();
+  if (report_path.empty())
+    co_return;
+  const size_t wanted = GetE2eAlarmsCount();
+
+  // The test raises each server's alarm until the report shows it, so the
+  // whole exchange takes a few raise-and-subscribe rounds on a loaded host.
+  constexpr std::chrono::milliseconds kTimeout = 120s;
+  constexpr std::chrono::milliseconds kPollInterval = 200ms;
+  constexpr std::chrono::milliseconds kReacknowledgeAfter = 3s;
+
+  const auto deadline = std::chrono::steady_clock::now() + kTimeout;
+  std::map<scada::EventId, std::chrono::steady_clock::time_point> acked_at;
+  for (;;) {
+    const auto now = std::chrono::steady_clock::now();
+    NodeEventProvider& events = app.node_event_provider();
+    std::string lines;
+    size_t held = 0;
+    size_t unacked = 0;
+    std::vector<scada::EventId> to_acknowledge;
+    for (const auto& [id, event] : events.current_events()) {
+      ++held;
+      if (!event.acked) {
+        ++unacked;
+        auto [it, inserted] = acked_at.try_emplace(id);
+        if (inserted || now - it->second >= kReacknowledgeAfter) {
+          it->second = now;
+          to_acknowledge.push_back(id);
+        }
+      }
+      // The top byte, for diagnosis only: EventModule XORs another server's
+      // connection id into it, but the primary's ids are untagged and a
+      // foreign server's are opaque, so it names no server on its own.
+      lines += "event\t" + std::to_string(id >> 56) + "\t" +
+               (event.acked ? "acked" : "unacked") + "\t" +
+               UtfConvert<char>(event.message.text) + "\n";
+    }
+    // Acknowledged after the walk: an acknowledgement may change the list.
+    for (const scada::EventId id : to_acknowledge)
+      events.AcknowledgeEvent(id);
+
+    const bool done = held >= wanted && unacked == 0;
+    const bool timed_out = now >= deadline;
+    // Written whole and renamed, so the test never reads half a report.
+    const std::filesystem::path scratch = report_path.string() + ".tmp";
+    {
+      std::ofstream out{scratch, std::ios::trunc};
+      out << (done        ? "done"
+              : timed_out ? "timeout"
+                          : "running")
+          << "\n"
+          << lines;
+    }
+    std::error_code error;
+    std::filesystem::rename(scratch, report_path, error);
+    // A rename can fail while the test has the report open (Windows); a
+    // "done" that did not land is written again on the next pass.
+    if ((done && !error) || timed_out)
+      co_return;
+    co_await Delay(executor, kPollInterval);
+  }
 }
 
 Awaitable<void> RunE2eDisplayMenuCheck(ClientApplication& app,

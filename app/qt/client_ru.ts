@@ -678,6 +678,34 @@
         <translation>URI сервера {} задан у двух подключений.</translation>
     </message>
     <message>
+        <source>Export...</source>
+        <translation>Экспорт...</translation>
+    </message>
+    <message>
+        <source>Import...</source>
+        <translation>Импорт...</translation>
+    </message>
+    <message>
+        <source>Export Connections</source>
+        <translation>Экспорт подключений</translation>
+    </message>
+    <message>
+        <source>Import Connections</source>
+        <translation>Импорт подключений</translation>
+    </message>
+    <message>
+        <source>Connection lists (*.json)</source>
+        <translation>Списки подключений (*.json)</translation>
+    </message>
+    <message>
+        <source>Cannot write {}.</source>
+        <translation>Не удалось записать {}.</translation>
+    </message>
+    <message>
+        <source>{} is not a list of connections.</source>
+        <translation>{} не является списком подключений.</translation>
+    </message>
+    <message>
         <source>Password for {} on {}:</source>
         <translation>Пароль пользователя {} на сервере {}:</translation>
     </message>

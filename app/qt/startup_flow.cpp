@@ -25,6 +25,7 @@ Awaitable<void> RunQtStartupFlowAsync(QtStartupFlowContext context) {
     co_await context.run_historical_timed_data_check();
     co_await context.run_profile_save_check();
     co_await context.run_display_menu_check();
+    co_await context.run_alarms_check();
 
     co_await context.run_application();
   } catch (...) {
