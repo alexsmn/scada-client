@@ -824,8 +824,9 @@ def main() -> int:
     # monorepo root and an export's parent), and its paths carry `//aui/` for
     # the same reason the shared roots below carry `//`.
     walked = [(client_dir, "")]
-    if (client_dir.parent / "aui").is_dir():
-        walked.append((client_dir.parent / "aui", "//aui/"))
+    aui_dir = client_dir.resolve().parent / "aui"
+    if aui_dir.is_dir():
+        walked.append((aui_dir, "//aui/"))
     for walk_root, prefix in walked:
         for path in sorted(walk_root.rglob("*")):
             if path.suffix not in (".cpp", ".h") or is_excluded(path, walk_root):

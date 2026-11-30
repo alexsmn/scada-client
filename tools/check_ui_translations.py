@@ -244,10 +244,10 @@ def source_roots(client_dir):
     the monorepo and in an export alike. Its words still ship in the client's
     catalog, so the rules must keep reading it.
     """
-    roots = [client_dir]
-    if (client_dir.parent / "aui").is_dir():
-        roots.append(client_dir.parent / "aui")
-    return roots
+    # Resolved first: ctest passes `--client-dir=<client>/tools/..`, whose
+    # lexical `.parent` is `tools/`, not the client's parent.
+    aui = client_dir.resolve().parent / "aui"
+    return [client_dir, aui] if aui.is_dir() else [client_dir]
 
 
 def shown_path(path, client_dir):
@@ -255,7 +255,7 @@ def shown_path(path, client_dir):
     try:
         return path.relative_to(client_dir).as_posix()
     except ValueError:
-        return "//" + path.relative_to(client_dir.parent).as_posix()
+        return "//" + path.relative_to(client_dir.resolve().parent).as_posix()
 
 
 def literal_text(argument):

@@ -119,10 +119,10 @@ def source_roots(client_dir: pathlib.Path):
     ships (aui/qt/item_delegate.cpp), so this walk covered it; it is a
     sibling now, in the monorepo and in an export alike.
     """
-    roots = [client_dir]
-    if (client_dir.parent / "aui").is_dir():
-        roots.append(client_dir.parent / "aui")
-    return roots
+    # Resolved first: ctest passes `--client-dir=<client>/tools/..`, whose
+    # lexical `.parent` is `tools/`, not the client's parent.
+    aui = client_dir.resolve().parent / "aui"
+    return [client_dir, aui] if aui.is_dir() else [client_dir]
 
 
 def shown_path(path: pathlib.Path, client_dir: pathlib.Path) -> str:
@@ -130,7 +130,7 @@ def shown_path(path: pathlib.Path, client_dir: pathlib.Path) -> str:
     try:
         return path.relative_to(client_dir).as_posix()
     except ValueError:
-        return "//" + path.relative_to(client_dir.parent).as_posix()
+        return "//" + path.relative_to(client_dir.resolve().parent).as_posix()
 
 
 def iter_sources(client_dir: pathlib.Path):
