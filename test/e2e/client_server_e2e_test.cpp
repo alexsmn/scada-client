@@ -369,19 +369,23 @@ class ProxyOpcUaSession {
   // matches every stored event regardless of type or ack state.
   scada::StatusOr<scada::HistoryReadEventsResult> ReadEventHistory(
       scada::Time from,
-      scada::Time to) {
-    return Run([this, from, to] {
+      scada::Time to,
+      scada::EventFilter filter = {}) {
+    return Run([this, from, to, &filter] {
       return services_.history_service_->HistoryReadEvents(
           scada::ServiceContext{}, scada::NodeId{scada::id::Server}, from, to,
-          scada::EventFilter{});
+          filter);
     });
   }
 
-  // Subscribes to the Server object's audit events. Received events
-  // accumulate in received_events() while PumpUntil runs this session's I/O.
-  // The process tree stays out: a burst of device events would push an audit
-  // event out of the item's queue before a Publish collects it.
-  scada::Status SubscribeServerEvents() {
+  // Subscribes to the Server object's events that pass `filter` — by default
+  // its audit events. Received events accumulate in received_events() while
+  // PumpUntil runs this session's I/O. The audit default keeps the process tree
+  // out: a burst of device events would push an audit event out of the item's
+  // queue before a Publish collects it.
+  scada::Status SubscribeServerEvents(
+      scada::EventFilter filter = scada::EventFilter{
+          .of_type = {scada::id::AuditEventType}}) {
     event_pump_ = std::make_unique<scada::MonitoredItemSubscriptionPump>(
         io_.get_executor(), *services_.monitored_item_service_,
         scada::MonitoredItemSubscriptionOptions{},
@@ -401,15 +405,14 @@ class ProxyOpcUaSession {
         [](scada::Status) {});
     if (scada::Status status = event_pump_->Start(); !status)
       return status;
-    const std::vector<scada::MonitoredItemCreateResult> results = Run([this] {
-      return event_pump_->AddItems({scada::MonitoredItemCreateRequest{
-          .item_to_monitor = {scada::NodeId{scada::id::Server},
-                              scada::AttributeId::EventNotifier},
-          .parameters = {.filter =
-                             scada::EventFilter{
-                                 .of_type = {scada::id::AuditEventType}}},
-          .client_handle = 1}});
-    });
+    const std::vector<scada::MonitoredItemCreateResult> results =
+        Run([this, &filter] {
+          return event_pump_->AddItems({scada::MonitoredItemCreateRequest{
+              .item_to_monitor = {scada::NodeId{scada::id::Server},
+                                  scada::AttributeId::EventNotifier},
+              .parameters = {.filter = filter},
+              .client_handle = 1}});
+        });
     return results.empty() ? scada::Status{scada::StatusCode::Bad}
                            : results.front().status;
   }
@@ -1435,6 +1438,243 @@ TEST_P(ClientServerE2eTest, Events_AuditTrailReachesOnlyTheSecurityAdmin) {
       << "the operator read events the administrator cannot";
 }
 
+// The analog item TIT.3 (`AnalogItemType` row 3 of the fixture, namespace TIT
+// = 2 in common/model/nodesets/namespaces.csv) and DataItemType_WriteManual
+// (common/model/nodesets/extra_node_ids.csv), literals for kFileSystemRoot's
+// reason. TIT.3 has no input channel, so manual input is its only source.
+const scada::NodeId kLimitAlarmItem{3, 2};
+const scada::NodeId kWriteManualMethod{230, 7};
+// The Hi limit the test gives TIT.3, and a value on each side of it.
+constexpr double kLimitHi = 50.0;
+constexpr double kNormalValue = 10.0;
+constexpr double kHiValue = 80.0;
+
+// The notifications of `condition_id` among `events`.
+std::vector<scada::Event> ConditionNotifications(
+    std::span<const scada::Event> events,
+    const scada::NodeId& condition_id) {
+  std::vector<scada::Event> notifications;
+  for (const scada::Event& event : events) {
+    if (event.condition_id == condition_id)
+      notifications.push_back(event);
+  }
+  return notifications;
+}
+
+// "id=… active=… acked=…" per notification, for failure messages.
+std::string DescribeNotifications(std::span<const scada::Event> events) {
+  std::ostringstream description;
+  for (const scada::Event& event : events) {
+    description << "{id=" << event.event_id << " active=" << event.active
+                << " acked=" << event.acked << "} ";
+  }
+  return events.empty() ? "nothing" : description.str();
+}
+
+// Whether an edge's events reach the historian's archive. They do not yet:
+// edges link no history module (ADR 0002) and the historian archives only the
+// events of its own router, so nothing collects a limit alarm an edge raises
+// (ADR 0004 known gap 3; backlog 1202). Events_LimitAlarmThroughProxy checks
+// the archive half of the alarm's life once this is true.
+constexpr bool kEdgeEventsReachTheArchive = false;
+
+// A limit alarm through its ISA-18.2 states, across real tiers (backlog 1150):
+// an analog item crosses its Hi limit and comes back. Live, the proxy forwards
+// the edge's two Condition notifications with their ConditionId and
+// ActiveState (OPC UA Part 9 §5.8.2 AlarmConditionType,
+// https://reference.opcfoundation.org/Core/Part9/v105/docs/5.8.2). From the
+// archive, the proxy's HistoryReadEvents(UNACKED|RETAINED) — the read a
+// client's alarm list makes on connect — keeps the activation while it stands
+// although acknowledged, keeps the unacknowledged return to normal, and drops
+// the Condition once both are acknowledged: Part 9's Retain (Part 9 §5.5.2
+// ConditionType,
+// https://reference.opcfoundation.org/Core/Part9/v105/docs/5.5.2;
+// docs/server/events-opcua-alignment.md §6.1).
+TEST_P(ClientServerE2eTest, Events_LimitAlarmThroughProxy) {
+  if (Topology() != ServerTopology::Cluster || Protocol() != E2eProtocol::OpcUa)
+    GTEST_SKIP() << "the Condition crosses an edge and the proxy, which only "
+                    "the Cluster topology has; the direct-session check runs "
+                    "once, under OpcUa";
+  if (UsesExternalServer())
+    GTEST_SKIP() << "the limit is seeded into the configuration the suite "
+                    "launches the cluster with";
+
+  const scada::Time window_start = scada::Now() - std::chrono::minutes(1);
+  AddConfigurationSql("UPDATE AnalogItemType SET LimitHi=" +
+                      std::to_string(kLimitHi) + " WHERE ID=3;");
+  EnableSingleOwnerItems();
+  StartServer();
+
+  ProxyOpcUaSession session;
+  ASSERT_TRUE(session.Connect(opcua_port_));
+  // The process event stream with the Condition fields, as the Qt client's
+  // event journal subscribes to it (EventFilter::Fields::kScadaWithConditions).
+  ASSERT_TRUE(session.SubscribeServerEvents(scada::EventFilter{
+      .of_type = {scada::id::SystemEventType},
+      .fields = scada::EventFilter::Fields::kScadaWithConditions}));
+  ProxyOpcUaSession::PumpUntil({&session}, std::chrono::seconds{2},
+                               [] { return false; });
+
+  // Writes TIT.3 the way the Qt client's manual input does (WriteModel). The
+  // proxy's link to the edges comes up after its listener, so a write may need
+  // retrying.
+  const auto write_manual = [&](double value) {
+    scada::Status status{scada::StatusCode::Bad};
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds{20};
+    while (std::chrono::steady_clock::now() < deadline) {
+      status = session.Call(kLimitAlarmItem, kWriteManualMethod,
+                            {scada::Variant{value}, scada::Variant{false}});
+      if (status)
+        break;
+      std::this_thread::sleep_for(std::chrono::milliseconds{250});
+    }
+    return status;
+  };
+  // Pumps the live subscription until a notification of TIT.3 with ActiveState
+  // `active` has arrived.
+  const auto await_live = [&](bool active) {
+    return ProxyOpcUaSession::PumpUntil(
+        {&session}, std::chrono::seconds{30}, [&] {
+          return std::ranges::any_of(
+              ConditionNotifications(session.received_events(),
+                                     kLimitAlarmItem),
+              [active](const scada::Event& event) {
+                return event.active == active;
+              });
+        });
+  };
+
+  // --- Live -----------------------------------------------------------------
+  // A first value inside the band, so the crossing below is a change from a
+  // known state rather than the item's first value, which raises nothing.
+  ASSERT_TRUE(write_manual(kNormalValue))
+      << "WriteManual on TIT.3 through the proxy failed";
+  ASSERT_TRUE(write_manual(kHiValue));
+  ASSERT_TRUE(await_live(/*active=*/true))
+      << "the proxy never forwarded TIT.3's activation; of all it forwarded ("
+      << DescribeEventTypes(session.received_events()) << "), TIT.3's were "
+      << DescribeNotifications(ConditionNotifications(session.received_events(),
+                                                      kLimitAlarmItem));
+  ASSERT_TRUE(write_manual(kNormalValue));
+  ASSERT_TRUE(await_live(/*active=*/false))
+      << "the proxy never forwarded TIT.3's return to normal; it forwarded "
+      << DescribeNotifications(ConditionNotifications(session.received_events(),
+                                                      kLimitAlarmItem));
+  for (const scada::Event& event :
+       ConditionNotifications(session.received_events(), kLimitAlarmItem)) {
+    EXPECT_NE(event.event_id, 0u) << "a forwarded notification has no EventId";
+    EXPECT_FALSE(event.acked);
+  }
+
+  // --- Archive --------------------------------------------------------------
+  if (!kEdgeEventsReachTheArchive)
+    GTEST_SKIP() << "an edge's events do not reach the historian yet "
+                    "(backlog 1202), so the retained read has nothing of "
+                    "TIT.3's to return";
+
+  const scada::EventFilter retained_filter{
+      .types = scada::EventFilter::UNACKED | scada::EventFilter::RETAINED};
+  std::vector<scada::Event> retained;
+  // Re-reads TIT.3's notifications in the proxy's retained read until
+  // `done(retained)` holds; false on the timeout. The proxy's forwarding and
+  // the historian's write batching are asynchronous.
+  const auto poll_retained =
+      [&](const std::function<bool(std::span<const scada::Event>)>& done) {
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds{30};
+        for (;;) {
+          const scada::StatusOr<scada::HistoryReadEventsResult> result =
+              session.ReadEventHistory(window_start,
+                                       scada::Now() + std::chrono::minutes(1),
+                                       retained_filter);
+          retained = result.ok() ? ConditionNotifications(result->events,
+                                                          kLimitAlarmItem)
+                                 : std::vector<scada::Event>{};
+          if (done(retained))
+            return true;
+          if (std::chrono::steady_clock::now() >= deadline)
+            return false;
+          std::this_thread::sleep_for(std::chrono::milliseconds{500});
+        }
+      };
+  // Acknowledges one notification the way the Qt client does against our own
+  // server (EventAckQueue): the Server object's Acknowledge with the EventIds.
+  const auto acknowledge = [&](scada::EventId event_id) {
+    return session.Call(
+        scada::NodeId{scada::id::Server},
+        scada::NodeId{scada::id::AcknowledgeableConditionType_Acknowledge},
+        {scada::Variant{std::vector<scada::EventId>{event_id}},
+         scada::Variant{scada::Now()}});
+  };
+  const auto is_active_unacked = [](const scada::Event& event) {
+    return event.active && !event.acked;
+  };
+  const auto is_return_unacked = [](const scada::Event& event) {
+    return !event.active && !event.acked;
+  };
+
+  // Settle the live phase's crossing: both of its notifications are
+  // unacknowledged, so both are retained until acknowledged.
+  ASSERT_TRUE(poll_retained([&](std::span<const scada::Event> events) {
+    return std::ranges::any_of(events, is_active_unacked) &&
+           std::ranges::any_of(events, is_return_unacked);
+  })) << "the retained read never returned the live phase's two "
+         "notifications; it returned "
+      << DescribeNotifications(retained);
+  for (const scada::Event& event : std::vector<scada::Event>{retained})
+    ASSERT_TRUE(acknowledge(event.event_id));
+  ASSERT_TRUE(poll_retained([](std::span<const scada::Event> events) {
+    return events.empty();
+  })) << "TIT.3 stayed retained after both notifications were acknowledged: "
+      << DescribeNotifications(retained);
+
+  // Unacknowledged and active.
+  ASSERT_TRUE(write_manual(kHiValue));
+  ASSERT_TRUE(poll_retained([&](std::span<const scada::Event> events) {
+    return std::ranges::any_of(events, is_active_unacked);
+  })) << "the retained read never returned TIT.3's activation; it returned "
+      << DescribeNotifications(retained);
+  const scada::EventId activation_id =
+      std::ranges::find_if(retained, is_active_unacked)->event_id;
+
+  // Acknowledged and still active: retained.
+  ASSERT_TRUE(acknowledge(activation_id));
+  EXPECT_TRUE(poll_retained([&](std::span<const scada::Event> events) {
+    return std::ranges::any_of(events, [&](const scada::Event& event) {
+      return event.event_id == activation_id && event.acked;
+    });
+  })) << "an acknowledged alarm that still stands left the retained read, or "
+         "its acknowledgement never reached the archive; it returned "
+      << DescribeNotifications(retained);
+
+  // Returned to normal, unacknowledged: the return is retained, and the
+  // acknowledged activation it supersedes is not.
+  ASSERT_TRUE(write_manual(kNormalValue));
+  ASSERT_TRUE(poll_retained([&](std::span<const scada::Event> events) {
+    return std::ranges::any_of(events, is_return_unacked);
+  })) << "the retained read never returned TIT.3's return to normal; it "
+         "returned "
+      << DescribeNotifications(retained);
+  EXPECT_FALSE(std::ranges::any_of(retained,
+                                   [&](const scada::Event& event) {
+                                     return event.event_id == activation_id;
+                                   }))
+      << "the acknowledged activation stayed retained after the return to "
+         "normal: "
+      << DescribeNotifications(retained);
+  const scada::EventId return_id =
+      std::ranges::find_if(retained, is_return_unacked)->event_id;
+
+  // Acknowledged and returned to normal: the Condition leaves the read.
+  ASSERT_TRUE(acknowledge(return_id));
+  EXPECT_TRUE(poll_retained([](std::span<const scada::Event> events) {
+    return events.empty();
+  })) << "TIT.3 stayed in the retained read after its return to normal was "
+         "acknowledged: "
+      << DescribeNotifications(retained);
+}
+
 TEST_P(ClientServerE2eTest, Connect_Success) {
   WriteClientSettings(/*password=*/"");
   StartServer();
@@ -1802,9 +2042,10 @@ TEST_P(ClientServerE2eTest, ProfileLoad_ReadsTheServerCopyOnNextSignIn) {
   //
   // So this test names NO target user: both runs save to, and the second reads
   // from, whatever account the session itself says it signed in as. With an
-  // explicit `--test-profile-save-user-id` (as ProfileSave_PersistsPagesOnServer
-  // passes) the save succeeds over OPC UA even when the session has no user,
-  // which is how that test stayed green over a feature that did not work.
+  // explicit `--test-profile-save-user-id` (as
+  // ProfileSave_PersistsPagesOnServer passes) the save succeeds over OPC UA
+  // even when the session has no user, which is how that test stayed green over
+  // a feature that did not work.
 
   // Backlog 743. This was skipped while the client read `<user>!ProfileJson`:
   // `SaveProfile` stores the profile on the account's UserExtensionType row,
@@ -1815,8 +2056,8 @@ TEST_P(ClientServerE2eTest, ProfileLoad_ReadsTheServerCopyOnNextSignIn) {
 
   constexpr int kGuestUserId = 12;
   constexpr std::string_view kSavedPageTitle = "E2E Server Profile Page";
-  const std::vector<std::string> client_args{
-      "--test-profile-save-file=" + profile_save_file_.string()};
+  const std::vector<std::string> client_args{"--test-profile-save-file=" +
+                                             profile_save_file_.string()};
 
   WriteClientSettings(/*password=*/"", /*user=*/"guest");
   StartServer();

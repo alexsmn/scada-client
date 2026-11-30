@@ -522,6 +522,14 @@ void ClientServerE2eTest::EnableSimulatedHistory() {
   historize_simulated_item_ = true;
 }
 
+void ClientServerE2eTest::AddConfigurationSql(std::string_view sql) {
+  extra_config_sql_ += sql;
+}
+
+void ClientServerE2eTest::EnableSingleOwnerItems() {
+  single_owner_items_ = true;
+}
+
 void ClientServerE2eTest::StartServer() {
   if (const auto* target = GetExternalServerTarget()) {
     // Nothing to launch — assert instead that the deployment's client-facing
@@ -548,6 +556,10 @@ void ClientServerE2eTest::StartServer() {
   if (historize_simulated_item_) {
     ExecuteConfigurationSql(MakeServerContext(), workspace_.path(),
                             std::string{kHistorizeSimulatedItemSql});
+  }
+  if (!extra_config_sql_.empty()) {
+    ExecuteConfigurationSql(MakeServerContext(), workspace_.path(),
+                            extra_config_sql_);
   }
 
   LaunchProcess(GetServerExePath(),
@@ -588,6 +600,8 @@ void ClientServerE2eTest::StartCluster() {
                       "opc.tcp://127.0.0.1:" + std::to_string(opcua_port_),
                   .historize_simulated_item = historize_simulated_item_,
                   .otlp_endpoint = GetOtlpEndpoint(),
+                  .single_owner = single_owner_items_,
+                  .extra_config_sql = extra_config_sql_,
               }));
   config_tier_ = cluster_->Tier(ClusterTier::kConfig);
   filesystem_tier_ = cluster_->Tier(ClusterTier::kFilesystem);

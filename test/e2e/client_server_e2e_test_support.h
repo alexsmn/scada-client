@@ -144,6 +144,16 @@ class ClientServerE2eTest : public ::testing::TestWithParam<E2eParam> {
   // Cluster mode — to the config tier (which the edges read) plus the historian
   // (which owns the node→DB historization the pushed samples are filed under).
   void EnableSimulatedHistory();
+  // Appends `sql` to the configuration every data-item owner loads: the single
+  // tier's config DB, or — in Cluster mode — the config tier's, which the
+  // edges read. Call before StartServer(); how a test gives a fixture item the
+  // limits or settings it drives.
+  void AddConfigurationSql(std::string_view sql);
+  // Cluster topology: each data item lives on the one tier that owns it — the
+  // iec104 edge for the items no device produces (ClusterOptions::
+  // single_owner, ADR 0006 Phase 2) — instead of on every edge, so a write
+  // and the events it raises have one route. Call before StartServer().
+  void EnableSingleOwnerItems();
   void StartServer();
   void StartClient(std::vector<std::string> extra_args = {});
 
@@ -216,6 +226,11 @@ class ClientServerE2eTest : public ::testing::TestWithParam<E2eParam> {
   // Set by EnableSimulatedHistory(); consumed at server launch to historize a
   // simulated item in whichever tier owns the data items.
   bool historize_simulated_item_ = false;
+
+  // Set by AddConfigurationSql(); consumed at server launch.
+  std::string extra_config_sql_;
+  // Set by EnableSingleOwnerItems(); consumed at cluster launch.
+  bool single_owner_items_ = false;
 
  private:
   int GetProtocolPort() const;
