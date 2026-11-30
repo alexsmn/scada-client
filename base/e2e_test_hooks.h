@@ -38,5 +38,9 @@ std::filesystem::path GetE2eDisplayMenuReportPath();
 // How many bindings the Display menu check waits to read with good quality
 // (--test-display-menu-readings); 1 when not given or not a positive number.
 size_t GetE2eDisplayMenuReadingCount();
+// How many rows of the open Table views the same check waits to read with good
+// quality (--test-display-menu-table-rows); 0, so it waits for none, when not
+// given or not a number.
+size_t GetE2eDisplayMenuTableRowCount();
 
 }  // namespace client

@@ -122,6 +122,13 @@ std::string MissingPaths() {
 }
 
 // The licence the proxy runs under, as for every tier this suite launches.
+// Why a case that runs our Server skips: like every tier suite here, it runs
+// under a signed licence the run names, and none is checked in that verifies
+// on any host (docs/ops/e2e-client-server.md).
+constexpr std::string_view kNoLicenceForTheProxy =
+    "set SCADA_SERVER_LICENSE_FILE to the signed licence scada-proxy runs "
+    "under";
+
 std::filesystem::path LicensePath() {
   const char* env = std::getenv("SCADA_SERVER_LICENSE_FILE");
   return env && *env ? std::filesystem::path{env} : std::filesystem::path{};
@@ -529,8 +536,9 @@ class GuiClient {
  public:
   // `connections` is the Connections list (services/connection_manager.h)
   // the client reads at sign-in, `also_trusted` the certificates of the
-  // servers it names, and `readings` how many of the schematic's bindings the
-  // Display menu check waits to read.
+  // servers it names, `readings` how many of the schematic's bindings the
+  // Display menu check waits to read, and `table_rows` how many rows of the
+  // Table views the client restored it waits to read.
   GuiClient(const std::filesystem::path& workdir,
             const std::filesystem::path& data_dir,
             const std::string& opcua_host,
@@ -538,7 +546,8 @@ class GuiClient {
             const std::filesystem::path& server_certificate,
             boost::json::array connections = {},
             const std::vector<std::filesystem::path>& also_trusted = {},
-            size_t readings = 1)
+            size_t readings = 1,
+            size_t table_rows = 0)
       : workdir_{workdir},
         report_file_{workdir / "display-menu.txt"},
         status_file_{workdir / "client-status.txt"} {
@@ -581,7 +590,8 @@ class GuiClient {
          "--test-log-dir=" + (workdir_ / "ClientLogs").string(),
          "--test-data-dir=" + data_dir.string(),
          "--test-display-menu-file=" + report_file_.string(),
-         "--test-display-menu-readings=" + std::to_string(readings)},
+         "--test-display-menu-readings=" + std::to_string(readings),
+         "--test-display-menu-table-rows=" + std::to_string(table_rows)},
         exe.parent_path(), job_, child_, {{"QT_QPA_PLATFORM", "offscreen"}},
         workdir_ / "ClientProcess");
   }
@@ -874,9 +884,10 @@ TEST_F(ForeignDisplayE2eTest,
   ASSERT_TRUE(server.started())
       << "open62541 did not start; see " << workdir_ / "server";
 
+  if (LicensePath().empty())
+    GTEST_SKIP() << kNoLicenceForTheProxy;
   ASSERT_TRUE(std::filesystem::exists(LicensePath()))
-      << "SCADA_SERVER_LICENSE_FILE must name the signed licence the "
-         "proxy runs under";
+      << "SCADA_SERVER_LICENSE_FILE names no file: " << LicensePath();
 
   // 1, 2. The Designer binds the object and saves the display; the value
   // moves.
@@ -986,9 +997,10 @@ TEST_F(ForeignDisplayE2eTest,
                        ports_.Allocate(), workdir_ / "server"};
   ASSERT_TRUE(server.started())
       << "open62541 did not start; see " << workdir_ / "server";
+  if (LicensePath().empty())
+    GTEST_SKIP() << kNoLicenceForTheProxy;
   ASSERT_TRUE(std::filesystem::exists(LicensePath()))
-      << "SCADA_SERVER_LICENSE_FILE must name the signed licence the "
-         "proxy runs under";
+      << "SCADA_SERVER_LICENSE_FILE names no file: " << LicensePath();
 
   const std::filesystem::path vds = workdir_ / "foreign.vds";
   std::string binding;
@@ -1506,9 +1518,10 @@ TEST_F(ForeignDisplayE2eTest, TheClientOnOurServerShowsAnotherServersValueToo) {
                   ports_.Allocate(), workdir_ / "server-b"};
   ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
   ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+  if (LicensePath().empty())
+    GTEST_SKIP() << kNoLicenceForTheProxy;
   ASSERT_TRUE(std::filesystem::exists(LicensePath()))
-      << "SCADA_SERVER_LICENSE_FILE must name the signed licence the "
-         "proxy runs under";
+      << "SCADA_SERVER_LICENSE_FILE names no file: " << LicensePath();
 
   // Shape 0 on A (its value kLiveValue), shape 1 on B as a second
   // connection, into the file the Display menu will list.
@@ -1740,6 +1753,170 @@ TEST_F(ForeignDisplayE2eTest, ABindingWaitsForItsServerToSignIn) {
       << Describe(latest);
   if (latest && latest->value)
     EXPECT_DOUBLE_EQ(*latest->value, 22.0);
+}
+
+// The plan's whole end check in client_qt
+// (docs/product/qt-client-multi-server.md, "What ends this plan"): signed in to
+// an open62541 server as the primary, with a second open62541 server and one of
+// our Servers as connections of their own -- all three publishing the same
+// plant namespace and NodeIds -- one display shows a value from each, and a
+// table the profile restores holds a row on each and a formula adding two of
+// them.
+TEST_F(ForeignDisplayE2eTest, ThreeServersOneDisplayAndOneTable) {
+  if (LicensePath().empty())
+    GTEST_SKIP() << kNoLicenceForTheProxy;
+  ASSERT_TRUE(std::filesystem::exists(LicensePath()))
+      << "SCADA_SERVER_LICENSE_FILE names no file: " << LicensePath();
+  for (const char* dir : {"server-b", "server-c", "designer-b", "designer-c"})
+    std::filesystem::create_directories(workdir_ / dir);
+  ForeignServer a{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server"};
+  ForeignServer b{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-b"};
+  // The plant behind our Server, which the client reaches only through it.
+  ForeignServer c{std::filesystem::path{SCADA_E2E_FOREIGN_SERVER_EXE},
+                  ports_.Allocate(), workdir_ / "server-c"};
+  ASSERT_TRUE(a.started()) << "see " << workdir_ / "server";
+  ASSERT_TRUE(b.started()) << "see " << workdir_ / "server-b";
+  ASSERT_TRUE(c.started()) << "see " << workdir_ / "server-c";
+
+  constexpr std::string_view kPlantB = "urn:e2e:plant-b";
+  constexpr std::string_view kOurServer = "urn:e2e:our-server";
+  constexpr double kBValue = 22.0;
+  constexpr double kOurValue = 11.0;
+
+  // Shape 0 on A (kLiveValue), shape 1 on B, shape 2 on the plant our Server
+  // aggregates, named as our Server's. The proxy keeps the plant's namespace
+  // URI and NodeIds (test/e2e/foreign_proxy/), so the reference is the one the
+  // Designer would have made signed in to our Server.
+  const std::filesystem::path first = workdir_ / "first.vds";
+  std::string a_binding;
+  BindAndMoveTheValue(a, first, a_binding);
+  ASSERT_FALSE(HasFatalFailure());
+  const auto bind = [&](const ForeignServer& server, std::string_view uri,
+                        int shape, const std::filesystem::path& into,
+                        const std::filesystem::path& save,
+                        std::string_view designer_dir, double value,
+                        std::string_view writer_name) -> std::string {
+    int exit_code = -1;
+    const std::string output = RunDesignerBind(
+        server.endpoint_url(), kBoundObjectPath, into, save,
+        workdir_ / designer_dir, exit_code,
+        {"--server-uri", std::string{uri}, "--shape", std::to_string(shape)});
+    EXPECT_EQ(exit_code, 0) << output;
+    std::smatch bound;
+    if (!std::regex_search(output, bound, std::regex{R"(bound (\S+))"})) {
+      ADD_FAILURE() << output;
+      return {};
+    }
+    ClientConnection writer;
+    EXPECT_TRUE(writer.Connect(server.endpoint_url(), {},
+                               ServerSecurity(server, writer_name)));
+    EXPECT_TRUE(writer.Write(
+        writer.Resolve(std::string{"nsu="} + std::string{kForeignNamespaceUri} +
+                       ";s=Plant.Setpoint"),
+        scada::Variant{value}));
+    return bound[1];
+  };
+  const std::filesystem::path second = workdir_ / "second.vds";
+  const std::string b_binding =
+      bind(b, kPlantB, 1, first, second, "designer-b", kBValue, "writer-b");
+  const std::filesystem::path vds = workdir_ / "foreign.vds";
+  const std::string our_binding =
+      bind(c, kOurServer, 2, second, vds, "designer-c", kOurValue, "writer-c");
+  ASSERT_FALSE(HasFailure());
+  EXPECT_NE(our_binding.find(std::string{"svu="} + std::string{kOurServer}),
+            std::string::npos)
+      << our_binding;
+
+  std::unique_ptr<ServerTier> proxy = LaunchProxy(c);
+  ASSERT_TRUE(proxy);
+  const std::filesystem::path data_dir = PublishToThePublicFolder(vds);
+
+  // A page the operator saved: one table, a row on each server and a formula
+  // over two of them, stored as the profile stores references.
+  boost::json::array items;
+  for (const std::string& path :
+       {a_binding, b_binding, our_binding, b_binding + " + " + our_binding}) {
+    items.push_back(boost::json::object{{"name", "Item"}, {"path", path}});
+  }
+  boost::json::object profile{
+      {"windows", boost::json::array{boost::json::object{{"page", 1}}}},
+      {"pages", boost::json::array{boost::json::object{
+                    {"id", 1},
+                    {"title", "Three servers"},
+                    {"windows",
+                     boost::json::array{boost::json::object{
+                         {"id", 1}, {"type", "Table"}, {"items", items}}}}}}}};
+  std::ofstream{data_dir / "profile.json"} << boost::json::serialize(profile);
+
+  const std::string host =
+      a.endpoint_url().substr(std::string_view{"opc.tcp://"}.size());
+  GuiClient client{
+      workdir_ / "client",
+      data_dir,
+      host,
+      /*user=*/"",
+      a.certificate_pem(),
+      boost::json::array{
+          boost::json::object{{"name", "Plant B"},
+                              {"server_uri", kPlantB},
+                              {"endpoint", b.endpoint_url()},
+                              {"security", "sign-and-encrypt"},
+                              {"user", ""}},
+          // Anonymous: our Server lets an anonymous session browse and read
+          // (scada-server-framework/docs/opcua_module.md, allow_anonymous),
+          // and a named user would be asked for a password at sign-in.
+          boost::json::object{{"name", "Our Server"},
+                              {"server_uri", kOurServer},
+                              {"endpoint", proxy->OpcUaUrl()},
+                              {"security", "sign-and-encrypt"},
+                              {"user", ""}}},
+      {b.certificate_pem(), TierCertificate()},
+      /*readings=*/3,
+      /*table_rows=*/4};
+
+  const std::string report = client.WaitForReport(Timeout(120s));
+  RecordProperty("report", report);
+  const auto context = [&] {
+    return "client status '" + client.status() + "'; report:\n" + report +
+           "\nclient log tail:\n" + client.LogTail(6000);
+  };
+  ASSERT_FALSE(report.empty()) << context();
+  // The primary is the foreign server, not ours.
+  EXPECT_THAT(ReportValues(report, "session"),
+              testing::ElementsAre(host + "\tforeign"))
+      << context();
+
+  // The display: each shape its own server's value.
+  std::map<std::string, double> values;
+  for (const std::string& line : ReportValues(report, "reading")) {
+    if (const std::optional<ReportedReading> reading =
+            ParseReportedReading(line);
+        reading && reading->value) {
+      values[reading->data_source] = *reading->value;
+    }
+  }
+  ASSERT_TRUE(values.contains(a_binding)) << context();
+  ASSERT_TRUE(values.contains(b_binding)) << context();
+  ASSERT_TRUE(values.contains(our_binding)) << context();
+  EXPECT_DOUBLE_EQ(values[a_binding], kLiveValue) << context();
+  EXPECT_DOUBLE_EQ(values[b_binding], kBValue) << context();
+  EXPECT_DOUBLE_EQ(values[our_binding], kOurValue) << context();
+
+  // The table: the rows in the order the page stored them.
+  std::vector<std::string> expected_rows;
+  for (double value : {kLiveValue, kBValue, kOurValue, kBValue + kOurValue}) {
+    expected_rows.push_back(std::to_string(expected_rows.size()) + "\t" +
+                            std::to_string(value) + "\tgood");
+  }
+  EXPECT_THAT(ReportValues(report, "table-row"),
+              testing::ElementsAreArray(expected_rows))
+      << context();
+  EXPECT_NE(report.find("display-menu: ok"), std::string::npos) << context();
+  if (HasFailure())
+    proxy->PreserveWorkspace();
+  proxy->Terminate();
 }
 
 }  // namespace

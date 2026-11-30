@@ -23,6 +23,9 @@
 #include "main_window/opened_view/opened_view.h"
 #include "model/namespaces.h"
 #include "model/node_id_util.h"
+#include "modules/table/table_model.h"
+#include "modules/table/table_row.h"
+#include "modules/table/table_view.h"
 #include "modules/timed_data/timed_data_controller.h"
 #include "profile/page.h"
 #include "profile/profile.h"
@@ -729,6 +732,48 @@ const DisplayWidget* FindOpenDisplayWidget(MainWindow& main_window) {
 
 // Every reading of `widget`'s schematic that carries a value of good quality,
 // in the order the schematic names its data sources.
+// What one row of an open Table view was given: its position among every
+// Table view's rows, the value its formula evaluated to when that is a number,
+// and whether its quality is good.
+struct TableRowReading {
+  size_t row = 0;
+  std::optional<double> value;
+  bool good = false;
+};
+
+// Every row of every Table view the main window has open, in order.
+std::vector<TableRowReading> ReadTableRows(MainWindow& main_window) {
+  std::vector<TableRowReading> readings;
+  for (auto* view : main_window.opened_views()) {
+    if (view->GetWindowInfo().name != std::string_view{"Table"})
+      continue;
+    const auto* table = dynamic_cast<const TableView*>(&view->controller());
+    if (!table)
+      continue;
+    const TableModel& model = table->GetModelForTesting();
+    for (int i = 0; i < model.row_count(); ++i) {
+      const TableRow* row = model.GetRow(i);
+      if (!row)
+        continue;
+      const scada::DataValue current = row->timed_data().current();
+      TableRowReading reading{.row = readings.size()};
+      double value = 0;
+      if (current.value.get(value))
+        reading.value = value;
+      reading.good = reading.value.has_value() &&
+                     scada::IsGood(current.status_code) &&
+                     !current.qualifier.general_bad();
+      readings.push_back(reading);
+    }
+  }
+  return readings;
+}
+
+size_t CountGood(const std::vector<TableRowReading>& readings) {
+  return static_cast<size_t>(
+      std::ranges::count_if(readings, &TableRowReading::good));
+}
+
 std::vector<DisplayDataSourceReading> FindGoodReadings(
     const DisplayWidget& widget) {
   std::vector<DisplayDataSourceReading> readings;
@@ -760,7 +805,8 @@ void WriteDisplayMenuReport(
     const std::vector<std::u16string>& rows,
     std::string_view opened_view,
     const DisplayWidget* widget,
-    const std::vector<DisplayDataSourceReading>& readings) {
+    const std::vector<DisplayDataSourceReading>& readings,
+    const std::vector<TableRowReading>& table_rows) {
   std::error_code ec;
   if (path.has_parent_path())
     std::filesystem::create_directories(path.parent_path(), ec);
@@ -795,12 +841,18 @@ void WriteDisplayMenuReport(
            << reading.quality << "\t"
            << (reading.value ? std::to_string(*reading.value) : "") << "\n";
   }
+  for (const TableRowReading& row : table_rows) {
+    output << "table-row=" << row.row << "\t"
+           << (row.value ? std::to_string(*row.value) : "") << "\t"
+           << (row.good ? "good" : "not-good") << "\n";
+  }
 }
 
 Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
                                          AnyExecutor executor,
                                          std::filesystem::path report_path,
-                                         size_t wanted_readings) {
+                                         size_t wanted_readings,
+                                         size_t wanted_table_rows) {
   // As long as the other checks give a slow host: the first reading waits on
   // a session's subscription, which full-suite load delays.
   constexpr std::chrono::milliseconds kTimeout = 60s;
@@ -820,7 +872,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
       main_window ? FindDisplayMenuModel(*main_window) : nullptr;
   if (!display_menu) {
     WriteDisplayMenuReport(report_path, false, "no Display menu", session, {},
-                           {}, nullptr, {});
+                           {}, nullptr, {}, {});
     co_return;
   }
 
@@ -831,7 +883,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
     rows.push_back(display_menu->GetLabelAt(i));
   if (!display_menu->IsEnabledAt(0)) {
     WriteDisplayMenuReport(report_path, false, "the Display menu lists no file",
-                           session, rows, {}, nullptr, {});
+                           session, rows, {}, nullptr, {}, {});
     co_return;
   }
 
@@ -842,6 +894,7 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
   std::string opened_view;
   const DisplayWidget* widget = nullptr;
   std::vector<DisplayDataSourceReading> readings;
+  std::vector<TableRowReading> table_rows;
   for (;;) {
     // Re-found every pass: nothing here may outlive a view the client closes.
     main_window = GetFirstMainWindow(app);
@@ -849,6 +902,8 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
       widget = FindOpenDisplayWidget(*main_window);
       readings = widget ? FindGoodReadings(*widget)
                         : std::vector<DisplayDataSourceReading>{};
+      // A page the profile restored, open beside the schematic.
+      table_rows = ReadTableRows(*main_window);
       // The view holding that document: its definition names the file
       // relative to the public folder, the widget by its full path.
       for (auto* view : main_window->opened_views()) {
@@ -858,7 +913,8 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
         }
       }
     }
-    if (readings.size() >= wanted_readings ||
+    if ((readings.size() >= wanted_readings &&
+         CountGood(table_rows) >= wanted_table_rows) ||
         std::chrono::steady_clock::now() >= deadline) {
       break;
     }
@@ -870,9 +926,12 @@ Awaitable<void> RunDisplayMenuCheckAsync(ClientApplication& app,
     detail = "no schematic opened";
   else if (readings.size() < wanted_readings)
     detail = "the schematic was given too few good readings";
-  const bool ok = widget && readings.size() >= wanted_readings;
+  else if (CountGood(table_rows) < wanted_table_rows)
+    detail = "the open tables were given too few good readings";
+  const bool ok = widget && readings.size() >= wanted_readings &&
+                  CountGood(table_rows) >= wanted_table_rows;
   WriteDisplayMenuReport(report_path, ok, detail, session, rows, opened_view,
-                         widget, readings);
+                         widget, readings, table_rows);
 }
 }  // namespace
 
@@ -1033,9 +1092,9 @@ Awaitable<void> RunE2eDisplayMenuCheck(ClientApplication& app,
   if (report_path.empty())
     co_return;
 
-  co_await RunDisplayMenuCheckAsync(app, std::move(executor),
-                                    std::move(report_path),
-                                    GetE2eDisplayMenuReadingCount());
+  co_await RunDisplayMenuCheckAsync(
+      app, std::move(executor), std::move(report_path),
+      GetE2eDisplayMenuReadingCount(), GetE2eDisplayMenuTableRowCount());
 }
 
 }  // namespace client

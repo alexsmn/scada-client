@@ -32,6 +32,8 @@ constexpr std::string_view kTestDisplayMenuFileOption =
     "test-display-menu-file";
 constexpr std::string_view kTestDisplayMenuReadingsOption =
     "test-display-menu-readings";
+constexpr std::string_view kTestDisplayMenuTableRowsOption =
+    "test-display-menu-table-rows";
 
 std::atomic_bool& GetStatusReported() {
   static std::atomic_bool status_reported = false;
@@ -132,6 +134,16 @@ size_t GetE2eDisplayMenuReadingCount() {
       std::from_chars(value.data(), value.data() + value.size(), count);
   if (error != std::errc{} || end != value.data() + value.size() || count == 0)
     return 1;
+  return count;
+}
+
+size_t GetE2eDisplayMenuTableRowCount() {
+  const std::string value = GetOptionValue(kTestDisplayMenuTableRowsOption);
+  size_t count = 0;
+  const auto [end, error] =
+      std::from_chars(value.data(), value.data() + value.size(), count);
+  if (error != std::errc{} || end != value.data() + value.size())
+    return 0;
   return count;
 }
 

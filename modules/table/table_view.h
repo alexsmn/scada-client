@@ -27,6 +27,10 @@ class TableView : protected ControllerContext,
 
   void DeleteSelection();
 
+  // The rows, for the E2E hooks (app/qt/e2e_test_support.cpp) to read what
+  // each was given.
+  const TableModel& GetModelForTesting() const { return *model_; }
+
   // Controller
   virtual std::unique_ptr<UiView> Init(
       const WindowDefinition& definition) override;
