@@ -1474,7 +1474,7 @@ std::string DescribeNotifications(std::span<const scada::Event> events) {
 // Whether an edge's events reach the historian's archive. They do not yet:
 // edges link no history module (ADR 0002) and the historian archives only the
 // events of its own router, so nothing collects a limit alarm an edge raises
-// (ADR 0004 known gap 3; backlog 1202). Events_LimitAlarmThroughProxy checks
+// (ADR 0004 known gap 3; backlog 1203). Events_LimitAlarmThroughProxy checks
 // the archive half of the alarm's life once this is true.
 constexpr bool kEdgeEventsReachTheArchive = false;
 
@@ -1570,7 +1570,7 @@ TEST_P(ClientServerE2eTest, Events_LimitAlarmThroughProxy) {
   // --- Archive --------------------------------------------------------------
   if (!kEdgeEventsReachTheArchive)
     GTEST_SKIP() << "an edge's events do not reach the historian yet "
-                    "(backlog 1202), so the retained read has nothing of "
+                    "(backlog 1203), so the retained read has nothing of "
                     "TIT.3's to return";
 
   const scada::EventFilter retained_filter{
