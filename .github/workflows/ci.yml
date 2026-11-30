@@ -106,7 +106,7 @@ jobs:
           -j2 \
           -I . \
           --output-file=cppcheck-report.txt \
-          app/ aui/ base/ clipboard/ controller/ core/ main_window/ \
+          app/ base/ clipboard/ controller/ core/ main_window/ \
           modules/ profile/ properties/ resources/ services/ test/ tools/ ui/ \
           2>&1 || true
 
@@ -210,13 +210,23 @@ jobs:
     # the directory name is what matters, never the repo's.
     #
     # The list is the client's transitive closure, not just what it names:
-    # client -> common, core, opcuapp, graph_qt, view_manager_qt; common -> core,
-    # express, opcuapp; core -> net; opcuapp -> net. `aui` is in-tree.
+    # client -> aui, common, core, opcuapp, graph_qt, view_manager_qt; aui ->
+    # core, graph_qt, view_manager_qt; common -> core, express, opcuapp;
+    # core -> net; opcuapp -> net. `aui` left this tree on 2026-11-30 and is its
+    # own product now (github.com/alexsmn/aui), so it is checked out like the
+    # rest -- this checkout fails until that repository is published.
     - name: Check out scada-client
       # https://github.com/actions/checkout/releases/tag/v7.0.1
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         path: client
+
+    - name: Check out aui
+      # https://github.com/actions/checkout/releases/tag/v7.0.1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: alexsmn/aui
+        path: aui
 
     - name: Check out scada-common
       # https://github.com/actions/checkout/releases/tag/v7.0.1

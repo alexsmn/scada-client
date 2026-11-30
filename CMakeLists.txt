@@ -35,10 +35,10 @@ scada_product_base()
 # client printed until 2026-11-28 — 2.6.11 called itself «Версия 2.6.0».
 add_compile_definitions(SCADA_CLIENT_VERSION="${PROJECT_VERSION}")
 
-# The products this one consumes. `common` and `opcuapp` are the client's own;
-# `core`, `graph_qt` and `view_manager_qt` are aui's — aui is added as a
-# subdirectory of this build, so its find_package calls read THIS directory's
-# module path, not one of its own.
+# The products this one consumes. `common`, `opcuapp` and `aui` are the
+# client's own; `core`, `graph_qt` and `view_manager_qt` are aui's too, and are
+# listed here because aui is spliced into this build, where the client uses
+# them directly as well.
 #
 # `display` is NOT among them, and that is the whole of ADR 0013: the schematic
 # renderer's SOURCE is never published, so the client loads it as a shared
@@ -46,7 +46,7 @@ add_compile_definitions(SCADA_CLIENT_VERSION="${PROJECT_VERSION}")
 # product at BUILD time is one C header, resolved below — no sources, no
 # targets, no link. The renderer's BINARY does publish, as a release asset, so
 # "never published" on its own is the half of the sentence that inverts it.
-scada_find_products(common core opcuapp graph_qt view_manager_qt)
+scada_find_products(aui common core opcuapp graph_qt view_manager_qt)
 
 enable_testing()
 
@@ -205,12 +205,9 @@ function(client_stage_display_runtime target)
   add_dependencies(${target} ${target}_stage_display_runtime)
 endfunction()
 
-# aui is slated for extraction into its own repository — consume it through
-# its find module, which also provides the client_module() dual-target
-# helpers used by every client module. The in-tree directory is the fallback
-# until the repo split; a sibling checkout seeded earlier on
-# CMAKE_MODULE_PATH takes precedence.
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/aui")
+# aui is a product of its own (docs/client/aui-extraction.md), resolved by
+# scada_find_products() above. Its find module splices it in and also provides
+# the client_module() target helpers used by every client module.
 find_package(ScadaClientAui REQUIRED)
 
 # The client's two include roots: the product root (`#include "base/..."`,
@@ -244,7 +241,6 @@ file(GLOB_RECURSE PATHS CONFIGURE_DEPENDS
 
 list(FILTER PATHS EXCLUDE REGEX "/build/")
 list(FILTER PATHS EXCLUDE REGEX "/client/app/")
-list(FILTER PATHS EXCLUDE REGEX "/client/aui/")
 list(FILTER PATHS EXCLUDE REGEX "/client/base/")
 list(FILTER PATHS EXCLUDE REGEX "/client/clipboard/")
 list(FILTER PATHS EXCLUDE REGEX "/client/modules/")

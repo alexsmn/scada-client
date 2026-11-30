@@ -264,7 +264,7 @@ TEST_F(ScreenshotGenerator, ContextBarKeepsItsContentOffTheWindowEdge) {
 // client's tables in services/core_ui_text.cpp, installed into core as
 // providers, and is looked up through the client's `Translate()`. That looks up
 // in the *empty* translation context, deliberately
-// (client/aui/qt/translation_qt.cpp says why), so those entries have to sit in
+// (aui/qt/translation_qt.cpp says why), so those entries have to sit in
 // the empty context of `client_ru.ts`. Filed under the class that happens to
 // display them, the lookup misses and the English source renders inside the
 // Russian UI — with the translation present and correct all along.

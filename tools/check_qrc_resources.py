@@ -16,8 +16,8 @@ added them.
 `ConfigurationTreeGlyphs.EveryMappedGlyphIsShipped` closes this for the two
 glyph tables in `resources/icon_strips.h`. It is a good test and stays; this
 check generalises it to every resource path in the tree, and runs without a
-build so it also covers `aui/`, which must not take on a client dependency for
-a test (see `docs/client/aui-extraction.md`).
+build so it also covers the sibling `aui` product, which must not take on a
+client dependency for a test (see `docs/client/aui-extraction.md`).
 
 Three rules run over the tree.
 
@@ -112,16 +112,38 @@ def parse_qrc(qrc_path: pathlib.Path) -> dict[str, str]:
     return registered
 
 
+def source_roots(client_dir: pathlib.Path):
+    """The client, and the `aui` product beside it.
+
+    aui lived at client/aui/ until 2026-11-30 and names resources this qrc
+    ships (aui/qt/item_delegate.cpp), so this walk covered it; it is a
+    sibling now, in the monorepo and in an export alike.
+    """
+    roots = [client_dir]
+    if (client_dir.parent / "aui").is_dir():
+        roots.append(client_dir.parent / "aui")
+    return roots
+
+
+def shown_path(path: pathlib.Path, client_dir: pathlib.Path) -> str:
+    """`path` client-relative, or `//aui/...` for a file of the sibling aui."""
+    try:
+        return path.relative_to(client_dir).as_posix()
+    except ValueError:
+        return "//" + path.relative_to(client_dir.parent).as_posix()
+
+
 def iter_sources(client_dir: pathlib.Path):
-    """Yields every client source file whose resource literals are meaningful."""
-    for path in sorted(client_dir.rglob("*")):
-        if path.suffix not in SOURCE_SUFFIXES:
-            continue
-        if any(part in path.name for part in EXCLUDED_NAME_PARTS):
-            continue
-        if "build" in path.relative_to(client_dir).parts[:-1]:
-            continue
-        yield path
+    """Yields every client and aui source file whose resource literals matter."""
+    for root in source_roots(client_dir):
+        for path in sorted(root.rglob("*")):
+            if path.suffix not in SOURCE_SUFFIXES:
+                continue
+            if any(part in path.name for part in EXCLUDED_NAME_PARTS):
+                continue
+            if "build" in path.relative_to(root).parts[:-1]:
+                continue
+            yield path
 
 
 def iter_res_assets(res_dir: pathlib.Path):
@@ -151,7 +173,7 @@ def main() -> int:
     unregistered, allowed, scanned, literals = [], 0, 0, 0
     for path in iter_sources(client_dir):
         scanned += 1
-        rel = path.relative_to(client_dir).as_posix()
+        rel = shown_path(path, client_dir)
         for line, raw in iter_literals(path.read_text("utf-8", "replace")):
             match = RESOURCE_LITERAL.match(raw)
             if not match:

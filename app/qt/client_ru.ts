@@ -3156,7 +3156,7 @@ Try again? Choose No to continue without the server copy.</source>
          client's `Translate()` — from client/services/core_ui_text.cpp's
          tables, which core reaches through its text providers — and that
          looks up with the
-         EMPTY context, deliberately (client/aui/qt/translation_qt.cpp says
+         EMPTY context, deliberately (aui/qt/translation_qt.cpp says
          why). So these entries MUST stay in this context. They sat under
          <name>WriteDialog</name> until 2026-08-22, where nothing could read
          them: the translations were present and correct, and every one of them

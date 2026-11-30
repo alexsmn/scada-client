@@ -817,45 +817,55 @@ def main() -> int:
     # matches nothing is an entry describing a literal the tree no longer has,
     # which is silent over-statement of the debt — see report_stale_entries().
     used = set()
-    for path in sorted(client_dir.rglob("*")):
-        if path.suffix not in (".cpp", ".h") or is_excluded(path, client_dir):
-            continue
-        scanned += 1
-        rel = path.relative_to(client_dir).as_posix()
-        for line, sink, text, via in scan_file(path, client_dir):
-            if (rel, text) in LITERAL_ALLOWED_UNTRANSLATED:
-                allowed += 1
-                used.add(("LITERAL_ALLOWED_UNTRANSLATED", (rel, text)))
-            elif (rel, text) in LITERAL_KNOWN_GAPS:
-                gaps += 1
-                used.add(("LITERAL_KNOWN_GAPS", (rel, text)))
-            else:
-                findings.append((rel, line, sink, text, via))
+    # The client, and the `aui` product beside it: aui lived at client/aui/
+    # until 2026-11-30 and was covered by this walk, and it owns several of the
+    # sinks (show_message_box.h, prompt_dialog.h), so leaving it out would turn
+    # every rule off for it in silence. It is a sibling in both layouts (the
+    # monorepo root and an export's parent), and its paths carry `//aui/` for
+    # the same reason the shared roots below carry `//`.
+    walked = [(client_dir, "")]
+    if (client_dir.parent / "aui").is_dir():
+        walked.append((client_dir.parent / "aui", "//aui/"))
+    for walk_root, prefix in walked:
+        for path in sorted(walk_root.rglob("*")):
+            if path.suffix not in (".cpp", ".h") or is_excluded(path, walk_root):
+                continue
+            scanned += 1
+            rel = prefix + path.relative_to(walk_root).as_posix()
+            for line, sink, text, via in scan_file(path, client_dir):
+                if (rel, text) in LITERAL_ALLOWED_UNTRANSLATED:
+                    allowed += 1
+                    used.add(("LITERAL_ALLOWED_UNTRANSLATED", (rel, text)))
+                elif (rel, text) in LITERAL_KNOWN_GAPS:
+                    gaps += 1
+                    used.add(("LITERAL_KNOWN_GAPS", (rel, text)))
+                else:
+                    findings.append((rel, line, sink, text, via))
 
-        source = path.read_text("utf-8", "replace")
-        for line, sink, text in [
-            *scan_file_for_display_literals(source),
-            *scan_file_for_format_literals(source),
-        ]:
-            if (rel, text) in LITERAL_ALLOWED_UNTRANSLATED:
-                allowed += 1
-                used.add(("LITERAL_ALLOWED_UNTRANSLATED", (rel, text)))
-            elif (rel, text) in LITERAL_KNOWN_GAPS:
-                gaps += 1
-                used.add(("LITERAL_KNOWN_GAPS", (rel, text)))
-            else:
-                displayed.append((rel, line, sink, text))
+            source = path.read_text("utf-8", "replace")
+            for line, sink, text in [
+                *scan_file_for_display_literals(source),
+                *scan_file_for_format_literals(source),
+            ]:
+                if (rel, text) in LITERAL_ALLOWED_UNTRANSLATED:
+                    allowed += 1
+                    used.add(("LITERAL_ALLOWED_UNTRANSLATED", (rel, text)))
+                elif (rel, text) in LITERAL_KNOWN_GAPS:
+                    gaps += 1
+                    used.add(("LITERAL_KNOWN_GAPS", (rel, text)))
+                else:
+                    displayed.append((rel, line, sink, text))
 
-        directory = rel.rsplit("/", 1)[0]
-        for line, text in scan_file_for_cyrillic(path, rel):
-            if directory in ALLOWED_CYRILLIC_DIRS:
-                cyrillic_allowed += 1
-                used.add(("ALLOWED_CYRILLIC_DIRS", directory))
-            elif (rel, text) in ALLOWED_CYRILLIC:
-                cyrillic_allowed += 1
-                used.add(("ALLOWED_CYRILLIC", (rel, text)))
-            else:
-                cyrillic.append((rel, line, text))
+            directory = rel.rsplit("/", 1)[0]
+            for line, text in scan_file_for_cyrillic(path, rel):
+                if directory in ALLOWED_CYRILLIC_DIRS:
+                    cyrillic_allowed += 1
+                    used.add(("ALLOWED_CYRILLIC_DIRS", directory))
+                elif (rel, text) in ALLOWED_CYRILLIC:
+                    cyrillic_allowed += 1
+                    used.add(("ALLOWED_CYRILLIC", (rel, text)))
+                else:
+                    cyrillic.append((rel, line, text))
 
     # Rule 2 over the shared libraries. Paths are reported relative to the
     # superproject and carry a leading `//` (`//core/…`, `//common/…`) so

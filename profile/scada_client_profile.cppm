@@ -80,7 +80,7 @@ export {
 
   // The global ToJson overload set spread across the profile headers
   // (page_layout.h, window_definition_util.h). ToJson is declared by no
-  // imported facade's headers (checked: client/base, client/core, client/aui,
+  // imported facade's headers (checked: client/base, client/core, aui,
   // common, core), so this facade owns the name. Exported once, after all
   // GMF includes, so the full overload set is captured.
   using ::ToJson;

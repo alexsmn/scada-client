@@ -11,16 +11,16 @@ Licensed under GPL-3.0 (see `LICENSE`, which carries the GPL-3.0 text).
 
 ## Repository Structure
 
+The abstract UI layer is not in this tree: it is the sibling product `aui`
+(`../aui/`: `models/`, `qt/`, `test/`, and `client_module.cmake`, the helpers
+that create the `_qt` targets), consumed through `scada_find_products(aui)`.
+
 ```
 scada-client/
 ├── app/                    # Application entry point (qt/ subdir)
 │   ├── qt/                 # Qt desktop application main()
 │   ├── client_application.h/.cpp  # Core application orchestrator
 │   └── ...
-├── aui/                    # Abstract UI layer (platform-agnostic models)
-│   ├── models/             # Grid, tree, table data models
-│   ├── qt/                 # Qt-specific UI implementations
-│   └── test/
 ├── base/                   # Foundation utilities (command line, blinker, JSON, filesystem)
 ├── clipboard/              # Clipboard and node serialization
 ├── modules/             # 45 feature modules
@@ -64,7 +64,6 @@ scada-client/
 ├── .github/workflows/      # CI: ci.yml (cppcheck + build matrix; see CI/CD below)
 ├── .cppcheck-suppressions  # This product's own cppcheck suppressions
 ├── CMakeLists.txt          # Root CMake build file
-├── aui/client_module.cmake # Custom CMake helpers for `_qt` target creation (aui-owned)
 ├── app/qt/client_ru.ts     # The whole Russian catalog; the only .ts that ships
 ├── app/client_icon.rc      # Windows resource script: the app icon, nothing else
 ├── resources/              # Command ids (common_resources.h) + icon-strip paths
@@ -314,7 +313,7 @@ build the reshell (decided with the user) is:
   strip) remains the target; slices converge on it rather than landing it all
   at once.
 - **Theming is palette-first, and no longer opt-in.** The design-token theming
-  (`scada::aui::ApplyTheme` in [`aui/qt/theme_qt.h`](aui/qt/theme_qt.h)) is the
+  (`scada::aui::ApplyTheme` in [`aui/qt/theme_qt.h`](../aui/qt/theme_qt.h)) is the
   only appearance the client has. `InstalledAppearance`
   (`app/qt/installed_appearance.h`) applies it unconditionally at startup, from
   the `Ux/Theme` QSetting — `system` by default, so the client follows the host
@@ -464,7 +463,7 @@ ctest --preset test-debug                   # Test (Debug)
 
 ### Custom CMake Module System
 
-The `aui/client_module.cmake` file (owned by aui, which is slated for extraction into its own repository; the client gets it via `find_package(ScadaClientAui)`) defines helper functions for the flavoured build architecture. It is written against a `CLIENT_UI_CONFIGS` list; Qt is the only entry, so every module creates one target (`<name>_qt`) automatically:
+The `aui/client_module.cmake` file (owned by the `aui` product; the client gets it via `find_package(ScadaClientAui)`) defines helper functions for the flavoured build architecture. It is written against a `CLIENT_UI_CONFIGS` list; Qt is the only entry, so every module creates one target (`<name>_qt`) automatically:
 
 - `client_module(name)` — Creates the Qt library target
 - `client_module_sources(name PUBLIC|PRIVATE dirs...)` — Adds sources from directories (auto-includes the `dir/qt/` subdir)
@@ -1011,7 +1010,7 @@ Logging-related switches (pass as `--switch-name`):
 
 9. **Conditional compilation** — `#if defined(UI_QT)` guards code that needs the Qt UI config; `#if defined(_WIN32)` guards Windows-only code such as the Modus/Vidicon ActiveX paths.
 
-13. **`aui/` is slated for extraction into its own repository.** Never add
+13. **`aui` is its own product, which the client consumes.** Never add
     includes of client-repo headers (`profile/`, `resources/`, `ui/`,
     `modules/`, `main_window/`, …) or scada-common dependencies inside
     `aui/` — invert the dependency instead (keep the generic seam in aui,

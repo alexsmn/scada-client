@@ -11,8 +11,8 @@ Licensed under GPL-3.0 (see `LICENSE`).
 ## Repository Structure
 
 Each module with UI keeps toolkit-free model code in its root and the Qt
-implementation in a `qt/` subdirectory. `aui/` is the abstract UI layer and owns
-`aui/client_module.cmake`; `modules/` holds the feature modules (`modus` and
+implementation in a `qt/` subdirectory. The abstract UI layer is the sibling
+product `aui` (`../aui/`, which owns `client_module.cmake`); `modules/` holds the feature modules (`modus` and
 `vidicon` are Qt/Windows only); `app/qt/client_ru.ts` is the whole Russian
 catalog and the only `.ts` that ships. The annotated tree is in
 `CLAUDE.reference.md`.
@@ -140,7 +140,7 @@ cross-client obligation is in the superproject `CLAUDE.md`.
 - **Full reshell is the north star, reached gradually** — slices converge on
   the operator-workbench structure.
 - **Theming is palette-first, and no longer opt-in.**
-  `scada::aui::ApplyTheme` ([`aui/qt/theme_qt.h`](aui/qt/theme_qt.h)) is the
+  `scada::aui::ApplyTheme` ([`aui/qt/theme_qt.h`](../aui/qt/theme_qt.h)) is the
   only appearance. `InstalledAppearance` (`app/qt/installed_appearance.h`)
   applies it at startup from the `Ux/Theme` QSetting (`system` by default); the
   operator changes it in **Settings → Colour scheme** (`AppearanceMenuModel` in
@@ -454,7 +454,7 @@ family and `--verbose-logging`.
 6. **Conditional compilation** — `#if defined(UI_QT)` for code needing the Qt UI config; `#if defined(_WIN32)` for Windows-only code such as the Modus/Vidicon ActiveX paths.
 7. **Modus/Vidicon ActiveX parameter names** — Never rename OLESTR parameter names in `modules/modus/` (e.g., `"ключ_привязки"`, `"положение"`, `"уставки"`); they are the external Vidicon ActiveX protocol interface.
 8. **Add a regression unit test for every fixed bug** — one that fails against the pre-fix code. If it would need a major redesign (new mock layer, restructuring the class, splitting a module), confirm scope with the user first; prefer a targeted test on existing seams.
-9. **`aui/` is slated for extraction into its own repository.** Never add
+9. **`aui` is its own product, which the client consumes.** Never add
    includes of client-repo headers (`profile/`, `resources/`, `ui/`,
    `modules/`, `main_window/`, …) or scada-common dependencies inside
    `aui/` — invert the dependency instead. Allowed dependencies:

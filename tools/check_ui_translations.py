@@ -236,6 +236,28 @@ C_ESCAPES = {'\\n': '\n', '\\t': '\t', '\\"': '"', "\\'": "'",
              '\\\\': '\\'}
 
 
+def source_roots(client_dir):
+    """The source trees rules 3, 7 and 8 read: the client, and `aui` beside it.
+
+    aui lived at client/aui/ until 2026-11-30, so these rules covered its
+    Translate() calls by walking the client; it is a sibling product now, in
+    the monorepo and in an export alike. Its words still ship in the client's
+    catalog, so the rules must keep reading it.
+    """
+    roots = [client_dir]
+    if (client_dir.parent / "aui").is_dir():
+        roots.append(client_dir.parent / "aui")
+    return roots
+
+
+def shown_path(path, client_dir):
+    """`path` client-relative, or `//aui/...` for a file of the sibling aui."""
+    try:
+        return path.relative_to(client_dir).as_posix()
+    except ValueError:
+        return "//" + path.relative_to(client_dir.parent).as_posix()
+
+
 def literal_text(argument):
     """Joins the adjacent string literals in `argument` into their C++ value."""
     joined = "".join(STRING_PIECE.findall(argument))
@@ -318,7 +340,7 @@ def report_translate_gaps(cpp_files, ts_files, client_dir):
     print(f"\n{len(missing)} Translate() string(s) have no translation that "
           f"would reach the .qm, so they render English:", file=sys.stderr)
     for source in missing:
-        where = sorted(path.relative_to(client_dir).as_posix()
+        where = sorted(shown_path(path, client_dir)
                        for path in calls[source])[0]
         print(f"  {source!r}  ({where})", file=sys.stderr)
     print("\nAdd the message to the empty context of app/qt/client_ru.ts — "
@@ -610,7 +632,7 @@ def find_table_sources(sources):
 def report_table_translations(cpp_files, ts_files, client_dir):
     """Rule 7. Returns the number of findings."""
     sources = {}
-    for path in client_dir.rglob("*"):
+    for path in (p for root in source_roots(client_dir) for p in root.rglob("*")):
         if path.suffix not in (".cpp", ".h") or "build" in path.parts:
             continue
         excluded = ("_unittest.", "_test.", "_mock.")
@@ -661,7 +683,7 @@ def report_table_translations(cpp_files, ts_files, client_dir):
               f"translation that would ship, so they render English:",
               file=sys.stderr)
         for path, line, struct, field, source in missing:
-            where = path.relative_to(client_dir).as_posix()
+            where = shown_path(path, client_dir)
             print(f"  {source!r}  ({where}:{line}, {struct}.{field})",
                   file=sys.stderr)
         print("\nAdd each to the empty context of app/qt/client_ru.ts. The "
@@ -817,7 +839,7 @@ def find_call_sources(sources):
 def report_call_translations(ts_files, client_dir):
     """Rule 8. Returns the number of findings."""
     sources = {}
-    for path in client_dir.rglob("*"):
+    for path in (p for root in source_roots(client_dir) for p in root.rglob("*")):
         if path.suffix not in (".cpp", ".h") or "build" in path.parts:
             continue
         excluded = ("_unittest.", "_test.", "_mock.")
@@ -855,7 +877,7 @@ def report_call_translations(ts_files, client_dir):
               f"translation that would ship, so they render English:",
               file=sys.stderr)
         for path, line, name, source in missing:
-            where = path.relative_to(client_dir).as_posix()
+            where = shown_path(path, client_dir)
             print(f"  {source!r}  ({where}:{line}, {name}())", file=sys.stderr)
         print("\nAdd each to the empty context of app/qt/client_ru.ts. The "
               "call site passes a call, so rule 3 cannot see the string and "
@@ -1311,7 +1333,8 @@ def main():
 
     # Rule 3, for the same reason: it reads the catalogs and the sources, and
     # needs no lupdate.
-    cpp_files = sorted(path for path in client_dir.rglob("*.cpp")
+    cpp_files = sorted(path for root in source_roots(client_dir)
+                       for path in root.rglob("*.cpp")
                        if "build" not in path.parts)
     if report_translate_gaps(cpp_files, ts_files, client_dir):
         return 1

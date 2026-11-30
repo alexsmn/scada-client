@@ -4,7 +4,7 @@
   "description": "Telecontrol SCADA Client for industrial monitoring and control",
   "license": "GPL-3.0-only",
   "$consumes": [
-    "client/aui",
+    "aui",
     "common",
     "third_party/graph_qt",
     "third_party/opcuapp",
