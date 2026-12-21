@@ -346,8 +346,8 @@ Awaitable<void> ConnectionManager::SignIn(std::shared_ptr<Entry> entry) {
   }
   if (status.good()) {
     if (!entry->kind_known && services->attribute_service_) {
-      entry->kind_session->set_server_kind(
-          co_await ReadServerKind(services->attribute_service_));
+      entry->kind_session->set_server_kind(co_await ReadServerKind(
+          services->attribute_service_, services->view_service_));
       if (!IsCurrent(entry)) {
         co_await services->session_service_->Disconnect();
         co_return;

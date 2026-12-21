@@ -9,6 +9,7 @@
 
 namespace scada {
 class AttributeService;
+class ViewService;
 }
 
 // Decides, after sign-in, whether the Client is talking to a Telecontrol SCADA
@@ -36,10 +37,21 @@ class AttributeService;
 // session that cannot answer one Read is not one whose surfaces it should
 // start hiding.
 //
+// A server that publishes the URI is then asked one Browse of ObjectsFolder
+// (i=85): it is ours only if the SCADA DataItems folder is among the children
+// (`ClassifyServer(uris, has_data_items_folder)`). A `scada-proxy` publishes
+// the URI whatever is behind it, and hosts DataItems only when a tier of ours
+// behind it serves one, so a gateway whose only downstreams are third-party
+// servers is foreign here, as the web client decides it
+// (docs/product/web-any-server.md, section 2). A Browse that fails, or that
+// cannot be read to the end (a continuation point), decides `kOurs` for the
+// same reason a failed Read does; so does a null `view_service`.
+//
 // `context` is the read's: pass one carrying a span's traceparent to nest the
 // read under it in a trace.
 Awaitable<scada::model::ServerKind> ReadServerKind(
     std::shared_ptr<scada::AttributeService> attribute_service,
+    std::shared_ptr<scada::ViewService> view_service,
     scada::ServiceContext context = {});
 
 // Forwards every call to the session it wraps, and answers

@@ -673,6 +673,7 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
     const scada::model::ServerKind kind = co_await ReadServerKind(
         std::static_pointer_cast<scada::AttributeService>(
             master_data_services_),
+        std::static_pointer_cast<scada::ViewService>(master_data_services_),
         ServiceContextUnder(phase_span));
     server_kind_session_->set_server_kind(kind);
     LOG_INFO(*logger_) << "Server kind: "

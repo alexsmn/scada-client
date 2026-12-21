@@ -1,20 +1,59 @@
 #include "services/server_kind.h"
 
+#include "model/data_items_node_ids.h"
 #include "scada/attribute_service.h"
 #include "scada/standard_node_ids.h"
+#include "scada/view_service.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+namespace {
+
+// Whether ObjectsFolder holds the SCADA DataItems folder, or nullopt when the
+// server could not say. The NodeId is the canonical one: the Client's OPC UA
+// services remap the server's namespace indexes onto the compiled-in ones
+// (`CreateRemappingClientDataServices`).
+Awaitable<std::optional<bool>> BrowseForDataItems(
+    scada::ViewService& view_service,
+    scada::ServiceContext context) {
+  // OPC UA Part 4 §5.9.2 Browse,
+  // https://reference.opcfoundation.org/Core/Part4/v105/docs/5.9.2 ; the
+  // folders hang off ObjectsFolder by Organizes, a HierarchicalReferences
+  // subtype.
+  const scada::BrowseResult result = co_await scada::Browse(
+      view_service, std::move(context),
+      scada::BrowseDescription{
+          .node_id = scada::NodeId{scada::id::ObjectsFolder},
+          .direction = scada::BrowseDirection::Forward,
+          .reference_type_id = scada::NodeId{scada::id::HierarchicalReferences},
+          .include_subtypes = true});
+  if (!scada::IsGood(result.status_code))
+    co_return std::nullopt;
+  const bool found = std::ranges::any_of(
+      result.references, [](const scada::ReferenceDescription& reference) {
+        return reference.node_id == scada::data_items::id::DataItems;
+      });
+  // Only part of the answer: absence is not proven.
+  if (!found && !result.continuation_point.empty())
+    co_return std::nullopt;
+  co_return found;
+}
+
+}  // namespace
+
 Awaitable<scada::model::ServerKind> ReadServerKind(
     std::shared_ptr<scada::AttributeService> attribute_service,
+    std::shared_ptr<scada::ViewService> view_service,
     scada::ServiceContext context) {
   if (!attribute_service)
     co_return scada::model::ServerKind::kOurs;
 
   const scada::DataValue value = co_await scada::Read(
-      *attribute_service, std::move(context),
+      *attribute_service, context,
       scada::ReadValueId{
           .node_id = scada::NodeId{scada::id::Server_NamespaceArray},
           .attribute_id = scada::AttributeId::Value});
@@ -29,7 +68,16 @@ Awaitable<scada::model::ServerKind> ReadServerKind(
   if (!uris || uris->empty())
     co_return scada::model::ServerKind::kOurs;
 
-  co_return scada::model::ClassifyServer(*uris);
+  if (scada::model::ClassifyServer(*uris) == scada::model::ServerKind::kForeign)
+    co_return scada::model::ServerKind::kForeign;
+  if (!view_service)
+    co_return scada::model::ServerKind::kOurs;
+
+  const std::optional<bool> has_data_items =
+      co_await BrowseForDataItems(*view_service, std::move(context));
+  if (!has_data_items)
+    co_return scada::model::ServerKind::kOurs;
+  co_return scada::model::ClassifyServer(*uris, *has_data_items);
 }
 
 ServerKindSessionService::ServerKindSessionService(
