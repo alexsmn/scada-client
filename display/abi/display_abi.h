@@ -107,10 +107,12 @@ extern "C" {
 // ABI 3 table as lacking it. The table layout is ABI 3's, and
 // `SCADA_DISPLAY_ABI_4_SIZE` equals `SCADA_DISPLAY_ABI_3_SIZE`.
 //
-// ABI 5 (backlog 1205) appends `set_shape_property`, which re-points a
-// faceplate -- a master instance whose tag addresses are templates over its
-// custom properties -- at another object, for the client's Faceplate section.
-// Nothing before `get_shape_hyperlink` moved.
+// ABI 5 (backlog 1205) appends what the client's Faceplate section needs:
+// `set_shape_property`, which re-points a faceplate -- a master instance whose
+// tag addresses are templates over its custom properties -- at another
+// object, and `set_transparent_page`, which draws it without the white page
+// so it sits on the panel's own background. Nothing before
+// `get_shape_hyperlink` moved.
 #define SCADA_DISPLAY_ABI_VERSION 5u
 
 // ── Plain data ──────────────────────────────────────────────────────────────
@@ -439,6 +441,16 @@ typedef struct ScadaDisplayApi {
       const char* value,
       ScadaDisplayRect* invalidated_bounds,
       ScadaDisplayError* error);
+
+  // Whether `render_bgra` leaves the page transparent (`transparent` non-zero)
+  // rather than painting it white, for a host compositing the drawing over
+  // its own background. The buffer is still fully overwritten: what is not a
+  // shape becomes transparent black. White until set. Returns 1, or 0 with
+  // `error` filled for a NULL document.
+  int32_t(SCADA_DISPLAY_CALL* set_transparent_page)(
+      ScadaDisplayDocument document,
+      int32_t transparent,
+      ScadaDisplayError* error);
 } ScadaDisplayApi;
 
 // How many bytes of the table ABI 1 defined — through `runtime_version`, its
@@ -473,11 +485,11 @@ typedef struct ScadaDisplayApi {
 // does append a member never has to reason about which one to borrow.
 #define SCADA_DISPLAY_ABI_4_SIZE SCADA_DISPLAY_ABI_3_SIZE
 
-// How many bytes of the table ABI 5 defined — through `set_shape_property`,
-// its last member. Same rule as ABI 1's.
-#define SCADA_DISPLAY_ABI_5_SIZE                   \
-  (offsetof(ScadaDisplayApi, set_shape_property) + \
-   sizeof(((const ScadaDisplayApi*)0)->set_shape_property))
+// How many bytes of the table ABI 5 defined — through
+// `set_transparent_page`, its last member. Same rule as ABI 1's.
+#define SCADA_DISPLAY_ABI_5_SIZE                     \
+  (offsetof(ScadaDisplayApi, set_transparent_page) + \
+   sizeof(((const ScadaDisplayApi*)0)->set_transparent_page))
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 
