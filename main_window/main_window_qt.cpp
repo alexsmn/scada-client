@@ -792,6 +792,21 @@ void MainWindow::RevealInspector() {
   inspector_dock_->raise();
 }
 
+bool MainWindow::IsInspectorVisible() const {
+  // Not hidden, rather than visible: a dock tabbed behind another is still
+  // open, and Window > Inspector should read as checked for it.
+  return inspector_dock_ && !inspector_dock_->isHidden();
+}
+
+void MainWindow::SetInspectorVisible(bool visible) {
+  if (!inspector_dock_)
+    return;
+  if (visible)
+    RevealInspector();
+  else
+    inspector_dock_->hide();
+}
+
 void MainWindow::OpenPage(const Page& page) {
   if (pane_modes_) {
     // Conform the page to the active mode BEFORE the view manager builds it.

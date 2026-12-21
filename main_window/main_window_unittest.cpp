@@ -622,6 +622,30 @@ TEST(MainWindowQtTest, NoRegistryMeansTheInspectorAlone) {
               ElementsAre(QStringLiteral("InspectorDock")));
 }
 
+// Window > Inspector (ID_VIEW_INSPECTOR, Ctrl+I) runs these. Closing the dock
+// from its title bar hides it, and the toggle must read that as closed and
+// bring it back -- until 2026-12-20 nothing on screen could.
+TEST(MainWindowQtTest, TheInspectorTogglesAndReportsItsVisibility) {
+  MainWindowQtHarness harness{u"Top"};
+  MainWindow& window = harness.main_window();
+  auto* dock = window.findChild<QDockWidget*>("InspectorDock");
+  ASSERT_NE(dock, nullptr);
+
+  EXPECT_TRUE(window.HasInspector());
+  EXPECT_TRUE(window.IsInspectorVisible());
+
+  dock->close();  // what the dock's own close button does
+  EXPECT_FALSE(window.IsInspectorVisible());
+
+  window.SetInspectorVisible(true);
+  EXPECT_TRUE(window.IsInspectorVisible());
+  EXPECT_FALSE(dock->isHidden());
+
+  window.SetInspectorVisible(false);
+  EXPECT_FALSE(window.IsInspectorVisible());
+  EXPECT_TRUE(dock->isHidden());
+}
+
 TEST(MainWindowQtTest, MenuBarPopulatesTopLevelMenusImmediately) {
   MainWindowQtHarness harness{u"Top"};
 

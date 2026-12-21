@@ -52,6 +52,11 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // BaseMainWindow
   void RevealInspector() override;
 
+  // MainWindowInterface
+  bool HasInspector() const override { return inspector_dock_ != nullptr; }
+  bool IsInspectorVisible() const override;
+  void SetInspectorVisible(bool visible) override;
+
   // Switches the left sidebar to `mode`: closes the panes that do not belong
   // to it, opens the ones that do, fronts the first, and records the choice in
   // the window's profile preferences. Public because selecting a pane's mode

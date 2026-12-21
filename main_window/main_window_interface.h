@@ -55,6 +55,19 @@ class MainWindowInterface {
 
   virtual void SplitView(OpenedViewInterface& view, bool vertically) = 0;
 
+  // Whether this window has an Inspector at all. Window > Inspector is offered
+  // only where it does. Defaulted, as are the two below, so a shell or test
+  // double with no Inspector need not override them.
+  [[nodiscard]] virtual bool HasInspector() const { return false; }
+
+  // Whether the Inspector is on screen.
+  [[nodiscard]] virtual bool IsInspectorVisible() const { return false; }
+
+  // Shows or hides the Inspector. Closing it from its own title bar is one
+  // click, so getting it back must be as cheap: this is what Window >
+  // Inspector and its Ctrl+I shortcut run.
+  virtual void SetInspectorVisible(bool visible) { (void)visible; }
+
   // Preferences.
 
   // Opens the Settings surface over this window. Reached from Settings >

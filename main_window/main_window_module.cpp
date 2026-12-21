@@ -293,6 +293,37 @@ void RegisterMainWindowCommandActions(
                                    .order = 310,
                                    .command_id = ID_WINDOW_SPLIT_VERT,
                                    .title = Translate("Split Vertically")});
+
+  // Window > Inspector. Closing the Inspector is one click on its title bar,
+  // and until this item the only way back was a double-click on an event or
+  // the dock area's context menu, which nothing on screen points to. Ctrl+I
+  // (Cmd+I on a Mac) is the web client's key for the same toggle.
+  ui_command_registry.AddAction(
+      Action{.command_id_ = ID_VIEW_INSPECTOR,
+             .category_ = CATEGORY_VIEW,
+             .title_ = Translate("Inspector"),
+             .flags_ = Action::CHECKABLE,
+             .shortcut_ =
+                 Shortcut{scada::aui::ControlModifier, scada::aui::KeyCode::I}},
+      CommandPlacements{.context_menu = false});
+  global_commands.AddCommand(
+      BasicCommand<GlobalCommandContext>{ID_VIEW_INSPECTOR}
+          .set_available_handler([](const GlobalCommandContext& context) {
+            return context.main_window.HasInspector();
+          })
+          .set_checked_handler([](const GlobalCommandContext& context) {
+            return context.main_window.IsInspectorVisible();
+          })
+          .set_execute_handler([](const GlobalCommandContext& context) {
+            context.main_window.SetInspectorVisible(
+                !context.main_window.IsInspectorVisible());
+          }));
+  ui_command_registry.AddMenuItem({.menu_id = MainMenuId::Window,
+                                   .order = 320,
+                                   .command_id = ID_VIEW_INSPECTOR,
+                                   .title = Translate("Inspector"),
+                                   .checkable = true,
+                                   .separator_before = true});
 #endif
 
   global_commands.AddCommand(
