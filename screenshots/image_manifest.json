@@ -801,11 +801,11 @@
       ],
       "notes": "The Inspector for a running pump with its Faceplate section: the fixture faceplate client/tools/screenshot_generator/fixtures/faceplates/Pump.vds (one pump from the Faceplates stencil, written by designer_faceplate_stencil), pointed at the pump's alias PS12.Pump3 exactly as the live section points it and given a running State reading. Rendered by the CaptureInspectorFaceplate TEST_F, which skips without a display runtime rather than overwrite this image with the no-runtime placeholder.",
       "captured": {
-        "commit": "a23ba1bc6",
+        "commit": "816c7ba45",
         "platform": "macos",
-        "dirty": true,
+        "dirty": false,
         "sha256": "9e1180bfc94c2609241bd6342a70d9d40b40cb7b1a643e5a91915343633ca7a1",
-        "last_rendered": "a23ba1bc6"
+        "last_rendered": "816c7ba45"
       }
     },
     {
@@ -817,11 +817,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of inspector-faceplate.png, from the same capture spec under `--theme light`. Carries its base capture's `parity_key`.",
       "captured": {
-        "commit": "a23ba1bc6",
+        "commit": "816c7ba45",
         "platform": "macos",
-        "dirty": true,
+        "dirty": false,
         "sha256": "f986ee0ec58dd3e9bdd0083bbf01dd0d93332ff1dee4e2d0ebd2b510109e7fea",
-        "last_rendered": "a23ba1bc6"
+        "last_rendered": "816c7ba45"
       }
     },
     {
