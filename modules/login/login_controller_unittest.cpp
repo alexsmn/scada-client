@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -336,6 +337,44 @@ TEST(LoginControllerTest, LoginCompletesAfterSessionConnect) {
   EXPECT_TRUE(completed);
   EXPECT_EQ(settings_store->GetString16("User"),
             std::optional<std::u16string>{u"ivan"});
+}
+
+// Regression test: the OPC UA backend's default address is a full URL,
+// `opc.tcp://localhost:4840`, and the login put it into `host`, which
+// ClientSession prefixes with `opc.tcp://` again -- an endpoint the URL parser
+// rejects. One full URL now reaches the session as its connection string.
+TEST(LoginControllerTest, AFullOpcUaUrlIsDialledAsIs) {
+  auto settings_store = std::make_shared<MemorySettingsStore>();
+  TestExecutor executor;
+  StrictMock<MockDialogService> dialog_service;
+  StrictMock<scada::MockSessionService> session_service;
+  ScopedScadaSessionService scoped_session_service{session_service};
+  NullTransportFactory transport_factory;
+  DeferredStatus connect;
+  std::optional<scada::SessionConnectParams> seen;
+  bool completed = false;
+
+  EXPECT_CALL(session_service, ConnectStatus(_))
+      .WillOnce(
+          [executor, &connect, &seen](scada::SessionConnectParams params) {
+            seen = params;
+            return connect.Wait(executor);
+          });
+
+  auto controller = CreateController(executor, dialog_service, settings_store,
+                                     transport_factory);
+  controller->server_host = " opc.tcp://ua-host:4840 ";
+  controller->completion_handler = [&](DataServices) { completed = true; };
+
+  controller->Login();
+  Drain(executor);
+  connect.Resolve();
+  Drain(executor);
+
+  EXPECT_TRUE(completed);
+  ASSERT_TRUE(seen.has_value());
+  EXPECT_EQ(seen->host, "");
+  EXPECT_EQ(seen->connection_string, "opc.tcp://ua-host:4840");
 }
 
 // Regression test: the auto-login info prompt used to be built by an

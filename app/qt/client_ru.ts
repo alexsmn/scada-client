@@ -4279,6 +4279,11 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <translation>Сервер:</translation>
     </message>
     <message>
+        <location filename="../../modules/login/qt/login_dialog.ui"/>
+        <source>Server address. Several addresses separated by commas name a redundant server set; the client connects to the one that is serving.</source>
+        <translation>Адрес сервера. Несколько адресов через запятую задают резервированную группу серверов; клиент подключается к тому, который ведёт работу.</translation>
+    </message>
+    <message>
         <location filename="../../modules/login/qt/login_dialog.cpp" line="76"/>
         <source>You can remove the highlighted user from list by pressing Delete.</source>
         <translation>Отмеченного пользователя можно удалить из списка нажатием Delete.</translation>

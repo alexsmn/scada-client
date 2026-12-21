@@ -15,6 +15,8 @@
 #include "net/net_executor_adapter.h"
 #include "opcua/client/application_pki.h"
 #include "opcua/client/endpoint_url.h"
+#include "opcua_bridge/client_adapters.h"
+#include "services/failover_session_service.h"
 
 #include "base/u16format.h"
 #include "scada/session_service.h"
@@ -196,6 +198,25 @@ std::string DialledHost(const std::string& server_host) {
                               ? server_host
                               : "opc.tcp://" + server_host;
   return opcua::ParseOpcTcpUrl(url).host;
+}
+
+// Reads a redundant server's ServiceLevel over a throwaway session that signs
+// in as the login does. `params` name one server, as FailoverSessionService
+// hands them over: the opc.tcp URL in `connection_string`, or a bare
+// host[:port] that ClientSession would prefix the same way.
+ServiceLevelProbe MakeServiceLevelProbe(
+    AnyExecutor executor,
+    transport::TransportFactory& transport_factory) {
+  return [executor = std::move(executor),
+          &transport_factory](scada::SessionConnectParams params) {
+    std::string endpoint = params.connection_string.empty()
+                               ? "opc.tcp://" + params.host
+                               : std::move(params.connection_string);
+    return scada::opcua_bridge::ProbeServiceLevel(
+        executor, transport_factory, std::move(endpoint),
+        std::move(params.user_name), std::move(params.password),
+        std::move(params.security));
+  };
 }
 
 std::shared_ptr<SettingsStore> CreateDefaultSettingsStore() {
@@ -529,24 +550,44 @@ void LoginController::Connect(bool allow_remote_logoff) {
     return;
   }
 
+  // Several addresses name a redundant server set (OPC UA Non-Transparent
+  // Redundancy); one address keeps the session exactly as it was.
+  const std::vector<std::string> addresses = SplitServerAddresses(server_host);
+  if (addresses.size() > 1) {
+    services_.session_service_ = std::make_shared<FailoverSessionService>(
+        std::move(services_.session_service_),
+        IsSecuritySupported()
+            ? MakeServiceLevelProbe(executor_,
+                                    services_context_.transport_factory)
+            : ServiceLevelProbe{});
+  }
+
+  scada::SessionConnectParams params{
+      .user_name = scada::ToLocalizedText(user_name),
+      .password = scada::ToLocalizedText(password),
+      .allow_remote_logoff = allow_remote_logoff,
+      // Ask the server for text in the language this client is displayed in,
+      // so node names and event messages match the rest of the window rather
+      // than whichever language the configuration was authored in. OPC UA
+      // Part 4 §5.4 Locale Negotiation,
+      // https://reference.opcfoundation.org/Core/Part4/v105/docs/5.4
+      .locale_ids = SessionLocaleIds(),
+      .security = MakeSecuritySettings()};
+  if (addresses.size() == 1) {
+    // A full `opc.tcp://` URL -- the OPC UA backend's default address is one
+    // -- must not land in `host`, which ClientSession prefixes with the
+    // scheme again.
+    SetServerAddress(params, addresses.front());
+  } else {
+    // The set (or nothing): FailoverSessionService splits it.
+    params.host = server_host;
+  }
+
   login_in_progress_ = true;
   CoSpawn(executor_, [executor = executor_, controller = weak_from_this(),
                       attempt = ++connect_attempt_,
                       session_service = services_.session_service_,
-                      params = scada::SessionConnectParams{
-                          .host = server_host,
-                          .user_name = scada::ToLocalizedText(user_name),
-                          .password = scada::ToLocalizedText(password),
-                          .allow_remote_logoff = allow_remote_logoff,
-                          // Ask the server for text in the language this
-                          // client is displayed in, so node names and event
-                          // messages match the rest of the window rather than
-                          // whichever language the configuration was authored
-                          // in. OPC UA Part 4 §5.4 Locale Negotiation,
-                          // https://reference.opcfoundation.org/Core/Part4/
-                          // v105/docs/5.4
-                          .locale_ids = SessionLocaleIds(),
-                          .security = MakeSecuritySettings()}]() mutable {
+                      params = std::move(params)]() mutable {
     return ConnectAsync(std::move(executor), std::move(controller),
                         *session_service, std::move(params), attempt);
   });
@@ -619,7 +660,17 @@ scada::SessionSecuritySettings LoginController::MakeSecuritySettings() const {
 
 bool LoginController::PromptToTrustServerCertificate() {
   const opcua::ApplicationPki pki{pki_directory_};
-  const auto rejected = pki.NewestRejected(DialledHost(server_host));
+  // A redundant set refused on any of its servers: the one asked about is the
+  // first address whose certificate was rejected.
+  std::optional<opcua::ApplicationPki::RejectedCertificate> rejected;
+  std::vector<std::string> addresses = SplitServerAddresses(server_host);
+  if (addresses.size() < 2)
+    addresses = {server_host};
+  for (const std::string& address : addresses) {
+    rejected = pki.NewestRejected(DialledHost(address));
+    if (rejected)
+      break;
+  }
   if (!rejected)
     return false;
   const std::u16string message = u16format(

@@ -203,6 +203,9 @@
         </item>
         <item>
          <widget class="QComboBox" name="serverComboBox">
+          <property name="toolTip">
+           <string>Server address. Several addresses separated by commas name a redundant server set; the client connects to the one that is serving.</string>
+          </property>
           <property name="editable">
            <bool>true</bool>
           </property>

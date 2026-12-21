@@ -1,0 +1,337 @@
+#include "services/failover_session_service.h"
+
+#include "base/test/awaitable_test.h"
+#include "base/test/test_executor.h"
+#include "scada/session_service_mock.h"
+#include "scada/status.h"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+using ::testing::_;
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
+using ::testing::NiceMock;
+using ::testing::Return;
+
+scada::CoStatus MakeStatus(scada::Status status) {
+  co_return status;
+}
+
+Awaitable<void> MakeDone() {
+  co_return;
+}
+
+scada::CoStatusOr<scada::UInt8> MakeLevel(scada::StatusOr<scada::UInt8> level) {
+  co_return level;
+}
+
+// Which server one set of connect parameters names.
+std::string Endpoint(const scada::SessionConnectParams& params) {
+  return params.host.empty() ? params.connection_string : params.host;
+}
+
+class FailoverSessionServiceTest : public ::testing::Test {
+ protected:
+  FailoverSessionServiceTest() {
+    // A server not listed in `reachable_` refuses the connect.
+    ON_CALL(*inner_, ConnectStatus(_))
+        .WillByDefault([this](scada::SessionConnectParams params) {
+          connected_.push_back(params);
+          const bool up = reachable_.contains(Endpoint(params));
+          connected_now_ = up;
+          return MakeStatus(up ? scada::Status{scada::StatusCode::Good}
+                               : scada::Status{scada::StatusCode::Bad_Timeout});
+        });
+    ON_CALL(*inner_, IsConnected(_)).WillByDefault([this](scada::Duration*) {
+      return connected_now_;
+    });
+    // The wrapped session's own reconnect repeats the server it last dialled.
+    ON_CALL(*inner_, Reconnect()).WillByDefault([this] {
+      ++reconnects_;
+      if (!connected_.empty())
+        connected_now_ = reachable_.contains(Endpoint(connected_.back()));
+      return MakeDone();
+    });
+  }
+
+  // A probe that answers each server's level from `levels_`, and records
+  // whom it asked.
+  ServiceLevelProbe MakeProbe() {
+    return [this](scada::SessionConnectParams params) {
+      probed_.push_back(params);
+      auto i = levels_.find(Endpoint(params));
+      return MakeLevel(
+          i == levels_.end()
+              ? scada::StatusOr<scada::UInt8>{scada::StatusCode::Bad_Timeout}
+              : scada::StatusOr<scada::UInt8>{i->second});
+    };
+  }
+
+  scada::Status Connect(FailoverSessionService& service, std::string host) {
+    return WaitAwaitable(executor_,
+                         service.ConnectStatus(scada::SessionConnectParams{
+                             .host = std::move(host),
+                             .user_name = scada::LocalizedText{u"operator"},
+                             .password = scada::LocalizedText{u"secret"}}));
+  }
+
+  std::vector<std::string> ConnectedEndpoints() const {
+    std::vector<std::string> endpoints;
+    for (const auto& params : connected_)
+      endpoints.push_back(Endpoint(params));
+    return endpoints;
+  }
+
+  TestExecutor executor_;
+  std::shared_ptr<NiceMock<scada::MockSessionService>> inner_ =
+      std::make_shared<NiceMock<scada::MockSessionService>>();
+  std::map<std::string, scada::UInt8> levels_;
+  std::set<std::string> reachable_;
+  bool connected_now_ = false;
+  std::vector<scada::SessionConnectParams> probed_;
+  std::vector<scada::SessionConnectParams> connected_;
+  int reconnects_ = 0;
+
+  std::vector<std::string> ProbedEndpoints() const {
+    std::vector<std::string> endpoints;
+    for (const auto& params : probed_)
+      endpoints.push_back(Endpoint(params));
+    return endpoints;
+  }
+};
+
+// ClientSession prefixes `opc.tcp://` to a `host`; a full URL in `host` was
+// dialled as `opc.tcp://opc.tcp://...` and rejected.
+TEST(SetServerAddressTest, AFullOpcUaUrlIsTheConnectionString) {
+  scada::SessionConnectParams params{.host = "stale"};
+
+  SetServerAddress(params, "opc.tcp://ua-host:4840");
+
+  EXPECT_EQ(params.host, "");
+  EXPECT_EQ(params.connection_string, "opc.tcp://ua-host:4840");
+}
+
+TEST(SetServerAddressTest, AHostAndPortIsTheHost) {
+  scada::SessionConnectParams params{.connection_string = "stale"};
+
+  SetServerAddress(params, "scada-host:2000");
+
+  EXPECT_EQ(params.host, "scada-host:2000");
+  EXPECT_EQ(params.connection_string, "");
+}
+
+TEST(SplitServerAddressesTest, TrimsAndDropsEmptyItems) {
+  EXPECT_THAT(SplitServerAddresses(" opc.tcp://a:4840 ,, opc.tcp://b:4840 ,"),
+              ElementsAre("opc.tcp://a:4840", "opc.tcp://b:4840"));
+  EXPECT_THAT(SplitServerAddresses("localhost"), ElementsAre("localhost"));
+  EXPECT_THAT(SplitServerAddresses(" , "), IsEmpty());
+  EXPECT_THAT(SplitServerAddresses(""), IsEmpty());
+}
+
+// The regression to guard: one address is exactly the connect there was
+// before redundant sets -- no probe, the parameters untouched.
+TEST_F(FailoverSessionServiceTest, OneAddressIsAPassThrough) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  reachable_ = {"opc.tcp://a:4840 "};
+
+  EXPECT_TRUE(Connect(service, "opc.tcp://a:4840 "));
+
+  EXPECT_THAT(probed_, IsEmpty());
+  ASSERT_EQ(connected_.size(), 1u);
+  EXPECT_EQ(connected_[0].host, "opc.tcp://a:4840 ");
+  EXPECT_EQ(connected_[0].connection_string, "");
+  EXPECT_EQ(connected_[0].user_name, scada::LocalizedText{u"operator"});
+
+  EXPECT_CALL(*inner_, Reconnect());
+  WaitAwaitable(executor_, service.Reconnect());
+}
+
+TEST_F(FailoverSessionServiceTest, ConnectsToTheHighestServiceLevel) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"opc.tcp://a:4840", 100}, {"opc.tcp://b:4840", 200}};
+  reachable_ = {"opc.tcp://a:4840", "opc.tcp://b:4840"};
+
+  EXPECT_TRUE(Connect(service, "opc.tcp://a:4840, opc.tcp://b:4840"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("opc.tcp://b:4840"));
+  // A full URL goes in as the connection string, so ClientSession does not
+  // prefix a second scheme; and the probe signs in as the login does.
+  EXPECT_EQ(connected_[0].host, "");
+  ASSERT_EQ(probed_.size(), 2u);
+  EXPECT_EQ(probed_[0].user_name, scada::LocalizedText{u"operator"});
+  EXPECT_EQ(probed_[0].password, scada::LocalizedText{u"secret"});
+}
+
+TEST_F(FailoverSessionServiceTest, ATieGoesToTheFirstListed) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"a:4840", 200}, {"b:4840", 200}};
+  reachable_ = {"a:4840", "b:4840"};
+
+  EXPECT_TRUE(Connect(service, "a:4840,b:4840"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a:4840"));
+  // A bare host[:port] stays a host, as with one address.
+  EXPECT_EQ(connected_[0].host, "a:4840");
+}
+
+TEST_F(FailoverSessionServiceTest, SkipsAServerThatDoesNotAnswerTheProbe) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"b", 1}};
+  reachable_ = {"a", "b"};
+
+  EXPECT_TRUE(Connect(service, "a, b"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
+TEST_F(FailoverSessionServiceTest, NoProbeAnsweredTriesTheListInOrder) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  reachable_ = {"b"};
+
+  EXPECT_TRUE(Connect(service, "a, b, c"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+}
+
+TEST_F(FailoverSessionServiceTest, NothingReachableReportsTheLastFailure) {
+  FailoverSessionService service{inner_, MakeProbe()};
+
+  const scada::Status status = Connect(service, "a, b");
+
+  EXPECT_EQ(status.code(), scada::StatusCode::Bad_Timeout);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+}
+
+// A reconnect retries the server the session was on first, unprobed, so the
+// session resumes there: a probe signing in as the same user would evict it.
+TEST_F(FailoverSessionServiceTest, ReconnectResumesOnTheCurrentServer) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"a", 100}, {"b", 200}};
+  reachable_ = {"a", "b"};
+  ASSERT_TRUE(Connect(service, "a, b"));
+  ASSERT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+  probed_.clear();
+
+  connected_now_ = false;
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_EQ(reconnects_, 1);
+  EXPECT_THAT(probed_, IsEmpty());
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+  EXPECT_TRUE(service.IsConnected());
+}
+
+TEST_F(FailoverSessionServiceTest, ReconnectProbesOnlyTheOtherServers) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"a", 100}, {"b", 200}, {"c", 150}};
+  reachable_ = {"a", "b", "c"};
+  ASSERT_TRUE(Connect(service, "a, b, c"));
+  ASSERT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+  probed_.clear();
+
+  // b goes down; of the others, c serves best.
+  connected_now_ = false;
+  reachable_.erase("b");
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_EQ(reconnects_, 1);
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "c"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "c"));
+  EXPECT_TRUE(service.IsConnected());
+}
+
+TEST_F(FailoverSessionServiceTest, ReconnectWithAllDownTriesTheOthersInOrder) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"b", 200}};
+  reachable_ = {"a", "b", "c"};
+  ASSERT_TRUE(Connect(service, "a, b, c"));
+  ASSERT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+  probed_.clear();
+
+  connected_now_ = false;
+  levels_.clear();
+  reachable_.clear();
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_EQ(reconnects_, 1);
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "c"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a", "c"));
+  EXPECT_FALSE(service.IsConnected());
+
+  // The next attempt still starts from b -- by name now, since the wrapped
+  // session last dialled c -- and finds it back.
+  reachable_ = {"b"};
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_EQ(reconnects_, 1);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a", "c", "b"));
+  EXPECT_TRUE(service.IsConnected());
+}
+
+TEST_F(FailoverSessionServiceTest, ReconnectLeavesAnUpSessionAlone) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  levels_ = {{"a", 100}};
+  reachable_ = {"a", "b"};
+  ASSERT_TRUE(Connect(service, "a, b"));
+  probed_.clear();
+
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_THAT(probed_, IsEmpty());
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
+}
+
+TEST_F(FailoverSessionServiceTest, ReconnectAfterDisconnectDoesNothing) {
+  FailoverSessionService service{inner_, MakeProbe()};
+  reachable_ = {"a", "b"};
+  ASSERT_TRUE(Connect(service, "a, b"));
+  WaitAwaitable(executor_, service.Disconnect());
+  connected_now_ = false;
+
+  // The wrapped session is asked, and has nothing to repeat either.
+  EXPECT_CALL(*inner_, Reconnect());
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
+}
+
+// A backend with no ServiceLevel (gRPC, Vidicon) tries the list in order on
+// connect and on reconnect.
+TEST_F(FailoverSessionServiceTest, WithoutAProbeUsesListOrder) {
+  FailoverSessionService service{inner_, ServiceLevelProbe{}};
+  reachable_ = {"a", "b"};
+
+  ASSERT_TRUE(Connect(service, "a, b"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
+
+  connected_now_ = false;
+  reachable_.erase("a");
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_EQ(reconnects_, 1);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+  EXPECT_TRUE(service.IsConnected());
+}
+
+TEST_F(FailoverSessionServiceTest, ReadsTheSetFromTheConnectionString) {
+  FailoverSessionService service{inner_, ServiceLevelProbe{}};
+  reachable_ = {"TCP;Host=b"};
+
+  EXPECT_TRUE(WaitAwaitable(
+      executor_, service.ConnectStatus(scada::SessionConnectParams{
+                     .connection_string = "TCP;Host=a, TCP;Host=b"})));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("TCP;Host=a", "TCP;Host=b"));
+  EXPECT_EQ(connected_[1].host, "");
+}
+
+}  // namespace

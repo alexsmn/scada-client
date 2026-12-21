@@ -8,6 +8,9 @@ find_package(opcuapp REQUIRED)
 target_include_directories(client_component_login_qt BEFORE PRIVATE
   $<TARGET_PROPERTY:opcuapp,INTERFACE_INCLUDE_DIRECTORIES>)
 target_link_libraries(client_component_login_qt PRIVATE opcuapp)
+# A redundant server set is probed for its ServiceLevel with
+# scada::opcua_bridge::ProbeServiceLevel (FailoverSessionService).
+target_link_libraries(client_component_login_qt PRIVATE scada_opcua_bridge)
 
 if(TARGET client_component_login_qt_unittests)
   target_include_directories(client_component_login_qt_unittests BEFORE PRIVATE
