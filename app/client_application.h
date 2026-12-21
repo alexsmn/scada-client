@@ -13,6 +13,7 @@
 #include "scada/co_result.h"
 #include "scada/data_services_factory.h"
 #include "scada/node_id.h"
+#include "scada/service_context.h"
 #include "scada/services.h"
 #include "scada/session_service.h"
 #include "scada/status.h"
@@ -256,7 +257,10 @@ class ClientApplication : private ClientApplicationContext {
   // One source and not two on purpose: `Profile::Load` overlays rather than
   // replaces, so calling it twice accumulates pages and windows instead of
   // superseding them.
-  [[nodiscard]] Awaitable<void> LoadProfileAsync();
+  //
+  // `context` carries the LoadProfile phase's traceparent, so the server
+  // calls it makes nest under that phase.
+  [[nodiscard]] Awaitable<void> LoadProfileAsync(scada::ServiceContext context);
 
   // What the server answered for the signed-in account's profile.
   struct ServerProfileRead {
@@ -273,21 +277,24 @@ class ClientApplication : private ClientApplicationContext {
 
   // The profile stored on the server for the signed-in user. Never throws: a
   // server that cannot answer means the local file, not a failed startup.
-  [[nodiscard]] Awaitable<ServerProfileRead> ReadServerProfileAsync();
+  [[nodiscard]] Awaitable<ServerProfileRead> ReadServerProfileAsync(
+      scada::ServiceContext context);
 
   // The profile JSON as `UserType_GetProfile` answers it, recording the
   // revision it reports in `profile_revision_`. Null when the server has no
   // such method or the call fails, so the caller can fall back.
   [[nodiscard]] Awaitable<std::optional<scada::String>> CallGetProfileAsync(
       const scada::services& services,
-      const scada::NodeId& user_id);
+      const scada::NodeId& user_id,
+      scada::ServiceContext context);
 
   // The profile JSON from the user node's `ProfileJson`/`ProfileRevision`
   // properties -- where a server predating `GetProfile` kept it. Null when the
   // read fails.
   [[nodiscard]] Awaitable<std::optional<scada::String>>
   ReadLegacyProfilePropertiesAsync(const scada::services& services,
-                                   const scada::NodeId& user_id);
+                                   const scada::NodeId& user_id,
+                                   scada::ServiceContext context);
 
   // Writes the profile to the server, reporting a failure rather than
   // swallowing it. Called from `QuitAsync` and `SignOutAsync` -- see the note

@@ -299,7 +299,8 @@ void AdoptWindowPlacement(const Profile& local, Profile& profile) {
 
 }  // namespace
 
-Awaitable<void> ClientApplication::LoadProfileAsync() {
+Awaitable<void> ClientApplication::LoadProfileAsync(
+    scada::ServiceContext context) {
   profile_ = std::make_unique<Profile>();
   profile_loaded_ = true;
   shutdown_stack_.Push([this] { profile_.reset(); });
@@ -323,7 +324,8 @@ Awaitable<void> ClientApplication::LoadProfileAsync() {
       },
       [this](scada::NamespaceIndex index) { return ServerUriForIndex(index); });
 
-  const ServerProfileRead read = co_await ReadServerProfileAsync();
+  const ServerProfileRead read =
+      co_await ReadServerProfileAsync(std::move(context));
   const boost::json::value& server = read.document;
 
   // **The server wins only when it actually holds a Qt profile.** A document
@@ -395,7 +397,7 @@ Awaitable<void> ClientApplication::LoadProfileAsync() {
 }
 
 Awaitable<ClientApplication::ServerProfileRead>
-ClientApplication::ReadServerProfileAsync() {
+ClientApplication::ReadServerProfileAsync(scada::ServiceContext context) {
   if (!master_data_services_)
     co_return ServerProfileRead{};
 
@@ -415,9 +417,10 @@ ClientApplication::ReadServerProfileAsync() {
   // startup.** A deployment whose users carry no profile at all is a supported
   // one -- it is what every build before server profiles talked to.
   std::optional<scada::String> json =
-      co_await CallGetProfileAsync(services, user_id);
+      co_await CallGetProfileAsync(services, user_id, context);
   if (!json)
-    json = co_await ReadLegacyProfilePropertiesAsync(services, user_id);
+    json = co_await ReadLegacyProfilePropertiesAsync(services, user_id,
+                                                     std::move(context));
   if (!json) {
     LOG_INFO(*logger_) << "Server cannot answer for a profile; using the local "
                           "file for this account";
@@ -440,7 +443,8 @@ ClientApplication::ReadServerProfileAsync() {
 
 Awaitable<std::optional<scada::String>> ClientApplication::CallGetProfileAsync(
     const scada::services& services,
-    const scada::NodeId& user_id) {
+    const scada::NodeId& user_id,
+    scada::ServiceContext context) {
   if (!services.method_service)
     co_return std::nullopt;
 
@@ -449,7 +453,7 @@ Awaitable<std::optional<scada::String>> ClientApplication::CallGetProfileAsync(
   // the next save must quote.
   auto result = co_await services.method_service->Call(
       user_id, scada::security::id::UserType_GetProfile, {},
-      scada::ServiceContext{});
+      std::move(context));
   if (!result.ok()) {
     LOG_INFO(*logger_) << "GetProfile unavailable ("
                        << static_cast<unsigned>(result.status().code())
@@ -478,7 +482,8 @@ Awaitable<std::optional<scada::String>> ClientApplication::CallGetProfileAsync(
 Awaitable<std::optional<scada::String>>
 ClientApplication::ReadLegacyProfilePropertiesAsync(
     const scada::services& services,
-    const scada::NodeId& user_id) {
+    const scada::NodeId& user_id,
+    scada::ServiceContext context) {
   if (!services.attribute_service)
     co_return std::nullopt;
 
@@ -487,7 +492,7 @@ ClientApplication::ReadLegacyProfilePropertiesAsync(
   // nothing writes, so this read answers Good and empty -- which is why it is
   // only the fallback.
   auto results = co_await services.attribute_service->Read(
-      scada::ServiceContext{},
+      std::move(context),
       {scada::ReadValueId{
            .node_id = MakeNestedNodeId(user_id, kProfileJsonProperty),
            .attribute_id = scada::AttributeId::Value},
@@ -664,7 +669,8 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
     TraceSpan phase_span = post_login_span.StartSpan("ReadServerKind");
     const scada::model::ServerKind kind = co_await ReadServerKind(
         std::static_pointer_cast<scada::AttributeService>(
-            master_data_services_));
+            master_data_services_),
+        ServiceContextUnder(phase_span));
     server_kind_session_->set_server_kind(kind);
     LOG_INFO(*logger_) << "Server kind: "
                        << (kind == scada::model::ServerKind::kOurs
@@ -695,7 +701,7 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
   // still be replaced wholesale.
   {
     TraceSpan phase_span = post_login_span.StartSpan("LoadProfile");
-    co_await LoadProfileAsync();
+    co_await LoadProfileAsync(ServiceContextUnder(phase_span));
   }
 
   singletons_.emplace(std::make_shared<CsvExportModule>(CsvExportModuleContext{

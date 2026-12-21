@@ -19,12 +19,13 @@ namespace {
 using scada::model::ServerKind;
 
 // Answers every Read with one fixed DataValue, or a whole-call failure, and
-// records the node it was asked for.
+// records the node and the trace id it was asked with.
 class FixedAttributeService final : public scada::AttributeService {
  public:
   scada::CoStatusOr<std::vector<scada::DataValue>> Read(
-      scada::ServiceContext,
+      scada::ServiceContext context,
       std::vector<scada::ReadValueId> inputs) override {
+    read_trace_ids.push_back(context.trace_id());
     for (const scada::ReadValueId& input : inputs)
       read_node_ids.push_back(input.node_id);
     return Answer(call_status, value, inputs.size());
@@ -39,6 +40,7 @@ class FixedAttributeService final : public scada::AttributeService {
   std::optional<scada::Status> call_status;
   scada::DataValue value;
   std::vector<scada::NodeId> read_node_ids;
+  std::vector<std::string> read_trace_ids;
 
  private:
   static scada::CoStatusOr<std::vector<scada::DataValue>> Answer(
@@ -76,6 +78,21 @@ TEST_F(ServerKindTest, ReadsTheServersNamespaceArray) {
   EXPECT_EQ(attributes_->read_node_ids,
             (std::vector<scada::NodeId>{
                 scada::NodeId{scada::id::Server_NamespaceArray}}));
+}
+
+// The bootstrap's ReadServerKind phase hands its span's context in, so the
+// probe nests under that phase in a trace.
+TEST_F(ServerKindTest, TheReadCarriesTheCallersContext) {
+  constexpr char kTraceParent[] =
+      "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+  Publish({"http://opcfoundation.org/UA/"});
+  EXPECT_EQ(WaitAwaitable(executor_,
+                          ReadServerKind(attributes_,
+                                         scada::ServiceContext{}.with_trace_id(
+                                             std::string{kTraceParent}))),
+            ServerKind::kForeign);
+  EXPECT_EQ(attributes_->read_trace_ids,
+            (std::vector<std::string>{kTraceParent}));
 }
 
 TEST_F(ServerKindTest, AServerPublishingOurNamespaceIsOurs) {

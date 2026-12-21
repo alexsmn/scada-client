@@ -6,6 +6,7 @@
 #include "metrics/otel_traces.h"
 #include "metrics/trace_parent.h"
 #include "metrics/tracer.h"
+#include "metrics/tracing.h"
 #include "scada/attribute_service.h"
 #include "scada/method_service.h"
 #include "scada/standard_node_ids.h"
@@ -161,6 +162,33 @@ TEST_F(TracingDataServicesTest, ContinuesTheCallersTrace) {
   ASSERT_TRUE(caller);
   EXPECT_EQ(spans[0]->GetTraceId(), TraceIdOf(caller->trace_id));
   EXPECT_EQ(spans[0]->GetParentSpanId(), SpanIdOf(caller->span_id));
+}
+
+// What the bootstrap does: a phase span, and the phase's calls made with
+// `ServiceContextUnder(phase)`, so each CLIENT span is the phase's child.
+TEST_F(TracingDataServicesTest, ACallUnderASpanIsItsChild) {
+  DataServices services = Trace(*tracer_);
+
+  {
+    TraceSpan phase = tracer_->StartSpan("scada.client/LoadProfile");
+    EXPECT_TRUE(WaitAwaitable(
+        executor_, services.attribute_service_->Read(
+                       ServiceContextUnder(phase),
+                       {scada::ReadValueId{.node_id = scada::id::Server}})));
+  }
+
+  auto spans = ExportedSpans();
+  ASSERT_EQ(spans.size(), 2u);
+  // The call ends first, so it is exported first.
+  EXPECT_EQ(spans[0]->GetName(), "scada.client/Read");
+  EXPECT_EQ(spans[1]->GetName(), "scada.client/LoadProfile");
+  EXPECT_EQ(spans[0]->GetTraceId(), spans[1]->GetTraceId());
+  EXPECT_EQ(spans[0]->GetParentSpanId(), spans[1]->GetSpanId());
+}
+
+TEST_F(TracingDataServicesTest, ANonExportingSpanGivesAnEmptyContext) {
+  TraceSpan span = Tracer::None().StartSpan("scada.client/LoadProfile");
+  EXPECT_TRUE(ServiceContextUnder(span).trace_id().empty());
 }
 
 TEST_F(TracingDataServicesTest, EveryWrappedCallIsASpan) {

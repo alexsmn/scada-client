@@ -1,7 +1,9 @@
 #pragma once
 
 #include "scada/data_services.h"
+#include "scada/service_context.h"
 
+class TraceSpan;
 class Tracer;
 
 // Wraps the request/response services the Client sends to a Server so that
@@ -27,3 +29,9 @@ class Tracer;
 //
 // `tracer` must outlive the returned services and every call made on them.
 DataServices TraceDataServices(DataServices services, Tracer& tracer);
+
+// A context whose calls nest under `span`: it carries the span's traceparent,
+// which the decorator above takes as the remote parent of its CLIENT span.
+// For a span that exports nothing the traceparent is empty and so is the
+// context's trace id, exactly as before.
+scada::ServiceContext ServiceContextUnder(const TraceSpan& span);

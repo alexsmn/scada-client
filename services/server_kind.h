@@ -2,6 +2,7 @@
 
 #include "base/awaitable.h"
 #include "model/namespace_uris.h"
+#include "scada/service_context.h"
 #include "scada/session_service.h"
 
 #include <memory>
@@ -34,8 +35,12 @@ class AttributeService;
 // decides `kOurs`: that is how the Client behaved before it asked, and a
 // session that cannot answer one Read is not one whose surfaces it should
 // start hiding.
+//
+// `context` is the read's: pass one carrying a span's traceparent to nest the
+// read under it in a trace.
 Awaitable<scada::model::ServerKind> ReadServerKind(
-    std::shared_ptr<scada::AttributeService> attribute_service);
+    std::shared_ptr<scada::AttributeService> attribute_service,
+    scada::ServiceContext context = {});
 
 // Forwards every call to the session it wraps, and answers
 // `scada::SessionService::IsScada()` from the server kind it is told.

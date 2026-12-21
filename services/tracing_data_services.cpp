@@ -172,6 +172,13 @@ class TracingHistoryService final : public scada::HistoryService {
 
 }  // namespace
 
+scada::ServiceContext ServiceContextUnder(const TraceSpan& span) {
+  std::string trace_parent = span.traceparent();
+  if (trace_parent.empty())
+    return {};
+  return scada::ServiceContext{}.with_trace_id(std::move(trace_parent));
+}
+
 DataServices TraceDataServices(DataServices services, Tracer& tracer) {
   if (services.attribute_service_) {
     services.attribute_service_ = std::make_shared<TracingAttributeService>(

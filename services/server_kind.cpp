@@ -8,12 +8,13 @@
 #include <vector>
 
 Awaitable<scada::model::ServerKind> ReadServerKind(
-    std::shared_ptr<scada::AttributeService> attribute_service) {
+    std::shared_ptr<scada::AttributeService> attribute_service,
+    scada::ServiceContext context) {
   if (!attribute_service)
     co_return scada::model::ServerKind::kOurs;
 
   const scada::DataValue value = co_await scada::Read(
-      *attribute_service, scada::ServiceContext{},
+      *attribute_service, std::move(context),
       scada::ReadValueId{
           .node_id = scada::NodeId{scada::id::Server_NamespaceArray},
           .attribute_id = scada::AttributeId::Value});
