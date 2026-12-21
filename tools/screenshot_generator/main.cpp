@@ -8,6 +8,8 @@
 #include "dialog_capture.h"
 #include "display_capture.h"
 #include "fixture_builder.h"
+#include "inspector_capture.h"
+#include "publish_guard.h"
 #include "screenshot_config.h"
 #include "screenshot_fixture.h"
 #include "screenshot_modules.h"
@@ -17,6 +19,7 @@
 #include "view_capture.h"
 
 #include "app/client_application.h"
+#include "display_view/display_runtime.h"
 #include "main_window/alarm_state_cluster_qt.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
@@ -195,6 +198,30 @@ TEST_F(ScreenshotGenerator, CaptureDisplay) {
   SaveDisplayScreenshot(*display_spec, executor_, FixtureConfig().json,
                         app_.timed_data_service(), app_.node_event_provider(),
                         app_.node_service());
+}
+
+// The Inspector's Faceplate section draws through the display runtime, so it
+// skips without one, as CaptureDisplay does, rather than overwrite the
+// tracked capture with the "no runtime" placeholder (backlog 814).
+TEST_F(ScreenshotGenerator, CaptureInspectorFaceplate) {
+  const ScreenshotSpec* faceplate_spec = nullptr;
+  for (const auto& spec : FixtureConfig().screenshots) {
+    if (spec.capture == "inspector-faceplate") {
+      faceplate_spec = &spec;
+      break;
+    }
+  }
+  if (!faceplate_spec || !ShouldCaptureScreenshot(faceplate_spec->filename))
+    GTEST_SKIP() << "Inspector faceplate capture not requested";
+  if (!DisplayRuntime::Get()) {
+    GTEST_SKIP() << faceplate_spec->filename
+                 << " renders through the display runtime, and none was "
+                    "loaded: "
+                 << DisplayRuntime::unavailable_reason();
+  }
+  CapturePublishGuard publish_guard{faceplate_spec->filename};
+  std::filesystem::create_directories(GetOutputDir());
+  SaveInspectorFaceplateScreenshot(*faceplate_spec);
 }
 
 TEST_F(ScreenshotGenerator, CaptureDialogs) {

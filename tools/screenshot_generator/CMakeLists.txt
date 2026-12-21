@@ -135,6 +135,8 @@ target_link_libraries(client_screenshot_generator PRIVATE
   client_display_frame_qt
   client_device_diagnostics_qt
   client_inspector_qt
+  # The Faceplate section capture: the folder and parameter names.
+  client_faceplate_qt
   client_administration_qt
   client_user_access_qt
   client_component_transmission_qt

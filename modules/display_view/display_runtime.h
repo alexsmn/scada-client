@@ -218,9 +218,30 @@ class DisplayRuntimeDocument {
   // The hyperlink of shape `shape_id`, as authored, or empty.
   std::string ShapeHyperlink(int32_t shape_id) const;
 
+  // ABI 5. A runtime serving an older ABI cannot re-point a faceplate.
+
+  // Whether the loaded runtime can set a shape's custom property.
+  bool CanSetShapeProperty() const;
+
+  // Sets custom property `label` of shape `shape_id` to `value` and
+  // re-evaluates its tag address templates -- re-points a faceplate
+  // (docs/product/faceplates-via-vds-masters.md, P4). True when it was set;
+  // false when the shape has no such property, or the runtime is older than
+  // ABI 5. After a true the data sources may have changed: read DataSources()
+  // again.
+  bool SetShapeProperty(int32_t shape_id,
+                        std::string_view label,
+                        std::string_view value);
+
+  // Whether RenderBgra leaves the page transparent rather than white, so the
+  // drawing sits on the host's own background. False, and the page stays
+  // white, with a runtime older than ABI 5.
+  bool SetTransparentPage(bool transparent);
+
  private:
   bool HasAbi2() const;
   bool HasAbi3() const;
+  bool HasAbi5() const;
 
   DisplayRuntimeDocument(const DisplayRuntime& runtime,
                          ScadaDisplayDocument document);

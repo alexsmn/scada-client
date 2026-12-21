@@ -4,8 +4,13 @@
 
 #include <gtest/gtest.h>
 
+#include <QColor>
+#include <QImage>
+#include <QPalette>
+#include <QPixmap>
 #include <QRectF>
 #include <QSize>
+#include <QWidget>
 
 #include <filesystem>
 #include <limits>
@@ -142,6 +147,64 @@ TEST(DisplayWidgetReadingTest, RemembersTheLastReadingPerDataSource) {
   // A reading belongs to the document it was given to.
   ASSERT_TRUE(widget.Open(document, DisplayDocumentKind::kAuto));
   EXPECT_FALSE(widget.LastReading(bound));
+}
+
+// A faceplate is pointed at an object by its `Device` property (backlog
+// 1205): the data sources follow, and what the old object reported goes.
+TEST(DisplayWidgetFaceplateTest, SettingTheParameterRepointsTheFaceplate) {
+#ifdef SCADA_DISPLAY_TEST_FACEPLATE
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_FACEPLATE};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  if (!DisplayRuntime::Get() || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    GTEST_SKIP() << "no display runtime or faceplate fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  DisplayWidget widget;
+  ASSERT_TRUE(widget.Open(faceplate, DisplayDocumentKind::kAuto))
+      << widget.error_message().toStdString();
+  ASSERT_EQ(widget.DataSources(), std::vector<std::string>{"Pump1.State"});
+  widget.ShowReading({.data_source = "Pump1.State", .value = 1.0});
+
+  EXPECT_EQ(widget.SetFaceplateParameter("Device", "PS12.Pump3"), 1);
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump3.State"});
+  EXPECT_FALSE(widget.LastReading("Pump1.State"));
+
+  // A property the faceplate does not have re-points nothing.
+  EXPECT_EQ(widget.SetFaceplateParameter("Feeder", "X"), 0);
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump3.State"});
+}
+
+// A faceplate drawn without its page shows the widget's parent around the
+// pump: the corner is the parent's colour, not white (backlog 1205).
+TEST(DisplayWidgetFaceplateTest, ATransparentPageShowsTheParent) {
+#ifdef SCADA_DISPLAY_TEST_FACEPLATE
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_FACEPLATE};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  if (!DisplayRuntime::Get() || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    GTEST_SKIP() << "no display runtime or faceplate fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  QWidget parent;
+  QPalette palette = parent.palette();
+  palette.setColor(QPalette::Window, QColor{10, 20, 30});
+  parent.setPalette(palette);
+  parent.setAutoFillBackground(true);
+  parent.resize(80, 80);
+  auto* widget = new DisplayWidget{&parent};
+  widget->setGeometry(0, 0, 80, 80);
+  ASSERT_TRUE(widget->Open(faceplate, DisplayDocumentKind::kAuto));
+
+  EXPECT_EQ(parent.grab().toImage().pixelColor(1, 1), QColor{Qt::white});
+  widget->set_transparent_page(true);
+  EXPECT_EQ(parent.grab().toImage().pixelColor(1, 1), QColor(10, 20, 30));
 }
 
 }  // namespace

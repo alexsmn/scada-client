@@ -90,6 +90,8 @@ size_t RequiredStructSize(uint32_t abi_version) {
       return SCADA_DISPLAY_ABI_3_SIZE;
     case 4:
       return SCADA_DISPLAY_ABI_4_SIZE;
+    case 5:
+      return SCADA_DISPLAY_ABI_5_SIZE;
     default:
       break;
   }
@@ -457,6 +459,37 @@ bool DisplayRuntimeDocument::HasAbi2() const {
 bool DisplayRuntimeDocument::HasAbi3() const {
   return runtime_.api().abi_version >= 3 &&
          runtime_.api().struct_size >= SCADA_DISPLAY_ABI_3_SIZE;
+}
+
+bool DisplayRuntimeDocument::HasAbi5() const {
+  return runtime_.api().abi_version >= 5 &&
+         runtime_.api().struct_size >= SCADA_DISPLAY_ABI_5_SIZE;
+}
+
+bool DisplayRuntimeDocument::CanSetShapeProperty() const {
+  return HasAbi5();
+}
+
+bool DisplayRuntimeDocument::SetShapeProperty(int32_t shape_id,
+                                              std::string_view label,
+                                              std::string_view value) {
+  if (!HasAbi5())
+    return false;
+  const std::string label_text{label};
+  const std::string value_text{value};
+  ScadaDisplayRect invalidated{};
+  ScadaDisplayError abi_error{};
+  return runtime_.api().set_shape_property(
+             document_, shape_id, label_text.c_str(), value_text.c_str(),
+             &invalidated, &abi_error) == 1;
+}
+
+bool DisplayRuntimeDocument::SetTransparentPage(bool transparent) {
+  if (!HasAbi5())
+    return false;
+  ScadaDisplayError abi_error{};
+  return runtime_.api().set_transparent_page(document_, transparent ? 1 : 0,
+                                             &abi_error) == 1;
 }
 
 std::vector<std::string> DisplayRuntimeDocument::DataSources() const {

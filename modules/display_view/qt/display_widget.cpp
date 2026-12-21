@@ -144,6 +144,8 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
   }
 
   title_ = QString::fromStdString(document_->Title());
+  if (transparent_page_)
+    document_->SetTransparentPage(true);
   const DisplayStatePalette palette = ThemeStatePalette();
   document_->SetStatePalette(&palette);
   updateGeometry();
@@ -153,6 +155,33 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
 
 std::vector<std::string> DisplayWidget::DataSources() const {
   return document_ ? document_->DataSources() : std::vector<std::string>{};
+}
+
+int DisplayWidget::SetFaceplateParameter(std::string_view label,
+                                         std::string_view value) {
+  if (!document_ || !document_->CanSetShapeProperty())
+    return 0;
+  // The runtime enumerates no shapes; the ones a faceplate's templates drive
+  // are the ones bound to its data sources, so those are the candidates.
+  std::vector<int32_t> shape_ids;
+  for (const std::string& source : document_->DataSources()) {
+    if (std::optional<DisplayShapeHit> hit =
+            document_->FindDataSourceShape(source);
+        hit && std::ranges::find(shape_ids, hit->id) == shape_ids.end()) {
+      shape_ids.push_back(hit->id);
+    }
+  }
+  int set = 0;
+  for (int32_t id : shape_ids) {
+    if (document_->SetShapeProperty(id, label, value))
+      ++set;
+  }
+  if (set > 0) {
+    readings_.clear();
+    SetSelection(std::nullopt);
+    update();
+  }
+  return set;
 }
 
 void DisplayWidget::SetDataSourceReading(std::string_view data_source,
@@ -214,6 +243,32 @@ bool DisplayWidget::SelectDataSourceElement(std::string_view data_source) {
     return false;
   SetSelection(std::move(hit));
   return true;
+}
+
+void DisplayWidget::set_keep_aspect(bool keep_aspect) {
+  keep_aspect_ = keep_aspect;
+  QSizePolicy policy = sizePolicy();
+  policy.setHeightForWidth(keep_aspect);
+  setSizePolicy(policy);
+  updateGeometry();
+}
+
+void DisplayWidget::set_transparent_page(bool transparent_page) {
+  transparent_page_ = transparent_page;
+  if (document_)
+    document_->SetTransparentPage(transparent_page);
+  update();
+}
+
+bool DisplayWidget::hasHeightForWidth() const {
+  return keep_aspect_ && document_;
+}
+
+int DisplayWidget::heightForWidth(int width) const {
+  if (!hasHeightForWidth())
+    return QWidget::heightForWidth(width);
+  const DisplayRect page = document_->PageBounds();
+  return static_cast<int>(std::lround(width * page.h / page.w));
 }
 
 QSize DisplayWidget::sizeHint() const {

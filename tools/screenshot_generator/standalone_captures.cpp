@@ -163,6 +163,10 @@ constexpr StandaloneCapture kStandaloneCaptures[] = {
     // by the CaptureDisplay TEST_F; nothing for this sweep to grab. Null
     // rather than absent, so an unknown key is still an error.
     {"display", nullptr},
+    // Likewise the Inspector's Faceplate section: it needs the display
+    // runtime, so the CaptureInspectorFaceplate TEST_F renders it and skips
+    // without one.
+    {"inspector-faceplate", nullptr},
     // Likewise the settings overlay: it is shown over a real main window by
     // the CaptureSettingsPanel TEST_F, which this sweep has no window for.
     {"settings", nullptr},

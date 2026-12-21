@@ -792,6 +792,25 @@
       }
     },
     {
+      "file": "inspector-faceplate.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "parity_key": "inspector-faceplate",
+      "referenced_from": [
+        "client/workbench.md"
+      ],
+      "notes": "The Inspector for a running pump with its Faceplate section: the fixture faceplate client/tools/screenshot_generator/fixtures/faceplates/Pump.vds (one pump from the Faceplates stencil, written by designer_faceplate_stencil), pointed at the pump's alias PS12.Pump3 exactly as the live section points it and given a running State reading. Rendered by the CaptureInspectorFaceplate TEST_F, which skips without a display runtime rather than overwrite this image with the no-runtime placeholder."
+    },
+    {
+      "file": "inspector-faceplate-light.png",
+      "tag": "auto-view",
+      "theme": "light",
+      "parity_key": "inspector-faceplate",
+      "published": false,
+      "referenced_from": [],
+      "notes": "Light-theme render of inspector-faceplate.png, from the same capture spec under `--theme light`. Carries its base capture's `parity_key`."
+    },
+    {
       "file": "inspector-event.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -3522,7 +3541,7 @@
   "counts": {
     "auto-dialog": 48,
     "auto-menu": 22,
-    "auto-view": 112,
+    "auto-view": 114,
     "manual-designer": 40,
     "manual-diagram": 5,
     "manual-modus": 3,
@@ -3562,6 +3581,7 @@
     "graph-cursor.png",
     "hardware-tree.png",
     "inspector-event.png",
+    "inspector-faceplate.png",
     "inspector-panel.png",
     "limits-chart.png",
     "limits.png",

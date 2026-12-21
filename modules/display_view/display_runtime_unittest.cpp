@@ -221,6 +221,21 @@ TEST(DisplayRuntimeVersionTest, AcceptsARuntimeServingAnOlderAbi) {
   EXPECT_NE(DisplayRuntimeTableRejection(api), "");
 }
 
+TEST(DisplayRuntimeVersionTest, AcceptsAnAbi4RuntimeAndMeasuresAbi5) {
+  // A runtime from before faceplates (backlog 1205) serves ABI 4 and is
+  // driven as before; only re-pointing a faceplate is missing.
+  ScadaDisplayApi api{};
+  api.abi_version = 4;
+  api.struct_size = SCADA_DISPLAY_ABI_4_SIZE;
+  EXPECT_EQ(DisplayRuntimeTableRejection(api), "");
+
+  // ABI 4's length claiming ABI 5 has no `set_shape_property` to call.
+  api.abi_version = 5;
+  EXPECT_NE(DisplayRuntimeTableRejection(api), "");
+  api.struct_size = SCADA_DISPLAY_ABI_5_SIZE;
+  EXPECT_EQ(DisplayRuntimeTableRejection(api), "");
+}
+
 // ── The quality-marking contract (backlog 1006) ─────────────────────────────
 //
 // An older runtime is driven, not refused, so the client has to tell it apart

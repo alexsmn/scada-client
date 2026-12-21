@@ -124,7 +124,10 @@ GALLERY_DEFAULT_THEME = "dark"
 # Deliberately a closed list: a skip of any other test is not an excuse for a
 # missing capture, and a display capture that is ABSENT without its test having
 # skipped is still an error.
-SKIPPABLE_CAPTURE_TESTS = {"display": "ScreenshotGenerator.CaptureDisplay"}
+SKIPPABLE_CAPTURE_TESTS = {
+    "display": "ScreenshotGenerator.CaptureDisplay",
+    "inspector-faceplate": "ScreenshotGenerator.CaptureInspectorFaceplate",
+}
 
 
 def skipped_tests(report: dict) -> dict[str, str]:

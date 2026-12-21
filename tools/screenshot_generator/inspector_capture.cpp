@@ -4,8 +4,12 @@
 #include "widget_capture.h"
 
 #include "aui/translation.h"
+#include "display_view/qt/display_widget.h"
+#include "faceplate/faceplate_lookup.h"
+#include "faceplate/qt/faceplate_selection_panel.h"
 #include "inspector/qt/inspector_panel.h"
 #include "scada/event.h"
+#include "screenshot_wait.h"
 
 #include <QString>
 
@@ -84,5 +88,36 @@ void SaveInspectorScreenshot(const ScreenshotSpec& spec) {
                   .band = LimitBand::kLoLo}},
       .controllable = false,
       .control_reason = Tr("The signal has no output channel")});
+  SaveScreenshot(&panel, spec);
+}
+
+void SaveInspectorFaceplateScreenshot(const ScreenshotSpec& spec) {
+  // A running pump, selected by its alias, whose type has a faceplate. The
+  // faceplate is the fixture the Designer's faceplate tool writes; it is
+  // pointed at the pump exactly as the live section points it, and given the
+  // reading its State address would deliver, so the pump draws running.
+  InspectorPanel panel{InspectorPanelContext{}};
+  panel.ShowElement(InspectorElementView{
+      .title = QStringLiteral("Насос 3"),
+      .node_id_text = QStringLiteral("PS12.Pump3"),
+      .value_text = QStringLiteral("1"),
+      .quality = scada::aui::Quality::kGood,
+      .updated_text = QStringLiteral("14:59:20"),
+      .updated_age_text = Tr("%1 min ago").arg(2),
+      .controllable = false,
+      .control_reason = Tr("The signal has no output channel")});
+
+  auto* faceplate = new DisplayWidget;
+  faceplate->Open(GetDataFilePath().parent_path() / "fixtures" /
+                  std::filesystem::path{kFaceplatesFolder} / "Pump.vds");
+  faceplate->SetFaceplateParameter(kFaceplateParameter, "PS12.Pump3");
+  faceplate->ShowReading({.data_source = "PS12.Pump3.State",
+                          .value = 1.0,
+                          .text = "1",
+                          .quality = 0});
+  panel.SetSectionApplies(
+      panel.AddSection(Tr("Faceplate"), MakeFaceplateFrame(faceplate)), true);
+
+  scada::screenshot_generator::PumpEventLoopFor(std::chrono::milliseconds(400));
   SaveScreenshot(&panel, spec);
 }

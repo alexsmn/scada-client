@@ -109,6 +109,15 @@ class DisplayWidget : public QWidget {
   // nothing is open.
   std::vector<std::string> DataSources() const;
 
+  // Sets custom property `label` to `value` on every shape the open
+  // document's data sources are bound to, the first shape per source, that
+  // has it -- what re-points a faceplate at another object (backlog 1205).
+  // Returns how many shapes took it: zero when none has the property, nothing
+  // is open, or the runtime is older than display ABI 5. The readings shown
+  // so far are dropped, and the data sources may have changed: read
+  // DataSources() again. Repaints.
+  int SetFaceplateParameter(std::string_view label, std::string_view value);
+
   // Shows one data source's latest reading: `state` drives the elements bound
   // to a position, `text` (when not empty) the ones bound to a value, and
   // `quality` marks a reading that is not good. Repaints.
@@ -143,7 +152,21 @@ class DisplayWidget : public QWidget {
   // is bound to it.
   bool SelectDataSourceElement(std::string_view data_source);
 
+  // Makes a layout give the widget the open page's aspect ratio
+  // (heightForWidth) rather than stretch the drawing to the space it has --
+  // for a faceplate in a narrow column. Off by default: a schematic window
+  // sizes the widget itself, by its zoom.
+  void set_keep_aspect(bool keep_aspect);
+
+  // Draws the document without its white page, over the widget's parent --
+  // for a faceplate in a panel. Applies to the open document and every one
+  // opened after. Needs a display runtime at ABI 5; an older one keeps the
+  // page white.
+  void set_transparent_page(bool transparent_page);
+
   QSize sizeHint() const override;
+  bool hasHeightForWidth() const override;
+  int heightForWidth(int width) const override;
 
  protected:
   void paintEvent(QPaintEvent* event) override;
@@ -170,6 +193,9 @@ class DisplayWidget : public QWidget {
   // What `ShowReading` last handed `document_`, per data source; cleared when
   // a document opens.
   std::map<std::string, DisplayDataSourceReading, std::less<>> readings_;
+
+  bool keep_aspect_ = false;
+  bool transparent_page_ = false;
 
   SelectionCallback selection_callback_;
   DoubleClickCallback double_click_callback_;

@@ -27,6 +27,7 @@
 #include "export/configuration/export_configuration_module.h"
 #include "export/csv/csv_export_module.h"
 #include "export/excel/excel_export_module.h"
+#include "faceplate/qt/faceplate_selection_panel.h"
 #include "favorites/favorites_module.h"
 #include "filesystem/filesystem_component.h"
 #include "main_window/main_window.h"
@@ -201,7 +202,9 @@ ClientApplication::ClientApplication(ClientApplicationContext&& context)
   routing_data_services_->AddConnection(scada::kPrimaryConnection,
                                         master_data_services_->as_services());
 
-  // Registration order is tab order after the Inspector.
+  // Registration order is the order of the sections below the Inspector's
+  // card. The faceplate comes first: it is the selected object itself.
+  RegisterFaceplateSelectionPanel(*selection_panel_registry_);
   RegisterDeviceDiagnosticsSelectionPanel(*selection_panel_registry_);
   RegisterUserAccessSelectionPanel(*selection_panel_registry_);
   RegisterTransmissionRuleSelectionPanel(*selection_panel_registry_);

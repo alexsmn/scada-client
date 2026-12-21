@@ -1,6 +1,6 @@
 # Screen gallery
 
-91 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
+92 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
 
 Each capture is rendered in both appearances. The client follows the host OS light/dark preference by default, so both are what operators actually see. The previews below are the dark render; the light one is linked beside it.
 
@@ -8,7 +8,7 @@ Each capture is rendered in both appearances. The client follows the host OS lig
 
 ## Views
 
-Workspace views and panels — what the operator works in. (56)
+Workspace views and panels — what the operator works in. (57)
 
 | Capture | Preview | |
 |---|---|---|
@@ -39,6 +39,7 @@ Workspace views and panels — what the operator works in. (56)
 | **Graph cursor**<br>`graph-cursor.png` | <img src="graph-cursor.png" alt="Graph cursor" width="360"> | [Light](graph-cursor-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/graph/) |
 | **Hardware tree**<br>`hardware-tree.png` | <img src="hardware-tree.png" alt="Hardware tree" width="360"> | [Light](hardware-tree-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
 | **Inspector event**<br>`inspector-event.png` | <img src="inspector-event.png" alt="Inspector event" width="360"> | [Light](inspector-event-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Inspector faceplate**<br>`inspector-faceplate.png` | <img src="inspector-faceplate.png" alt="Inspector faceplate" width="360"> | [Light](inspector-faceplate-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Inspector panel**<br>`inspector-panel.png` | <img src="inspector-panel.png" alt="Inspector panel" width="360"> | [Light](inspector-panel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Limits chart**<br>`limits-chart.png` | <img src="limits-chart.png" alt="Limits chart" width="360"> | [Light](limits-chart-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/architecture/) |
 | **Object tree**<br>`object-tree.png` | <img src="object-tree.png" alt="Object tree" width="360"> | [Light](object-tree-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |

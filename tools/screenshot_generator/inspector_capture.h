@@ -12,3 +12,9 @@ void SaveInspectorScreenshot(const ScreenshotSpec& spec);
 // journal-row selection (UX 2.2): severity band pill, message, event time,
 // acknowledgement state and the Acknowledge action.
 void SaveInspectorEventScreenshot(const ScreenshotSpec& spec);
+
+// Renders the Inspector for a pump with its Faceplate section (backlog 1205):
+// the fixture faceplate `fixtures/faceplates/Pump.vds`, pointed at the pump
+// and showing it running. Needs the display runtime; the caller skips
+// without one.
+void SaveInspectorFaceplateScreenshot(const ScreenshotSpec& spec);

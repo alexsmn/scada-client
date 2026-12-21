@@ -1391,6 +1391,11 @@
         <source>Control…</source>
         <translation>Управление…</translation>
     </message>
+    <!-- modules/faceplate/qt/faceplate_selection_panel.cpp (the Inspector's Faceplate section) -->
+    <message>
+        <source>Faceplate</source>
+        <translation>Лицевая панель</translation>
+    </message>
     <!-- modules/device_diagnostics/qt/device_diagnostics_panel.cpp + main_window (Device diagnostics dock) -->
     <message>
         <source>Device diagnostics</source>

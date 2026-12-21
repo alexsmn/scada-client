@@ -1727,6 +1727,13 @@
       "height": 420
     },
     {
+      "_comment": "The Inspector for a pump with its Faceplate section (backlog 1205): fixtures/faceplates/Pump.vds, written by designer_faceplate_stencil, pointed at PS12.Pump3 and running. Rendered by the CaptureInspectorFaceplate TEST_F, which skips without a display runtime.",
+      "capture": "inspector-faceplate",
+      "filename": "inspector-faceplate.png",
+      "width": 320,
+      "height": 640
+    },
+    {
       "type": "Table",
       "filename": "table.png",
       "width": 1460,
