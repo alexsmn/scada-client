@@ -173,6 +173,18 @@ constexpr StatusTextEntry kStatusTexts[] = {
      QT_TRANSLATE_NOOP("", "The server cannot change the user of a session")},
     {scada::StatusCode::Bad_BrowseNameDuplicated,
      QT_TRANSLATE_NOOP("", "An item of this name already exists here")},
+    {scada::StatusCode::Bad_IndexRangeInvalid,
+     QT_TRANSLATE_NOOP("", "The index range is not valid")},
+    {scada::StatusCode::Bad_IndexRangeNoData,
+     QT_TRANSLATE_NOOP("", "There is no data in the index range")},
+    {scada::StatusCode::Bad_IndexRangeDataMismatch,
+     QT_TRANSLATE_NOOP("", "The value does not match the index range")},
+    {scada::StatusCode::Bad_FilterNotAllowed,
+     QT_TRANSLATE_NOOP("", "This filter cannot be used here")},
+    {scada::StatusCode::Bad_DeadbandFilterInvalid,
+     QT_TRANSLATE_NOOP("", "The deadband is not valid")},
+    {scada::StatusCode::Bad_WriteNotSupported,
+     QT_TRANSLATE_NOOP("", "This kind of write is not supported")},
 };
 
 struct QualifierFlagTextEntry {

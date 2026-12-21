@@ -3510,6 +3510,30 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <source>An item of this name already exists here</source>
         <translation>Элемент с таким именем здесь уже есть</translation>
     </message>
+    <message>
+        <source>The index range is not valid</source>
+        <translation>Неправильный диапазон индексов</translation>
+    </message>
+    <message>
+        <source>There is no data in the index range</source>
+        <translation>В диапазоне индексов нет данных</translation>
+    </message>
+    <message>
+        <source>The value does not match the index range</source>
+        <translation>Значение не соответствует диапазону индексов</translation>
+    </message>
+    <message>
+        <source>This filter cannot be used here</source>
+        <translation>Этот фильтр здесь неприменим</translation>
+    </message>
+    <message>
+        <source>The deadband is not valid</source>
+        <translation>Неправильная зона нечувствительности</translation>
+    </message>
+    <message>
+        <source>This kind of write is not supported</source>
+        <translation>Такая запись не поддерживается</translation>
+    </message>
     <!-- Data-quality flags, rendered as a space-separated run
          (client/services/core_ui_text.cpp). Kept abbreviated exactly as before: the
          strip sits in a narrow grid cell. -->
