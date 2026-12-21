@@ -799,7 +799,14 @@
       "referenced_from": [
         "client/workbench.md"
       ],
-      "notes": "The Inspector for a running pump with its Faceplate section: the fixture faceplate client/tools/screenshot_generator/fixtures/faceplates/Pump.vds (one pump from the Faceplates stencil, written by designer_faceplate_stencil), pointed at the pump's alias PS12.Pump3 exactly as the live section points it and given a running State reading. Rendered by the CaptureInspectorFaceplate TEST_F, which skips without a display runtime rather than overwrite this image with the no-runtime placeholder."
+      "notes": "The Inspector for a running pump with its Faceplate section: the fixture faceplate client/tools/screenshot_generator/fixtures/faceplates/Pump.vds (one pump from the Faceplates stencil, written by designer_faceplate_stencil), pointed at the pump's alias PS12.Pump3 exactly as the live section points it and given a running State reading. Rendered by the CaptureInspectorFaceplate TEST_F, which skips without a display runtime rather than overwrite this image with the no-runtime placeholder.",
+      "captured": {
+        "commit": "c444684d8",
+        "platform": "macos",
+        "dirty": false,
+        "sha256": "b21cfe5f223e9ff9918e8b84b8917f4edc8c363e75d80bd438c526270b37b687",
+        "last_rendered": "c444684d8"
+      }
     },
     {
       "file": "inspector-faceplate-light.png",
@@ -808,7 +815,14 @@
       "parity_key": "inspector-faceplate",
       "published": false,
       "referenced_from": [],
-      "notes": "Light-theme render of inspector-faceplate.png, from the same capture spec under `--theme light`. Carries its base capture's `parity_key`."
+      "notes": "Light-theme render of inspector-faceplate.png, from the same capture spec under `--theme light`. Carries its base capture's `parity_key`.",
+      "captured": {
+        "commit": "c444684d8",
+        "platform": "macos",
+        "dirty": false,
+        "sha256": "ef14cea2a0223696f166828f3c3f285e9599f177d1f58516da3d7b868bef9aec",
+        "last_rendered": "c444684d8"
+      }
     },
     {
       "file": "inspector-event.png",
