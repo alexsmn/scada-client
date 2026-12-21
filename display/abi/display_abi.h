@@ -106,7 +106,12 @@ extern "C" {
 // shapes) but not all of it, and a host cannot tell which; it treats every
 // ABI 3 table as lacking it. The table layout is ABI 3's, and
 // `SCADA_DISPLAY_ABI_4_SIZE` equals `SCADA_DISPLAY_ABI_3_SIZE`.
-#define SCADA_DISPLAY_ABI_VERSION 4u
+//
+// ABI 5 (backlog 1205) appends `set_shape_property`, which re-points a
+// faceplate -- a master instance whose tag addresses are templates over its
+// custom properties -- at another object, for the client's Faceplate section.
+// Nothing before `get_shape_hyperlink` moved.
+#define SCADA_DISPLAY_ABI_VERSION 5u
 
 // ── Plain data ──────────────────────────────────────────────────────────────
 
@@ -320,7 +325,8 @@ typedef struct ScadaDisplayApi {
       ScadaDisplayDocument document);
 
   // The `index`th data source, in document order, as UTF-8 in storage the
-  // document owns until `close_document`; NULL when `index` is out of range.
+  // document owns until `close_document` or the next `set_shape_property`
+  // that returns 1; NULL when `index` is out of range.
   const char*(SCADA_DISPLAY_CALL* get_data_source)(
       ScadaDisplayDocument document,
       int32_t index);
@@ -407,6 +413,32 @@ typedef struct ScadaDisplayApi {
   const char*(SCADA_DISPLAY_CALL* get_shape_hyperlink)(
       ScadaDisplayDocument document,
       int32_t shape_id);
+
+  // ── ABI 5 ──
+  // Gate every member below on `struct_size >= SCADA_DISPLAY_ABI_5_SIZE`.
+
+  // Sets the custom property labelled `label` of the shape `shape_id` (an id
+  // from `hit_test` or `find_data_source_shape`, at any depth) to the text
+  // `value`, re-evaluates that shape's tag address templates -- the
+  // invisible `Address.<tag>` properties whose formulas build an address
+  // from the others -- and re-lists the document's data sources. Reports the
+  // region needing repaint in `invalidated_bounds`. Returns 1 when it was
+  // set, 0 when there is no such shape or the shape has no such property of
+  // its own (an ordinary answer: the host tries the next shape), and a
+  // negative value on failure with `error` filled.
+  //
+  // After a 1 the host reads `get_data_source_count` and `get_data_source`
+  // again and resubscribes: the strings it read before may be gone. A tag
+  // row whose address changed has dropped its reading and draws as before
+  // its first one, its value fields showing "?", until a reading for the new
+  // address arrives.
+  int32_t(SCADA_DISPLAY_CALL* set_shape_property)(
+      ScadaDisplayDocument document,
+      int32_t shape_id,
+      const char* label,
+      const char* value,
+      ScadaDisplayRect* invalidated_bounds,
+      ScadaDisplayError* error);
 } ScadaDisplayApi;
 
 // How many bytes of the table ABI 1 defined — through `runtime_version`, its
@@ -440,6 +472,12 @@ typedef struct ScadaDisplayApi {
 // host measures each version against its own constant and a later ABI that
 // does append a member never has to reason about which one to borrow.
 #define SCADA_DISPLAY_ABI_4_SIZE SCADA_DISPLAY_ABI_3_SIZE
+
+// How many bytes of the table ABI 5 defined — through `set_shape_property`,
+// its last member. Same rule as ABI 1's.
+#define SCADA_DISPLAY_ABI_5_SIZE                   \
+  (offsetof(ScadaDisplayApi, set_shape_property) + \
+   sizeof(((const ScadaDisplayApi*)0)->set_shape_property))
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 
