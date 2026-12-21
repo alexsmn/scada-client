@@ -207,4 +207,37 @@ TEST(DisplayWidgetFaceplateTest, ATransparentPageShowsTheParent) {
   EXPECT_EQ(parent.grab().toImage().pixelColor(1, 1), QColor(10, 20, 30));
 }
 
+// The faceplate's pump follows the reading of the object it is pointed at:
+// lime while running, red while stopped. The fixture once predated
+// NewMasterInstance copying formulas, and its pump stayed red whatever it
+// read, which the published screenshot showed (backlog 1205).
+TEST(DisplayWidgetFaceplateTest, ThePumpFollowsTheObjectsReading) {
+#ifdef SCADA_DISPLAY_TEST_FACEPLATE
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_FACEPLATE};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  if (!DisplayRuntime::Get() || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    GTEST_SKIP() << "no display runtime or faceplate fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  DisplayWidget widget;
+  widget.resize(80, 80);
+  ASSERT_TRUE(widget.Open(faceplate, DisplayDocumentKind::kAuto));
+  ASSERT_EQ(widget.SetFaceplateParameter("Device", "PS12.Pump3"), 1);
+  // Inside the pump's circle, left of the triangle drawn in it.
+  const QPoint in_the_pump{22, 40};
+
+  widget.ShowReading(
+      {.data_source = "PS12.Pump3.State", .value = 1.0, .text = "1"});
+  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump),
+            QColor(0, 255, 0));
+  widget.ShowReading(
+      {.data_source = "PS12.Pump3.State", .value = 0.0, .text = "0"});
+  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump),
+            QColor(255, 0, 0));
+}
+
 }  // namespace
