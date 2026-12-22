@@ -2078,6 +2078,14 @@ TEST_P(ClientServerE2eTest, ProfileLoad_ReadsTheServerCopyOnNextSignIn) {
   // the second save with `Bad_ObjectIsBusy`. The client now reads through
   // `UserType_GetProfile`, which answers from the row `SaveProfile` wrote.
 
+  // Its sibling ProfileSave_PersistsPagesOnServer's reason: against an
+  // external target the guest's password is not the fixture's, and the
+  // server's database is not the suite's to read (it failed with
+  // Bad_WrongLoginCredentials against the web e2e gateway, 2026-12-21).
+  if (UsesExternalServer())
+    GTEST_SKIP() << "signs in as the fixture's guest and reads the profile "
+                    "back from the server's own database";
+
   constexpr int kGuestUserId = 12;
   constexpr std::string_view kSavedPageTitle = "E2E Server Profile Page";
   const std::vector<std::string> client_args{"--test-profile-save-file=" +
