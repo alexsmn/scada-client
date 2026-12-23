@@ -162,6 +162,27 @@ TEST_F(SummaryModelTest, AddContainedItemExpandsGroupOnExecutor) {
   EXPECT_THAT(titles, UnorderedElementsAre(u"TS.2", u"TS.4"));
 }
 
+// Backlog 727: the view can close while the group it was given expands.
+TEST_F(SummaryModelTest, ModelGoneWhileAGroupExpandsAddsNothing) {
+  const scada::NodeId group_id{1, 1};
+  const scada::NodeId item_id{2, 1};
+  node_service_.Add(MakeNodeState(group_id, scada::NodeClass::Object,
+                                  scada::id::BaseObjectType));
+  node_service_.Add(MakeNodeState(item_id, scada::NodeClass::Variable,
+                                  scada::id::BaseVariableType, group_id,
+                                  scada::id::Organizes));
+  timed_data_service_.AddTimedData(MakeNodeIdFormula(item_id));
+
+  auto model = std::make_unique<SummaryModel>(
+      SummaryModelContext{executor_, node_service_, timed_data_service_});
+  model->Load(WindowDefinition{kSummaryWindowInfo});
+  model->AddContainedItem(group_id, 0);
+  model.reset();
+
+  // Without the check this adds a column to the freed model and crashes.
+  Drain(executor_);
+}
+
 TEST_F(SummaryModelTest, HourlySummaryForDayShows24Rows) {
   auto start_time = TestTimeFromString("15 Nov 2004 10:00:00 UTC");
   auto time_range =

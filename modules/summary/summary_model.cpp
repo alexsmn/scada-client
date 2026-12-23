@@ -33,9 +33,13 @@
 namespace {
 
 Awaitable<void> AddContainedItemAsync(SummaryModel& model,
+                                      CancelationRef model_alive,
                                       AnyExecutor executor,
                                       NodeRef node) {
   auto child_ids = co_await ExpandGroupItemIdsAsync(std::move(executor), node);
+  // The view can close while the group expands.
+  if (model_alive.canceled())
+    co_return;
   for (const auto& child_id : child_ids) {
     model.AddColumn(MakeNodeIdFormula(child_id));
   }
@@ -600,11 +604,10 @@ void SummaryModel::OnColumnTitleChanged(int column) {
 
 void SummaryModel::AddContainedItem(const scada::NodeId& node_id,
                                     unsigned flags) {
-  // TOOD: Capture by weak pointer.
   CoSpawn(executor_,
-          [this, executor = executor_,
+          [this, model_alive = cancelation_.ref(), executor = executor_,
            node = node_service_.GetNode(node_id)]() -> Awaitable<void> {
-            return AddContainedItemAsync(*this, executor, node);
+            return AddContainedItemAsync(*this, model_alive, executor, node);
           });
 }
 

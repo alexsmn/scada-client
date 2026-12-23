@@ -1,15 +1,23 @@
 #include "main_window/main_window_util.h"
 
+#include "aui/dialog_service_mock.h"
+#include "base/test/awaitable_test.h"
+#include "base/test/test_executor.h"
 #include "controller/command_ui_registry.h"
+#include "controller/contents_model.h"
 #include "controller/main_menu_id.h"
 #include "controller/window_info.h"
+#include "core/node_command_context.h"
+#include "main_window/main_window_mock.h"
 #include "node_service/test/fake_node_service.h"
 #include "resources/common_resources.h"
 #include "scada/standard_node_ids.h"
+#include "test/fake_opened_view.h"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -169,6 +177,70 @@ TEST(GetDefaultNodeWindowInfoTest, APlainObjectStillOpensItsProperties) {
                        .type_definition_id = scada::id::BaseObjectType});
 
   EXPECT_EQ(GetDefaultNodeWindowInfo(object, {}).name, "NewProps");
+}
+
+// Counts, in a counter that outlives it, the items added to it.
+class CountingContents : public ContentsModel {
+ public:
+  explicit CountingContents(int& added) : added_{added} {}
+
+  void AddContainedItem(const scada::NodeId&, unsigned) override { ++added_; }
+
+ private:
+  int& added_;
+};
+
+// An open view that takes items and owns the contents they go to.
+class ViewWithContents : public FakeOpenedView {
+ public:
+  explicit ViewWithContents(int& added)
+      : FakeOpenedView{WindowInfo{.flags = WIN_INS}}, contents_{added} {}
+
+  ContentsModel* GetContents() override { return &contents_; }
+
+ private:
+  CountingContents contents_;
+};
+
+class ExecuteDefaultNodeCommandTest : public ::testing::Test {
+ protected:
+  // Ctrl+activates a variable, which inserts it into `view_`.
+  void Activate() {
+    EXPECT_CALL(main_window_, GetActiveDataView())
+        .WillRepeatedly(::testing::Return(view_.get()));
+    const NodeRef node = node_service_.Add(
+        scada::NodeState{.node_id = scada::NodeId{"Demo.Temperature", 2},
+                         .node_class = scada::NodeClass::Variable,
+                         .type_definition_id = scada::NodeId{63}});
+    ExecuteDefaultNodeCommand(
+        executor_,
+        NodeCommandContext{.main_window = &main_window_,
+                           .dialog_service = dialog_service_,
+                           .node = node,
+                           .key_modifiers = scada::aui::ControlModifier});
+  }
+
+  TestExecutor executor_;
+  FakeNodeService node_service_;
+  ::testing::NiceMock<MockDialogService> dialog_service_;
+  ::testing::NiceMock<MockMainWindow> main_window_;
+  int added_ = 0;
+  std::unique_ptr<ViewWithContents> view_ =
+      std::make_unique<ViewWithContents>(added_);
+};
+
+TEST_F(ExecuteDefaultNodeCommandTest, CtrlInsertsIntoTheActiveView) {
+  Activate();
+  Drain(executor_);
+  EXPECT_EQ(added_, 1);
+}
+
+// Backlog 727: the view can close before the items to insert are known.
+TEST_F(ExecuteDefaultNodeCommandTest, ViewClosedMeanwhileInsertsNothing) {
+  Activate();
+  view_.reset();
+  Drain(executor_);
+  EXPECT_EQ(added_, 0);
 }
 
 }  // namespace

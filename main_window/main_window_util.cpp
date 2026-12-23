@@ -67,11 +67,11 @@ bool ExecuteDefaultNodeCommand(const AnyExecutor& executor,
     if ((&view->GetWindowInfo() == &window_info) ||
         (context.key_modifiers & scada::aui::ControlModifier)) {
       // insert items into active frame
-      // TODO: Capture weak pointer.
+      // The view, and `contents` with it, can close while the group expands.
       CoSpawn(
           executor,
-          [executor, contents, node = context.node,
-           key_modifiers = context.key_modifiers,
+          [executor, contents, contents_alive = contents->GetLifetimeRef(),
+           node = context.node, key_modifiers = context.key_modifiers,
            is_group = IsInstanceOf(
                context.node, scada::data_items::id::DataGroupType)]() mutable
               -> Awaitable<void> {
@@ -81,6 +81,8 @@ bool ExecuteDefaultNodeCommand(const AnyExecutor& executor,
             } else {
               node_ids = MakeNodeIdSet(node.node_id());
             }
+            if (contents_alive.canceled())
+              co_return;
             unsigned flags = (key_modifiers & scada::aui::ControlModifier)
                                  ? ContentsModel::APPEND
                                  : 0;
