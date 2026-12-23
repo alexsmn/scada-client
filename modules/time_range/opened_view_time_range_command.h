@@ -13,6 +13,7 @@ class TimeModel;
 
 using TimeModelGetter = std::function<TimeModel*()>;
 
+// Asks the operator for a custom range: ShowTimeRangeDialog, or a test's stub.
 using TimeRangeDialogRunner =
     std::function<Awaitable<scada::RelativeTimeRange>(DialogService&,
                                                       TimeRangeContext&&)>;

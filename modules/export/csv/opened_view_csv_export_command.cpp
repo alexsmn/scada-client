@@ -19,15 +19,12 @@ CommandHandler* OpenedViewCsvExportCommand::GetCommandHandler(
 void OpenedViewCsvExportCommand::ExecuteCommand(unsigned command_id) {
   scada::base::Check(command_id == ID_EXPORT_CSV);
   if (auto* export_model = export_model_getter_()) {
-    // The export checks the token itself, after each dialog. CoSpawn's own
-    // cancelation overload would hold it alive for the whole export.
+    // The export checks the ref itself, after each dialog.
     CoSpawn(
-        executor_,
+        executor_, cancelation_,
         [executor = executor_, &dialog_service = dialog_service_,
          &profile = profile_, export_model, view_alive = cancelation_.ref(),
          window_title = window_title_getter_()]() mutable -> Awaitable<void> {
-          if (view_alive.canceled())
-            co_return;
           co_await RunCsvExport({.executor_ = executor,
                                  .dialog_service_ = dialog_service,
                                  .profile_ = profile,

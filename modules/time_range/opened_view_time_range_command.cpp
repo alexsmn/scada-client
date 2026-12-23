@@ -59,15 +59,10 @@ void OpenedViewTimeRangeCommand::ExecuteCommand(unsigned command_id) {
 
   if (time_range->type == scada::RelativeTimeRange::Type::Custom) {
     auto range = model->GetTimeRange();
-    // Checked by hand after the dialog, not passed to CoSpawn: that overload
-    // looks once, at the start, and then holds the token itself, so a view
-    // closed under the dialog would never read as gone.
-    CoSpawn(executor_,
+    CoSpawn(executor_, cancelation_,
             [model, view_alive = cancelation_.ref(), show_dialog = show_dialog_,
              &dialog_service = dialog_service_, &profile = profile_,
              range]() mutable -> Awaitable<void> {
-              if (view_alive.canceled())
-                co_return;
               scada::RelativeTimeRange picked =
                   co_await show_dialog(dialog_service, {profile, range});
               // `model` belongs to the view.
