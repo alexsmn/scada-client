@@ -2,6 +2,7 @@
 
 #include "base/any_executor.h"
 #include "base/check.h"
+#include "base/no_destructor.h"
 #include "base/range_util.h"
 #include "base/u16format.h"
 #include "model/data_items_node_ids.h"
@@ -67,25 +68,33 @@ const std::unordered_map<scada::NodeId, const PropertyDefinition*>
         {scada::data_items::id::TsFormatType_CloseColor, &kColorPropDef},
 };
 
-const LiveValuePropertyDefinition kLiveTimeDef{scada::aui::TableColumn::LEFT,
-                                               130};
-const LiveValuePropertyDefinition kLiveTextDef{scada::aui::TableColumn::LEFT,
-                                               150};
-const LiveValuePropertyDefinition kLiveCountDef{scada::aui::TableColumn::RIGHT};
+// How the live value `declaration_id` is shown, or null if it is not shown as a
+// column. A list, not every component of a type: others are commands, whole
+// histories, or belong to a view of their own.
+const PropertyDefinition* FindLiveValueDefinition(
+    const scada::NodeId& declaration_id) {
+  static const scada::base::NoDestructor<LiveValuePropertyDefinition> time{
+      scada::aui::TableColumn::LEFT, 130};
+  static const scada::base::NoDestructor<LiveValuePropertyDefinition> text{
+      scada::aui::TableColumn::LEFT, 150};
+  static const scada::base::NoDestructor<LiveValuePropertyDefinition> count{
+      scada::aui::TableColumn::RIGHT};
 
-// The components shown as columns. A list, not every component of a type:
-// others are commands, whole histories, or belong to a view of their own.
-const std::unordered_map<scada::NodeId, const PropertyDefinition*>
-    kLiveValueMap = {
-        {scada::history::id::ReportType_LastRunTime, &kLiveTimeDef},
-        {scada::history::id::ReportType_LastRunStatus, &kLiveTextDef},
-        {scada::history::id::ReportType_NextRunTime, &kLiveTimeDef},
-        {scada::history::id::HistoricalDatabaseType_ItemCount, &kLiveCountDef},
-        {scada::history::id::HistoricalDatabaseType_WriteValueCount,
-         &kLiveCountDef},
-        {scada::history::id::HistoricalDatabaseType_PendingTaskCount,
-         &kLiveCountDef},
-};
+  if (declaration_id == scada::history::id::ReportType_LastRunTime ||
+      declaration_id == scada::history::id::ReportType_NextRunTime) {
+    return time.get();
+  }
+  if (declaration_id == scada::history::id::ReportType_LastRunStatus)
+    return text.get();
+  if (declaration_id == scada::history::id::HistoricalDatabaseType_ItemCount ||
+      declaration_id ==
+          scada::history::id::HistoricalDatabaseType_WriteValueCount ||
+      declaration_id ==
+          scada::history::id::HistoricalDatabaseType_PendingTaskCount) {
+    return count.get();
+  }
+  return nullptr;
+}
 
 // Returns unfetched type definitions.
 std::unordered_set<NodeRef> GetChildTypeDefinitions(
@@ -226,9 +235,9 @@ const PropertyDefinition* PropertyService::GetPropertyDef(
     return i->second;
   }
 
-  if (auto i = kLiveValueMap.find(prop_decl.node_id());
-      i != kLiveValueMap.end()) {
-    return i->second;
+  if (const PropertyDefinition* live_value =
+          FindLiveValueDefinition(prop_decl.node_id())) {
+    return live_value;
   }
 
   if (prop_decl.node_class() == scada::NodeClass::ReferenceType)
@@ -284,7 +293,7 @@ void PropertyService::GetTypeLiveValues(
   scada::base::Check(type_definition.fetched());
   for (NodeRef type = type_definition; type; type = type.supertype()) {
     for (const NodeRef& component : type.targets(scada::id::HasComponent)) {
-      if (kLiveValueMap.contains(component.node_id()))
+      if (FindLiveValueDefinition(component.node_id()))
         property_decls.emplace(component);
     }
   }

@@ -234,10 +234,14 @@ void NodeTableModel::StartLiveRefresh() {
     return;
   }
   live_refresh_running_ = true;
-  // Keeps the model alive for the read, as in SetParentNode.
-  CoSpawn(executor_, cancelation_,
+  // Keeps the model alive for the read, as in SetParentNode. Spawned without
+  // the cancelation, whose token CoSpawn would hold: canceled() could then
+  // never turn true.
+  CoSpawn(executor_,
           [this, self = shared_from_this(),
            cancelation = cancelation_.ref()]() mutable -> Awaitable<void> {
+            if (cancelation.canceled())
+              co_return;
             co_await ReadLiveValues();
             if (cancelation.canceled())
               co_return;
@@ -269,10 +273,9 @@ Awaitable<void> NodeTableModel::ReadLiveValues() {
         continue;
       targets.emplace_back(row.node.node_id(),
                            column.property_declaration.node_id());
-      inputs.push_back({.node_id = MakeNestedNodeId(
-                            row.node.node_id(),
-                            column.property_declaration.browse_name().name()),
-                        .attribute_id = scada::AttributeId::Value});
+      inputs.push_back(
+          {.node_id = MakeNestedNodeId(row.node.node_id(), column.browse_name),
+           .attribute_id = scada::AttributeId::Value});
     }
   }
   if (inputs.empty())
@@ -501,8 +504,8 @@ void NodeTableModel::UpdateColumns(const PropertyDefs& property_defs) {
 
   auto AddProp = [this, &columns](const NodeRef& property_declaration,
                                   const PropertyDefinition& def) {
-    columns_.emplace_back(scada::AttributeId::Value, property_declaration,
-                          &def);
+    columns_.emplace_back(scada::AttributeId::Value, property_declaration, &def,
+                          property_declaration.browse_name().name());
     int width = def.width() ? def.width() : 75;
     auto title = def.GetTitle(*this, property_declaration);
     columns.emplace_back(static_cast<int>(columns.size()), title, width,

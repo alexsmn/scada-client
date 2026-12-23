@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <span>
+#include <string>
 
 namespace scada {
 class AttributeService;
@@ -130,6 +131,9 @@ class NodeTableModel : private PropertyContext,
     scada::AttributeId attr_id;
     NodeRef property_declaration;
     const PropertyDefinition* prop_def;
+    // The declaration's name, copied while it is loaded: the declaration may be
+    // unloaded later, and its live values are read by name all along.
+    std::string browse_name;
   };
 
   std::vector<Column> columns_;
