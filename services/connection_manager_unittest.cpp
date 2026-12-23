@@ -271,6 +271,13 @@ TEST_F(ConnectionManagerTest, AServerNoDefinitionNamesStillGetsAnId) {
   EXPECT_EQ(manager().FindByServerUri("urn:old"), reserved);
 }
 
+TEST_F(ConnectionManagerTest, ANamespaceOfAnotherConnectionHasItsUri) {
+  const scada::NamespaceIndex index =
+      table_->GetOrAdd(/*connection=*/2, "urn:vendor:plc");
+  EXPECT_EQ(manager().NamespaceUriOf(index), "urn:vendor:plc");
+  EXPECT_EQ(manager().NamespaceUriOf(index + 1), std::nullopt);
+}
+
 TEST_F(ConnectionManagerTest, ServersSignInConcurrently) {
   // Neither server answers until released: one signed in after the other
   // would have only the first one started.

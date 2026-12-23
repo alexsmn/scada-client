@@ -161,6 +161,10 @@ class ConnectionManager : private ConnectionManagerContext {
   // Empty for an id the manager does not hold.
   scada::services ServicesOf(scada::ConnectionId id) const;
 
+  // The namespace URI at local index `index`, whichever connection owns it;
+  // nullopt for an index the shared table never gave.
+  std::optional<std::string> NamespaceUriOf(scada::NamespaceIndex index) const;
+
   // The connection whose server URI is `server_uri`, for a "svu=" reference.
   std::optional<scada::ConnectionId> FindByServerUri(
       std::string_view server_uri) const;

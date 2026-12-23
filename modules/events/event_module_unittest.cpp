@@ -155,7 +155,7 @@ TEST_F(EventModuleTest, ManyRefusedAcknowledgementsAreOneLocalEvent) {
 
   const LocalEvents::Events& events = event_module_.local_events().events();
   ASSERT_THAT(events, SizeIs(1));
-  EXPECT_THAT(events[0]->message.text, HasSubstr(u"(12)"));
+  EXPECT_NE(events[0]->message.text.find(u"(12)"), std::u16string::npos);
 }
 
 // Backlog 933: the global «Квитировать все» acknowledges every alarm on the
