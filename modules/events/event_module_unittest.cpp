@@ -140,6 +140,24 @@ TEST_F(EventModuleTest, RefusedAcknowledgementIsReportedAsALocalEvent) {
   EXPECT_EQ(events[0]->severity, scada::kSeverityCritical);
 }
 
+// Many refusals at once are one entry that says how many, not a flood of
+// critical entries on top of the alarms.
+TEST_F(EventModuleTest, ManyRefusedAcknowledgementsAreOneLocalEvent) {
+  EXPECT_CALL(controller_env_.method_service_, Call)
+      .WillRepeatedly([](auto, auto, auto, auto) {
+        return scada::MakeMethodCallResult(
+            scada::StatusCode::Bad_UserAccessDenied);
+      });
+
+  for (scada::EventId event_id = 1; event_id <= 12; ++event_id)
+    event_module_.node_event_provider().AcknowledgeEvent(event_id);
+  Drain(controller_env_.executor_);
+
+  const LocalEvents::Events& events = event_module_.local_events().events();
+  ASSERT_THAT(events, SizeIs(1));
+  EXPECT_THAT(events[0]->message.text, HasSubstr(u"(12)"));
+}
+
 // Backlog 933: the global «Квитировать все» acknowledges every alarm on the
 // system for every workstation, so it asks first — naming how many — and a
 // "No" acknowledges nothing.

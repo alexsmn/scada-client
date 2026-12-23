@@ -281,10 +281,12 @@ std::shared_ptr<EventFetcher> EventModule::BuildFetcher(
       // event unacknowledged with nothing said (backlog 848).
       .ack_failed_handler_ =
           [&local_events = local_events_, &profile = profile_](
-              std::span<const scada::EventId> /*event_ids*/,
+              std::span<const scada::EventId> event_ids,
               const scada::Status& status) {
-            ReportRequestResult(Translate("Event acknowledgement"), status,
-                                local_events, profile);
+            std::u16string title = Translate("Event acknowledgement");
+            if (event_ids.size() > 1)
+              title = u16format(L"{} ({})", title, event_ids.size());
+            ReportRequestResult(title, status, local_events, profile);
           },
       .event_id_tag_ = event_id_tag}
       .Build();
