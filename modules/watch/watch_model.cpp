@@ -267,10 +267,12 @@ void WatchModel::SetDevice(NodeRef device) {
 
 void WatchModel::SetTimeRange(const scada::RelativeTimeRange& time_range) {
   // A relative period picked again is read again: "Previous Day" names another
-  // day after midnight. Only fixed dates are sure to be the same period.
+  // day after midnight. Only fixed dates are sure to be the same period. Not
+  // while paused: a paused log takes no lines, so the read would empty it.
   if (time_range_ == time_range &&
-      time_range.type == scada::RelativeTimeRange::Type::Custom)
+      (paused_ || time_range.type == scada::RelativeTimeRange::Type::Custom)) {
     return;
+  }
 
   time_range_ = time_range;
 
@@ -410,6 +412,8 @@ std::u16string WatchModel::CellText(const Row& row, int column_id) const {
 void WatchModel::Clear() {
   int row_count = GetRowCount();
   if (row_count == 0) {
+    // A filter may hide every line; they go all the same.
+    events_.clear();
     return;
   }
 

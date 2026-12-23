@@ -469,4 +469,24 @@ TEST_F(WatchModelTest, PickingARelativePeriodAgainReloadsIt) {
   EXPECT_EQ(event_source_.start_count, start_count + 2);
 }
 
+// A paused log takes no lines, so reading its period again would empty it.
+TEST_F(WatchModelTest, PickingTheSamePeriodWhilePausedKeepsTheLog) {
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  Deliver(1, u"First");
+  model_.set_paused(true);
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  EXPECT_EQ(model_.GetRowCount(), 1);
+}
+
+// Lines hidden by the mode are dropped with the period they belong to.
+TEST_F(WatchModelTest, ReloadingDropsHiddenLines) {
+  Deliver(1, u"Not a frame");
+  model_.SetMode(WatchMode::kFrameTrace);
+  ASSERT_EQ(model_.GetRowCount(), 0);
+
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  model_.SetMode(WatchMode::kLog);
+  EXPECT_EQ(model_.GetRowCount(), 0);
+}
+
 }  // namespace
