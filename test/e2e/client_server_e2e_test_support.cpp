@@ -698,9 +698,11 @@ void ClientServerE2eTest::StartClient(std::vector<std::string> extra_args) {
 }
 
 std::string ClientServerE2eTest::WaitForStatus() {
+  // Not merely that the file exists: the client creates it a moment before it
+  // writes the status.
   bool ok = WaitUntil(
       [this] {
-        return std::filesystem::exists(status_file_) || !client_.IsRunning();
+        return !ReadFileOrEmpty(status_file_).empty() || !client_.IsRunning();
       },
       Timeout(kClientStartTimeout));
   EXPECT_TRUE(ok) << "Timed out waiting for client status file";
@@ -711,7 +713,7 @@ bool ClientServerE2eTest::WaitForStartupOrStatus() {
   return WaitUntil(
       [this] {
         return ContainsInDirectory(client_log_dir_, kStartupCompletedLog) ||
-               std::filesystem::exists(status_file_) || !client_.IsRunning();
+               !ReadFileOrEmpty(status_file_).empty() || !client_.IsRunning();
       },
       Timeout(kClientStartTimeout));
 }
