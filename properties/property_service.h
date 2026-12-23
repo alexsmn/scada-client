@@ -33,6 +33,12 @@ class PropertyService {
   void GetTypeProperties(const NodeRef& type_definition,
                          std::unordered_set<NodeRef>& property_declarations);
 
+  // Adds the values the server maintains that a table of `type_definition`
+  // nodes shows. They are components of the type, not properties, so
+  // GetTypeProperties does not return them.
+  void GetTypeLiveValues(const NodeRef& type_definition,
+                         std::unordered_set<NodeRef>& property_declarations);
+
  private:
   Awaitable<void> GetAllSubtypesPropertiesAsync(
       AnyExecutor executor,

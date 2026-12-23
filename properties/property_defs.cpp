@@ -34,6 +34,14 @@ NodeRef GetTargetTypeDefinition(const NodeRef& type_definition,
   return nullptr;
 }
 
+// By this computer's clock; empty for the null time.
+std::u16string FormatDateTime(scada::Time time) {
+  if (scada::IsNull(time))
+    return {};
+  return UtfConvert<char16_t>(
+      FormatTime(time, TIME_FORMAT_DATE | TIME_FORMAT_TIME));
+}
+
 }  // namespace
 
 // ReferencePropertyDefinition
@@ -136,12 +144,8 @@ std::u16string DateTimePropertyDefinition::GetText(
     const PropertyContext& context,
     const NodeRef& node,
     const scada::NodeId& prop_decl_id) const {
-  const scada::Time time =
-      node[prop_decl_id].value().get_or(scada::Time{scada::kNullTime});
-  if (scada::IsNull(time))
-    return {};
-  return UtfConvert<char16_t>(
-      FormatTime(time, TIME_FORMAT_DATE | TIME_FORMAT_TIME));
+  return FormatDateTime(
+      node[prop_decl_id].value().get_or(scada::Time{scada::kNullTime}));
 }
 
 void DateTimePropertyDefinition::SetText(const PropertyContext& context,
@@ -150,6 +154,30 @@ void DateTimePropertyDefinition::SetText(const PropertyContext& context,
                                          const std::u16string& text) const {}
 
 scada::aui::EditData DateTimePropertyDefinition::GetPropertyEditor(
+    const PropertyContext& context,
+    const NodeRef& node,
+    const scada::NodeId& prop_decl_id) const {
+  return {.editor_type = scada::aui::EditData::EditorType::NONE};
+}
+
+// LiveValuePropertyDefinition
+
+// static
+std::u16string LiveValuePropertyDefinition::FormatValue(
+    const scada::Variant& value) {
+  if (value.is_null())
+    return {};
+  if (const scada::Time* time = value.get_if<scada::Time>())
+    return FormatDateTime(*time);
+  return ToString16(value);
+}
+
+void LiveValuePropertyDefinition::SetText(const PropertyContext& context,
+                                          const NodeRef& node,
+                                          const scada::NodeId& prop_decl_id,
+                                          const std::u16string& text) const {}
+
+scada::aui::EditData LiveValuePropertyDefinition::GetPropertyEditor(
     const PropertyContext& context,
     const NodeRef& node,
     const scada::NodeId& prop_decl_id) const {

@@ -14,12 +14,14 @@
 #include "node_service/node_awaitable.h"
 #include "node_service/node_service.h"
 #include "node_service/node_util.h"
-#include "properties/property_definition.h"
+#include "properties/property_defs.h"
 #include "properties/property_service.h"
+#include "scada/attribute_service.h"
 #include "scada/event.h"
 #include "services/task_manager.h"
 
 #include <boost/range/adaptor/transformed.hpp>
+#include <set>
 #include <tuple>
 
 using namespace std::chrono_literals;
@@ -29,6 +31,7 @@ namespace {
 const char16_t kFetching[] = u"Loading...";
 const auto kParentReferenceTypeId = scada::id::Organizes;
 const auto kSortDelay = 300ms;
+const auto kLiveRefreshPeriod = 5s;
 
 void LogLoadFailure(const scada::Status& status) {
   BOOST_LOG_TRIVIAL(error) << "NodeTableModel startup load failed"
@@ -39,10 +42,12 @@ void LogLoadFailure(const scada::Status& status) {
 
 NodeTableModel::NodeTableModel(AnyExecutor executor,
                                PropertyService& property_service,
+                               scada::AttributeService& attribute_service,
                                PropertyContext&& context)
     : PropertyContext{std::move(context)},
       executor_{std::move(executor)},
-      property_service_{property_service} {
+      property_service_{property_service},
+      attribute_service_{attribute_service} {
   row_model_.set_row_height(19);
 }
 
@@ -50,6 +55,8 @@ NodeTableModel::~NodeTableModel() = default;
 
 void NodeTableModel::SetParentNode(const NodeRef& parent_node) {
   cancelation_.Cancel();
+  live_refresh_running_ = false;
+  live_refresh_scheduled_ = false;
 
   parent_node_ = parent_node;
 
@@ -128,8 +135,14 @@ void NodeTableModel::GetCell(scada::aui::GridCell& cell) {
     cell.text = UtfConvert<char16_t>(node.browse_name().name());
   else if (column.attr_id == scada::AttributeId::DisplayName)
     cell.text = ToString16(node.display_name());
-  else if (column.prop_def->IsReadOnly(node,
-                                       column.property_declaration.node_id()))
+  else if (column.prop_def->IsLive()) {
+    const auto& values = rows_[cell.row].live_values;
+    if (auto i = values.find(column.property_declaration.node_id());
+        i != values.end()) {
+      cell.text = LiveValuePropertyDefinition::FormatValue(i->second);
+    }
+  } else if (column.prop_def->IsReadOnly(node,
+                                         column.property_declaration.node_id()))
     cell.color_role = scada::aui::ColorRole::Disabled;
   else
     cell.text = column.prop_def->GetText(*this, node,
@@ -146,8 +159,9 @@ bool NodeTableModel::SetCellText(int row,
 
   const auto& node = rows_[row].node;
 
-  if (const auto& c = columns_[column];
-      c.attr_id == scada::AttributeId::BrowseName) {
+  if (const auto& c = columns_[column]; c.prop_def && c.prop_def->IsLive()) {
+    return false;
+  } else if (c.attr_id == scada::AttributeId::BrowseName) {
     std::ignore = task_manager_.PostUpdateTask(
         node.node_id(), {.browse_name = UtfConvert<char>(text)}, {});
   } else if (c.attr_id == scada::AttributeId::DisplayName) {
@@ -209,6 +223,87 @@ void NodeTableModel::UpdateRows() {
 
   Sort();
   NotifyModelChanged();
+  StartLiveRefresh();
+}
+
+void NodeTableModel::StartLiveRefresh() {
+  if (live_refresh_running_ ||
+      std::ranges::none_of(columns_, [](const Column& column) {
+        return column.prop_def && column.prop_def->IsLive();
+      })) {
+    return;
+  }
+  live_refresh_running_ = true;
+  // Keeps the model alive for the read, as in SetParentNode.
+  CoSpawn(executor_, cancelation_,
+          [this, self = shared_from_this(),
+           cancelation = cancelation_.ref()]() mutable -> Awaitable<void> {
+            co_await ReadLiveValues();
+            if (cancelation.canceled())
+              co_return;
+            live_refresh_running_ = false;
+            ScheduleLiveRefresh();
+          });
+}
+
+void NodeTableModel::ScheduleLiveRefresh() {
+  if (live_refresh_scheduled_)
+    return;
+  live_refresh_scheduled_ = true;
+  PostDelayedTask(executor_, kLiveRefreshPeriod, cancelation_.Bind([this] {
+    live_refresh_scheduled_ = false;
+    StartLiveRefresh();
+  }));
+}
+
+Awaitable<void> NodeTableModel::ReadLiveValues() {
+  struct Target {
+    scada::NodeId row_id;
+    scada::NodeId declaration_id;
+  };
+  std::vector<Target> targets;
+  std::vector<scada::ReadValueId> inputs;
+  for (const Row& row : rows_) {
+    for (const Column& column : columns_) {
+      if (!column.prop_def || !column.prop_def->IsLive())
+        continue;
+      targets.emplace_back(row.node.node_id(),
+                           column.property_declaration.node_id());
+      inputs.push_back({.node_id = MakeNestedNodeId(
+                            row.node.node_id(),
+                            column.property_declaration.browse_name().name()),
+                        .attribute_id = scada::AttributeId::Value});
+    }
+  }
+  if (inputs.empty())
+    co_return;
+
+  const auto cancelation = cancelation_.ref();
+  const scada::StatusOr<std::vector<scada::DataValue>> values =
+      co_await attribute_service_.Read(scada::ServiceContext{},
+                                       std::move(inputs));
+  if (cancelation.canceled() || !values.ok() ||
+      values->size() != targets.size()) {
+    co_return;
+  }
+
+  std::set<int> changed_rows;
+  for (size_t i = 0; i < targets.size(); ++i) {
+    // The rows may have changed during the read.
+    const int row = FindRowIndex(targets[i].row_id);
+    if (row == -1)
+      continue;
+    scada::Variant value = scada::IsBad((*values)[i].status_code)
+                               ? scada::Variant{}
+                               : (*values)[i].value;
+    scada::Variant& shown = rows_[row].live_values[targets[i].declaration_id];
+    if (shown == value)
+      continue;
+    shown = std::move(value);
+    changed_rows.insert(row);
+  }
+  for (int row : changed_rows)
+    NotifyRowsChanged(row, 1);
 }
 
 int NodeTableModel::FindRowIndex(const scada::NodeId& node_id) const {
@@ -274,6 +369,8 @@ void NodeTableModel::Update(const NodeRef& node) {
     FetchRow(row);
   }
 
+  // A changed schedule has another next run at once.
+  StartLiveRefresh();
   ScheduleSort();
 }
 

@@ -5,14 +5,20 @@
 
 #include "aui/models/fixed_row_model.h"
 #include "aui/models/grid_model.h"
+#include "base/awaitable.h"
 #include "base/cancelation.h"
 #include "node_service/node_ref.h"
 #include "properties/property_context.h"
 
 #include <boost/signals2/connection.hpp>
 #include <functional>
+#include <map>
 #include <memory>
 #include <span>
+
+namespace scada {
+class AttributeService;
+}
 
 class NodeService;
 class PropertyDefinition;
@@ -25,6 +31,7 @@ class NodeTableModel : private PropertyContext,
  public:
   NodeTableModel(AnyExecutor executor,
                  PropertyService& property_service,
+                 scada::AttributeService& attribute_service,
                  PropertyContext&& context);
   virtual ~NodeTableModel() override;
 
@@ -74,6 +81,8 @@ class NodeTableModel : private PropertyContext,
   struct Row {
     NodeRef node;
     std::vector<scada::NodeId> additional_targets;
+    // What the server last answered for the live columns, by declaration.
+    std::map<scada::NodeId, scada::Variant> live_values;
   };
 
   void FetchRow(Row& row) const;
@@ -90,6 +99,11 @@ class NodeTableModel : private PropertyContext,
   std::vector<std::pair<int, int>> FindUpdatedRanges(
       const scada::NodeId& node_id) const;
 
+  // Reads the live columns of every row now, and again every few seconds.
+  void StartLiveRefresh();
+  void ScheduleLiveRefresh();
+  Awaitable<void> ReadLiveValues();
+
   void ScheduleSort();
   void ScheduleSortHelper();
   void Sort();
@@ -105,6 +119,7 @@ class NodeTableModel : private PropertyContext,
 
   const AnyExecutor executor_;
   PropertyService& property_service_;
+  scada::AttributeService& attribute_service_;
 
   scada::aui::FixedRowModel row_model_{*this};
   scada::aui::ColumnHeaderModel column_model_;
@@ -122,6 +137,9 @@ class NodeTableModel : private PropertyContext,
   std::vector<Row> rows_;
 
   bool loading_ = true;
+
+  bool live_refresh_running_ = false;
+  bool live_refresh_scheduled_ = false;
 
   bool sort_scheduled_ = false;
   bool sort_needed_ = false;

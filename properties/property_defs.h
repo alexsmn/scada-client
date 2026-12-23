@@ -1,6 +1,7 @@
 #pragma once
 
 #include "properties/property_definition.h"
+#include "scada/variant.h"
 
 using PropertyValue = std::pair<std::u16string, bool /*read_only*/>;
 
@@ -53,6 +54,27 @@ class DateTimePropertyDefinition : public PropertyDefinition {
   std::u16string GetText(const PropertyContext& context,
                          const NodeRef& node,
                          const scada::NodeId& prop_decl_id) const override;
+  void SetText(const PropertyContext& context,
+               const NodeRef& node,
+               const scada::NodeId& prop_decl_id,
+               const std::u16string& text) const override;
+  scada::aui::EditData GetPropertyEditor(
+      const PropertyContext& context,
+      const NodeRef& node,
+      const scada::NodeId& prop_decl_id) const override;
+};
+
+// A value the server maintains and does not announce, such as how a report's
+// last run went: read by the table that shows it (see `IsLive`), never edited.
+class LiveValuePropertyDefinition : public PropertyDefinition {
+ public:
+  using PropertyDefinition::PropertyDefinition;
+
+  // The text of a value read from the server; empty for none.
+  static std::u16string FormatValue(const scada::Variant& value);
+
+  // PropertyDefinition
+  bool IsLive() const override { return true; }
   void SetText(const PropertyContext& context,
                const NodeRef& node,
                const scada::NodeId& prop_decl_id,

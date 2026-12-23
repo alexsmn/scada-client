@@ -1,6 +1,7 @@
 #include "modules/node_table/node_table_model.h"
 
 #include "address_space/generic_node_factory.h"
+#include "address_space/node_factory_util.h"
 #include "address_space/test/scada_test_address_space.h"
 #include "aui/dialog_service_mock.h"
 #include "base/any_executor.h"
@@ -11,12 +12,15 @@
 #include "common/node_state.h"
 #include "events/view_events_subscription.h"
 #include "model/data_items_node_ids.h"
+#include "model/history_node_ids.h"
 #include "model/namespaces.h"
+#include "model/node_id_util.h"
 #include "node_service/node_fetch_status.h"
 #include "node_service/v3/node_fetcher.h"
 #include "node_service/v3/node_service_impl.h"
 #include "properties/property_context.h"
 #include "properties/property_service.h"
+#include "scada/attribute_service_mock.h"
 #include "scada/co_result.h"
 #include "scada/monitored_item_service_mock.h"
 #include "scada/status.h"
@@ -107,7 +111,7 @@ class NodeTableModelTest : public Test {
 
   std::shared_ptr<NodeTableModel> CreateModel(const scada::NodeId& parent) {
     auto model = std::make_shared<NodeTableModel>(
-        executor_, property_service_,
+        executor_, property_service_, attribute_service_,
         PropertyContext{executor_, *node_service_, task_manager_,
                         dialog_service_});
     model->SetParentNode(node_service_->GetNode(parent));
@@ -140,6 +144,7 @@ class NodeTableModelTest : public Test {
   StrictMock<MockTaskManager> task_manager_;
   StrictMock<MockDialogService> dialog_service_;
   PropertyService property_service_;
+  NiceMock<scada::MockAttributeService> attribute_service_;
 };
 
 // Baseline: the async browse resolves and the model fires a change
@@ -245,6 +250,59 @@ TEST_F(NodeTableModelTest, ReadOnlyTableEditsNothing) {
               scada::aui::EditData::EditorType::NONE);
     EXPECT_FALSE(grid.SetCellText(0, column, u"Other"));
   }
+}
+
+// A report's run state is components of its type that the server changes
+// without announcing it. A table of properties alone left them out, so a failed
+// report gave no reason anywhere in the list.
+TEST_F(NodeTableModelTest, ReportsTableShowsTheRunState) {
+  namespace id = scada::history::id;
+  static constexpr scada::NodeId kReportId{1, scada::NamespaceIndexes::REPORT};
+  GenericNodeFactory factory{address_space_};
+  ASSERT_TRUE(factory
+                  .CreateNode({.node_id = kReportId,
+                               .node_class = scada::NodeClass::Object,
+                               .type_definition_id = id::ReportType,
+                               .parent_id = id::Reports,
+                               .reference_type_id = scada::id::Organizes,
+                               .attributes = {.display_name = u"Water"}})
+                  .first);
+  for (const scada::NodeState& state : scada::MakeNodeStates(address_space_)) {
+    fetcher_->children[state.parent_id].push_back(
+        {.reference_type_id = state.reference_type_id,
+         .forward = true,
+         .node_id = state.node_id});
+  }
+  ON_CALL(attribute_service_, Read(_, _))
+      .WillByDefault([](scada::ServiceContext,
+                        std::vector<scada::ReadValueId> inputs) {
+        std::vector<scada::DataValue> values;
+        for (const scada::ReadValueId& input : inputs) {
+          values.push_back(
+              input.node_id == MakeNestedNodeId(kReportId, "LastRunStatus")
+                  ? scada::MakeReadResult(scada::String{"No such object"})
+                  : scada::MakeReadError(scada::StatusCode::Bad));
+        }
+        return scada::MakeAttributeResult<scada::DataValue>(std::move(values));
+      });
+
+  std::shared_ptr<NodeTableModel> model = CreateModel(id::Reports);
+  CompleteAllFetches();
+
+  scada::aui::GridModel& grid = *model;
+  std::vector<int> shown;
+  for (int column = 0; column < model->column_model().GetCount(); ++column) {
+    scada::aui::GridCell cell;
+    cell.row = 0;
+    cell.column = column;
+    grid.GetCell(cell);
+    if (cell.text == u"No such object")
+      shown.push_back(column);
+  }
+  ASSERT_THAT(shown, SizeIs(1));
+  EXPECT_EQ(grid.GetEditData(0, shown.front()).editor_type,
+            scada::aui::EditData::EditorType::NONE);
+  EXPECT_FALSE(grid.SetCellText(0, shown.front(), u"Other"));
 }
 
 }  // namespace

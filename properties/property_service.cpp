@@ -6,6 +6,7 @@
 #include "base/u16format.h"
 #include "model/data_items_node_ids.h"
 #include "model/devices_node_ids.h"
+#include "model/history_node_ids.h"
 #include "model/scada_node_ids.h"
 #include "model/security_node_ids.h"
 #include "node_service/node_awaitable.h"
@@ -64,6 +65,26 @@ const std::unordered_map<scada::NodeId, const PropertyDefinition*>
         {scada::devices::id::LinkType_Transport, &kLinkTransportPropDef},
         {scada::data_items::id::TsFormatType_OpenColor, &kColorPropDef},
         {scada::data_items::id::TsFormatType_CloseColor, &kColorPropDef},
+};
+
+const LiveValuePropertyDefinition kLiveTimeDef{scada::aui::TableColumn::LEFT,
+                                               130};
+const LiveValuePropertyDefinition kLiveTextDef{scada::aui::TableColumn::LEFT,
+                                               150};
+const LiveValuePropertyDefinition kLiveCountDef{scada::aui::TableColumn::RIGHT};
+
+// The components shown as columns. A list, not every component of a type:
+// others are commands, whole histories, or belong to a view of their own.
+const std::unordered_map<scada::NodeId, const PropertyDefinition*>
+    kLiveValueMap = {
+        {scada::history::id::ReportType_LastRunTime, &kLiveTimeDef},
+        {scada::history::id::ReportType_LastRunStatus, &kLiveTextDef},
+        {scada::history::id::ReportType_NextRunTime, &kLiveTimeDef},
+        {scada::history::id::HistoricalDatabaseType_ItemCount, &kLiveCountDef},
+        {scada::history::id::HistoricalDatabaseType_WriteValueCount,
+         &kLiveCountDef},
+        {scada::history::id::HistoricalDatabaseType_PendingTaskCount,
+         &kLiveCountDef},
 };
 
 // Returns unfetched type definitions.
@@ -159,6 +180,7 @@ Awaitable<void> PropertyService::GetAllSubtypesPropertiesAsync(
     co_return;
 
   GetTypeProperties(type_definition, *property_decls);
+  GetTypeLiveValues(type_definition, *property_decls);
 
   for (const auto& subtype : type_definition.targets(scada::id::HasSubtype)) {
     co_await GetAllSubtypesPropertiesAsync(executor, subtype, property_decls);
@@ -175,6 +197,7 @@ scada::CoStatus PropertyService::GetAllSubtypesPropertiesStatusAsync(
   }
 
   GetTypeProperties(type_definition, *property_decls);
+  GetTypeLiveValues(type_definition, *property_decls);
 
   for (const auto& subtype : type_definition.targets(scada::id::HasSubtype)) {
     status = co_await GetAllSubtypesPropertiesStatusAsync(executor, subtype,
@@ -200,6 +223,11 @@ const PropertyDefinition* PropertyService::GetPropertyDef(
 
   if (auto i = kPropertyDefinitionMap.find(prop_decl.node_id());
       i != kPropertyDefinitionMap.end()) {
+    return i->second;
+  }
+
+  if (auto i = kLiveValueMap.find(prop_decl.node_id());
+      i != kLiveValueMap.end()) {
     return i->second;
   }
 
@@ -246,6 +274,18 @@ void PropertyService::GetTypeProperties(
       if (!IsSubtypeOf(r.reference_type, scada::id::HasSubtype)) {
         property_decls.emplace(r.reference_type);
       }
+    }
+  }
+}
+
+void PropertyService::GetTypeLiveValues(
+    const NodeRef& type_definition,
+    std::unordered_set<NodeRef>& property_decls) {
+  scada::base::Check(type_definition.fetched());
+  for (NodeRef type = type_definition; type; type = type.supertype()) {
+    for (const NodeRef& component : type.targets(scada::id::HasComponent)) {
+      if (kLiveValueMap.contains(component.node_id()))
+        property_decls.emplace(component);
     }
   }
 }

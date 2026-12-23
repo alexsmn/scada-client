@@ -220,6 +220,34 @@ void SeedReportResults(scada::LocalHistoryService& history_service,
   }
 }
 
+namespace {
+
+// A fixture gives the values of a node's members in one list. The members its
+// type declares as components, such as a report's run state, become component
+// nodes, as on a server: a type's properties are all the factory fills in.
+void MoveComponentValues(const AddressSpaceImpl& address_space,
+                         scada::NodeState& state) {
+  std::erase_if(state.properties, [&](auto& property) {
+    const scada::Node* declaration = address_space.GetNode(property.first);
+    if (!declaration || scada::GetParentReference(*declaration).type->id() !=
+                            scada::NodeId{scada::id::HasComponent}) {
+      return false;
+    }
+    const scada::QualifiedName browse_name = declaration->GetBrowseName();
+    state.children.push_back(scada::NodeState{
+        .node_id = scada::MakeNestedNodeId(state.node_id, browse_name.name()),
+        .node_class = scada::NodeClass::Variable,
+        .type_definition_id = scada::id::BaseVariableType,
+        .reference_type_id = scada::id::HasComponent,
+        .attributes = {.browse_name = browse_name,
+                       .display_name = declaration->GetDisplayName(),
+                       .value = std::move(property.second)}});
+    return true;
+  });
+}
+
+}  // namespace
+
 void PopulateFixtureNodes(AddressSpaceImpl& address_space,
                           const boost::json::value& root) {
   // Build child→parents map from the JSON tree so each instance can find the
@@ -451,6 +479,7 @@ void PopulateFixtureNodes(AddressSpaceImpl& address_space,
       // A fixture node that fails to build (usually a type definition
       // missing from ScadaTestAddressSpace) must abort the run: a silent
       // drop cascades into empty screenshots that still "pass".
+      MoveComponentValues(address_space, state);
       const auto [status, node] = factory.CreateNode(state);
       scada::base::Check(status, "fixture node creation failed: " +
                                      NodeIdToScadaString(node_id) + " | " +

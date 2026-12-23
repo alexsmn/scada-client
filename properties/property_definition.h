@@ -25,6 +25,11 @@ class PropertyDefinition {
   virtual bool IsReadOnly(const NodeRef& node,
                           const scada::NodeId& prop_decl_id) const;
 
+  // Whether the server changes the value on its own, without announcing it. The
+  // node service keeps the value it read first, so a table reads such a value
+  // itself, and again while it is open.
+  virtual bool IsLive() const { return false; }
+
   virtual std::u16string GetTitle(const PropertyContext& context,
                                   const NodeRef& property_declaration) const;
 
