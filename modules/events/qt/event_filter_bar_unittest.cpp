@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <QComboBox>
+#include <QFont>
 #include <QLineEdit>
 
 #include <memory>
@@ -107,6 +108,19 @@ TEST_F(EventFilterBarSearchTest, PeriodIsAsWideAsItsCurrentItem) {
   period->setCurrentIndex(EventPeriodPresetIndex(
       scada::RelativeTimeRange{scada::RelativeTimeRange::Type::PreviousWeek}));
   EXPECT_LT(short_width, period->maximumWidth());
+}
+
+// A larger system font needs a wider box, or the label is cut off until another
+// period is picked.
+TEST_F(EventFilterBarSearchTest, PeriodFollowsTheFontSize) {
+  auto* period = bar_->findChild<QComboBox*>(QStringLiteral("eventPeriod"));
+  ASSERT_NE(period, nullptr);
+  const int width = period->maximumWidth();
+
+  QFont font = period->font();
+  font.setPointSizeF(font.pointSizeF() * 2);
+  period->setFont(font);
+  EXPECT_GT(period->maximumWidth(), width);
 }
 
 }  // namespace

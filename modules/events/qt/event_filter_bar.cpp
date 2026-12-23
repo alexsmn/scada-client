@@ -12,6 +12,7 @@
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -41,22 +42,40 @@ std::vector<std::u16string> PeriodLabels() {
           Translate("Previous week"), Translate("Previous month")};
 }
 
-// Makes `combo` as wide as its current item needs, not as its longest one. The
+// A combo box as wide as its current item needs, not as its longest one. The
 // long labels, "Previous week" and the like, otherwise take their room from the
 // search box in a journal that shows a short one. The popup keeps the full
 // width.
-void FitToCurrentItem(QComboBox& combo) {
-  const QFontMetrics metrics = combo.fontMetrics();
-  int widest = 0;
-  for (int i = 0; i < combo.count(); ++i)
-    widest = std::max(widest, metrics.horizontalAdvance(combo.itemText(i)));
-  // With no preset current, any item's width will do.
-  const int current = metrics.horizontalAdvance(
-      combo.itemText(std::max(combo.currentIndex(), 0)));
-  const int full_width = combo.sizeHint().width();
-  combo.setMaximumWidth(full_width - widest + current);
-  combo.view()->setMinimumWidth(full_width);
-}
+class CurrentItemComboBox final : public QComboBox {
+ public:
+  explicit CurrentItemComboBox(QWidget* parent) : QComboBox{parent} {
+    QObject::connect(this, &QComboBox::currentIndexChanged, this,
+                     [this] { FitToCurrentItem(); });
+  }
+
+  // Call after filling the list; later changes are followed.
+  void FitToCurrentItem() {
+    const QFontMetrics metrics = fontMetrics();
+    int widest = 0;
+    for (int i = 0; i < count(); ++i)
+      widest = std::max(widest, metrics.horizontalAdvance(itemText(i)));
+    // With no item current, any item's width will do.
+    const int current =
+        metrics.horizontalAdvance(itemText(std::max(currentIndex(), 0)));
+    const int full_width = sizeHint().width();
+    setMaximumWidth(full_width - widest + current);
+    view()->setMinimumWidth(full_width);
+  }
+
+ protected:
+  void changeEvent(QEvent* event) override {
+    QComboBox::changeEvent(event);
+    if (event->type() == QEvent::FontChange ||
+        event->type() == QEvent::StyleChange) {
+      FitToCurrentItem();
+    }
+  }
+};
 
 }  // namespace
 
@@ -162,14 +181,12 @@ QWidget* MakeEventFilterBar(EventFilterBarContext context) {
   // when it matches a preset, otherwise stays unselected.
   layout->addWidget(
       new QLabel{QString::fromStdU16String(Translate("Period")), bar});
-  auto* period = new QComboBox{bar};
+  auto* period = new CurrentItemComboBox{bar};
   for (const std::u16string& label : PeriodLabels())
     period->addItem(QString::fromStdU16String(label));
   period->setObjectName(QStringLiteral("eventPeriod"));
   period->setCurrentIndex(EventPeriodPresetIndex(context.time_range));
-  FitToCurrentItem(*period);
-  QObject::connect(period, &QComboBox::currentIndexChanged, period,
-                   [period] { FitToCurrentItem(*period); });
+  period->FitToCurrentItem();
   QObject::connect(
       period, QOverload<int>::of(&QComboBox::activated), bar,
       [callback = context.on_time_range](int index) {
