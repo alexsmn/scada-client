@@ -29,6 +29,12 @@ class TestTableModel : public scada::aui::TableModel {
   }
 };
 
+// Completes with `value`, which it owns.
+template <class T>
+Awaitable<T> Completed(T value) {
+  co_return value;
+}
+
 template <class T>
 auto ReturnAwaitable(T value) {
   return [value = std::move(value)](auto&&...) mutable -> Awaitable<T> {
@@ -184,7 +190,7 @@ TEST_F(CsvExportCommandTest, ViewClosedUnderSaveDialogStopsExport) {
   EXPECT_CALL(dialog_service_, SelectSaveFile(_))
       .WillOnce([&](const DialogService::SaveParams&) {
         view_.Cancel();
-        return ReturnAwaitable(export_file_path)();
+        return Completed(export_file_path);
       });
 
   WaitAwaitable(executor_, Run());
@@ -197,7 +203,7 @@ TEST_F(CsvExportCommandTest, ViewClosedUnderOptionsDialogStopsExport) {
   const auto export_file_path = temp_dir_.path() / "export.csv";
   show_csv_export_dialog_ = [&](DialogService&, Profile&, bool) {
     view_.Cancel();
-    return ReturnAwaitable(CsvExportParams{})();
+    return Completed(CsvExportParams{});
   };
 
   EXPECT_CALL(dialog_service_, SelectSaveFile(_))

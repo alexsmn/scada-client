@@ -146,8 +146,4 @@ class OpenedView final : private OpenedViewContext,
 
   // RequestClose is waiting on ResolvePendingChanges.
   bool resolving_close_ = false;
-
-  // Expires with the view, so a RequestClose resumed after the view was
-  // destroyed does nothing.
-  const std::shared_ptr<bool> lifetime_ = std::make_shared<bool>(true);
 };

@@ -21,8 +21,14 @@
 #include "profile/profile.h"
 #include "resources/common_resources.h"
 #include "services/speech_service_mock.h"
+#include "test/fake_opened_view.h"
 
 #include <gmock/gmock.h>
+
+#if defined(UI_QT)
+#include <QApplication>
+#include <QInputDialog>
+#endif
 
 #include "base/check.h"
 #include "base/debug_util.h"
@@ -173,6 +179,43 @@ TEST_F(MainWindowModuleTest, CloseLastWindowInvokesQuitHandler) {
 
   main_window_->Close();
 }
+
+#if defined(UI_QT)
+// Records its title where the test can read it after the view is gone.
+class TitledView : public FakeOpenedView {
+ public:
+  explicit TitledView(std::u16string& title) : title_{title} {}
+
+  void SetWindowTitle(std::u16string_view title) override { title_ = title; }
+
+ private:
+  std::u16string& title_;
+};
+
+// Backlog 727: the Properties window closes itself when its node is deleted,
+// under the rename prompt too.
+TEST_F(MainWindowModuleTest, RenamingAViewClosedUnderThePromptDoesNothing) {
+  for (const bool closed : {false, true}) {
+    std::u16string title;
+    auto view = std::make_unique<TitledView>(title);
+    EXPECT_CALL(command_main_window_, GetActiveView())
+        .WillRepeatedly(Return(view.get()));
+    ExecuteGlobalCommand(ID_VIEW_CHANGE_TITLE);
+    Drain(controller_env_.executor_);
+    auto* prompt =
+        qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+    ASSERT_THAT(prompt, NotNull());
+    prompt->setTextValue(QStringLiteral("Pump"));
+
+    if (closed)
+      view.reset();
+    prompt->accept();
+    Drain(controller_env_.executor_);
+
+    EXPECT_EQ(title, closed ? u"" : u"Pump");
+  }
+}
+#endif
 
 TEST_F(MainWindowModuleTest, OpensViewWhenDownloadSucceeds) {
   auto path = std::filesystem::path("some/path");

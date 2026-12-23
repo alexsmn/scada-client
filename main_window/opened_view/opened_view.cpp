@@ -126,7 +126,7 @@ void OpenedView::RequestClose(std::function<void()> close) {
   resolving_close_ = true;
 
   CoSpawn(executor_,
-          [this, alive = std::weak_ptr<bool>{lifetime_},
+          [this, alive = GetLifetimeRef(),
            close = std::move(close)]() -> Awaitable<void> {
             bool may_close = false;
             try {
@@ -136,7 +136,7 @@ void OpenedView::RequestClose(std::function<void()> close) {
               // them silently is the defect this guards against.
               may_close = false;
             }
-            if (alive.expired())
+            if (alive.canceled())
               co_return;
             resolving_close_ = false;
             if (may_close)

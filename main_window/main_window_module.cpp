@@ -58,10 +58,14 @@ std::unique_ptr<MainWindow> CreateMainWindow(MainWindowContext&& context) {
 Awaitable<void> ShowRenameWindowDialogAsync(DialogService& dialog_service,
                                             OpenedViewInterface& view,
                                             std::u16string current_view_title) {
+  const CancelationRef view_alive = view.GetLifetimeRef();
   auto title =
       co_await RunPromptDialog(dialog_service, Translate("Name:"),
                                Translate("Rename"), current_view_title);
-  // TODO: Capture weak pointer.
+  // The view can close itself under the prompt: the Properties window does
+  // when its node is deleted.
+  if (view_alive.canceled())
+    co_return;
   view.SetWindowTitle(title);
   co_return;
 }

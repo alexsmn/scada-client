@@ -76,7 +76,8 @@ class MainWindowInterface {
 
   // Opens a view, first refreshing its file from the server when the
   // definition names one. Completes with null when the view cannot be created,
-  // and throws when the window closed during the download, so that no caller
+  // and throws when the window has closed, before the call or during the
+  // download, so that no caller
   // goes on to use the closed window or its dialog service.
   virtual Awaitable<OpenedViewInterface*> OpenView(
       const WindowDefinition& window_definition,
