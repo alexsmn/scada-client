@@ -98,7 +98,13 @@ Awaitable<void> OpenFileCommandImpl::OpenFileAsync(
     co_return;
   }
 
+  const MainWindowRef main_window = context.main_window->GetRef();
   co_await file_manager.DownloadFileFromServer(context.file_node, path);
+  // Closed meanwhile: there is nowhere to open the file, and the dialog service
+  // below belongs to that window.
+  if (!main_window.get()) {
+    co_return;
+  }
   if (!std::filesystem::exists(GetPublicFilePath(path))) {
     co_await context.dialog_service.RunMessageBox(
         Translate("Failed to download file."), OpenFileTitle(),

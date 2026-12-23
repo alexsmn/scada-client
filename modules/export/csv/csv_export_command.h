@@ -3,9 +3,11 @@
 #include "base/any_executor.h"
 
 #include "base/awaitable.h"
+#include "base/cancelation.h"
 #include "export/csv/csv_export_util.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 class DialogService;
@@ -24,6 +26,10 @@ struct CsvExportContext {
   ExportModel& export_model_;
   std::u16string window_title_;
   CsvExportDialogRunner show_csv_export_dialog;
+  // Canceled when the view owning `export_model_` is gone; the export then
+  // stops at its next step. Unset when the caller keeps the model alive.
+  std::optional<CancelationRef> view_alive_;
 };
 
+// Asks where and how to export, writes the file and offers to open it.
 Awaitable<void> RunCsvExport(CsvExportContext&& context);

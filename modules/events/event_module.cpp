@@ -56,13 +56,14 @@ constexpr WindowInfo kAuditLogWindowInfo = {
 
 Awaitable<void> OpenWindowDefinition(
     std::string_view mode,
-    MainWindowInterface& main_window,
+    MainWindowRef main_window,
     Awaitable<WindowDefinition> window_def_awaitable) {
   auto window_def = co_await std::move(window_def_awaitable);
   if (!mode.empty()) {
     window_def.AddItem("mode", mode);
   }
-  co_await main_window.OpenView(window_def);
+  if (MainWindowInterface* window = main_window.get())
+    co_await window->OpenView(window_def);
   co_return;
 }
 
@@ -361,7 +362,8 @@ void EventModule::AddOpenCommand(unsigned command_id,
             executor = executor_](const SelectionCommandContext& context) {
              auto window_def =
                  context.opened_view.GetOpenWindowDefinition(&window_info);
-             CoSpawn(executor, [mode, &main_window = context.main_window,
+             CoSpawn(executor, [mode,
+                                main_window = context.main_window.GetRef(),
                                 window_def = std::move(window_def)]() mutable {
                return OpenWindowDefinition(mode, main_window,
                                            std::move(window_def));

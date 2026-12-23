@@ -98,6 +98,9 @@ class CsvExportCommandRun
     // file name to it, which made it `old.csv/Title.csv` (backlog 931).
     SetKey(profile_.data(), "csvPath", path_.parent_path().u16string());
 
+    if (IsViewGone())
+      co_return;
+
     // Ask the data whether it can expand before offering the choice. This is a
     // best-effort question: the export itself runs later and is the thing that
     // reports failures, so a view that cannot produce its data right now must
@@ -115,6 +118,8 @@ class CsvExportCommandRun
 
     auto params =
         co_await show_csv_export_dialog(dialog_service_, profile_, can_expand);
+    if (IsViewGone())
+      co_return;
     co_await ExportAsync(params);
 
     auto open_prompt_result = co_await dialog_service_.RunMessageBox(
@@ -125,6 +130,9 @@ class CsvExportCommandRun
 
     co_return;
   }
+
+  // Whether `export_model_` went away under a dialog.
+  bool IsViewGone() const { return view_alive_ && view_alive_->canceled(); }
 
   Awaitable<void> ExportAsync(const CsvExportParams& params) {
     std::exception_ptr export_exception;

@@ -2,15 +2,45 @@
 
 #include "base/awaitable.h"
 
+#include <memory>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+class MainWindowInterface;
 class OpenedViewInterface;
 class Page;
 class WindowDefinition;
 
+// A main window that may close while a coroutine waits. Take one from
+// MainWindowInterface::GetRef() before the first `co_await`, and call get()
+// again after each one: it answers null once the window has closed.
+//
+// Not a std::weak_ptr on purpose: a locked pointer kept across an await would
+// hold the window's token alive and hide the close from every later check.
+class MainWindowRef {
+ public:
+  // The window, or null when it has closed. Do not keep it across an await.
+  [[nodiscard]] MainWindowInterface* get() const {
+    return token_.expired() ? nullptr : main_window_;
+  }
+
+ private:
+  friend class MainWindowInterface;
+
+  MainWindowRef(MainWindowInterface& main_window, std::weak_ptr<void> token)
+      : main_window_{&main_window}, token_{std::move(token)} {}
+
+  MainWindowInterface* main_window_;
+  std::weak_ptr<void> token_;
+};
+
+// A top-level window of the workbench, as the modules and commands see it.
 class MainWindowInterface {
  public:
+  // A reference that turns null when this window closes.
+  [[nodiscard]] MainWindowRef GetRef() { return MainWindowRef{*this, token_}; }
+
   [[nodiscard]] virtual int GetMainWindowId() const = 0;
 
   // Pages.
@@ -44,6 +74,10 @@ class MainWindowInterface {
   [[nodiscard]] virtual std::vector<OpenedViewInterface*> GetOpenedViews()
       const = 0;
 
+  // Opens a view, first refreshing its file from the server when the
+  // definition names one. Completes with null when the view cannot be created,
+  // and throws when the window closed during the download, so that no caller
+  // goes on to use the closed window or its dialog service.
   virtual Awaitable<OpenedViewInterface*> OpenView(
       const WindowDefinition& window_definition,
       bool activate = true) = 0;
@@ -86,4 +120,11 @@ class MainWindowInterface {
 
  protected:
   virtual ~MainWindowInterface() = default;
+
+  // Turns every MainWindowRef null. Called as the window closes, which comes
+  // before its destruction.
+  void InvalidateRefs() { token_.reset(); }
+
+ private:
+  std::shared_ptr<void> token_ = std::make_shared<bool>();
 };

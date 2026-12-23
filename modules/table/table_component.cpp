@@ -46,7 +46,7 @@ WindowDefinition MakeGroupWindowDefinition(const WindowInfo& window_info,
 }
 
 Awaitable<void> OpenGroupTable(AnyExecutor executor,
-                               MainWindowInterface& main_window,
+                               MainWindowRef main_window,
                                NodeRef node) {
   auto parent = node.parent();
   if (!IsInstanceOf(parent, scada::data_items::id::DataGroupType)) {
@@ -54,8 +54,10 @@ Awaitable<void> OpenGroupTable(AnyExecutor executor,
   }
 
   auto node_ids = co_await ExpandGroupItemIdsAsync(executor, parent);
-  co_await main_window.OpenView(
-      MakeGroupWindowDefinition(kTableWindowInfo, node, node_ids));
+  if (MainWindowInterface* window = main_window.get()) {
+    co_await window->OpenView(
+        MakeGroupWindowDefinition(kTableWindowInfo, node, node_ids));
+  }
   co_return;
 }
 
@@ -86,10 +88,11 @@ TableModule::TableModule(TableModuleContext&& context)
       .command_id = ID_OPEN_GROUP_TABLE,
       .execute_handler =
           [executor = executor_](const SelectionCommandContext& context) {
-            CoSpawn(executor, [executor, &main_window = context.main_window,
-                               node = context.selection.node()]() mutable {
-              return OpenGroupTable(executor, main_window, std::move(node));
-            });
+            CoSpawn(
+                executor, [executor, main_window = context.main_window.GetRef(),
+                           node = context.selection.node()]() mutable {
+                  return OpenGroupTable(executor, main_window, std::move(node));
+                });
           },
       .available_handler =
           [](const SelectionCommandContext& context) {

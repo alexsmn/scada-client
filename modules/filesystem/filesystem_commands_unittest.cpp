@@ -145,6 +145,8 @@ class RecordingFileManager : public FileManager {
       NodeRef,
       const std::filesystem::path& path) const override {
     downloaded_paths.push_back(path);
+    if (on_download)
+      on_download();
     auto public_path = GetPublicFilePath(path);
     std::filesystem::create_directories(public_path.parent_path());
     std::ofstream ofs{public_path, std::ios::binary};
@@ -153,6 +155,8 @@ class RecordingFileManager : public FileManager {
   }
 
   mutable std::vector<std::filesystem::path> downloaded_paths;
+  // Runs while the download is in progress.
+  std::function<void()> on_download;
 };
 
 }  // namespace
@@ -276,6 +280,35 @@ TEST_F(OpenFileCommandTest,
   EXPECT_EQ(main_window_.open_view_calls, 1);
   EXPECT_EQ(dialog_service_.message_box_calls, 1);
   EXPECT_EQ(dialog_service_.last_mode, MessageBoxMode::Error);
+}
+
+// Backlog 727: the operator can close the window while the file downloads.
+TEST_F(OpenFileCommandTest, Execute_WindowClosedDuringDownloadOpensNothing) {
+  controller_registry_.AddControllerFactory(
+      kTestModusWindowInfo, [](const ControllerContext&) {
+        return std::make_unique<DummyController>();
+      });
+  file_registry_.RegisterType(kTestModusWindowInfo.command_id,
+                              kTestModusWindowInfo.name, ".sde;.xsde");
+
+  // Closed but not destroyed, as a real window is, so a late call would show.
+  class ClosableMainWindow : public RecordingMainWindow {
+   public:
+    void Close() { InvalidateRefs(); }
+  };
+  ClosableMainWindow window;
+  file_manager_.on_download = [&window] { window.Close(); };
+
+  OpenFileCommandContext context{.main_window = &window,
+                                 .dialog_service = dialog_service_,
+                                 .executor = executor_,
+                                 .file_node = MakeFileNode(u"diagram.sde"),
+                                 .key_modifiers = {}};
+
+  EXPECT_NO_THROW(WaitCommand(command_.Execute(context)));
+  EXPECT_EQ(file_manager_.downloaded_paths.size(), 1u);
+  EXPECT_EQ(window.open_view_calls, 0);
+  EXPECT_EQ(dialog_service_.message_box_calls, 0);
 }
 
 TEST_F(OpenFileCommandTest, Execute_SdeFileOpensRegisteredModusWindow) {

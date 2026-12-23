@@ -2,6 +2,7 @@
 
 #include "aui/key_codes.h"
 #include "base/awaitable.h"
+#include "base/cancelation.h"
 #include "controller/command_registry.h"
 #include "controller/contents_model.h"
 #include "controller/controller.h"
@@ -144,4 +145,7 @@ class EventView : protected ControllerContext,
   // Cross-platform context menu, backed by `command_registry_`. Declared after
   // it so the registry outlives the menu's delegate.
   EventMenuModel event_menu_model_{command_registry_};
+
+  // Expires with the view, for coroutines that wait on a dialog.
+  Cancelation cancelation_;
 };

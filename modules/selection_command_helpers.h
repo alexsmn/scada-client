@@ -38,14 +38,16 @@ inline BasicCommand<SelectionCommandContext> MakeOpenViewSelectionCommand(
               const SelectionCommandContext& context) {
             auto window_def =
                 context.opened_view.GetOpenWindowDefinition(&window_info);
-            CoSpawn(
-                executor,
-                [&main_window = context.main_window,
-                 window_def =
-                     std::move(window_def)]() mutable -> Awaitable<void> {
-                  co_await main_window.OpenView(co_await std::move(window_def));
-                  co_return;
-                });
+            CoSpawn(executor,
+                    [main_window = context.main_window.GetRef(),
+                     window_def =
+                         std::move(window_def)]() mutable -> Awaitable<void> {
+                      WindowDefinition definition =
+                          co_await std::move(window_def);
+                      if (MainWindowInterface* window = main_window.get())
+                        co_await window->OpenView(definition);
+                      co_return;
+                    });
           },
       .available_handler =
           [](const SelectionCommandContext& context) {

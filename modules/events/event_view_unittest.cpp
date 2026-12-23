@@ -4,6 +4,7 @@
 #include "aui/qt/table.h"
 #include "aui/test/app_environment.h"
 #include "base/check.h"
+#include "base/test/awaitable_test.h"
 #include "controller/command_handler.h"
 #include "controller/test/controller_environment.h"
 #include "events/local_events.h"
@@ -14,7 +15,9 @@
 #include "controller/contents_model.h"
 #include <gmock/gmock.h>
 
+#include <QApplication>
 #include <QComboBox>
+#include <QInputDialog>
 #include <QListWidget>
 #include <QTableView>
 
@@ -84,6 +87,24 @@ TEST_F(EventViewPanelSeverityTest, AllClearsTheSavedThreshold) {
             static_cast<unsigned>(scada::kSeverityMin));
   EXPECT_TRUE(IsChecked(ID_SEVERITY_ALL));
   EXPECT_FALSE(IsChecked(ID_SEVERITY_CUSTOM));
+}
+
+// Backlog 727: the view can close while the threshold prompt is up.
+TEST_F(EventViewPanelSeverityTest, ViewClosedUnderPromptChangesNothing) {
+  env_.profile_.event_panel_severity_min = 500;
+  CreateView();
+  Execute(ID_SEVERITY_CUSTOM);
+  Drain(env_.executor_);
+  auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+  ASSERT_THAT(prompt, NotNull());
+  prompt->setTextValue(QStringLiteral("700"));
+
+  view_.reset();
+  ui_view_.reset();
+  prompt->accept();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(env_.profile_.event_panel_severity_min, 500u);
 }
 
 TEST_F(EventViewPanelSeverityTest, DefaultThresholdIsAll) {

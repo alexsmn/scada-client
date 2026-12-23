@@ -5,6 +5,7 @@
 #include "aui/models/status_bar_model_mock.h"
 #include "aui/test/app_environment.h"
 #include "aui/translation.h"
+#include "base/async_completion.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "controller/action_manager.h"
@@ -59,6 +60,10 @@ namespace {
 
 Awaitable<void> CompleteDownloadAsync() {
   co_return;
+}
+
+Awaitable<void> WaitDownloadAsync(scada::base::AsyncCompletion gate) {
+  co_await gate.Wait();
 }
 
 class TestMainMenuModel final : public scada::aui::SimpleMenuModel {
@@ -785,6 +790,55 @@ TEST_F(MainWindowTest,
 
   WaitAwaitable(controller_env_.executor_,
                 main_window_->OpenView(window_def, /*make_active=*/true));
+}
+#endif
+
+#if defined(UI_QT)
+// Backlog 727: a closed window outlives its close, so a view opened in it by a
+// download that finishes late would stay subscribed where nobody can see it.
+TEST_F(MainWindowTest, OpenView_WindowClosedDuringDownload_OpensNothing) {
+  static constexpr int kSecondWindowId = 222;
+  EXPECT_CALL(main_window_factory_, Call(kSecondWindowId))
+      .WillOnce([this](int window_id) {
+        MainWindowContext context = MakeMainWindowContext();
+        context.window_id_ = window_id;
+        return std::make_unique<MainWindow>(std::move(context));
+      });
+  MainWindow* window = main_window_manager_.OpenMainWindow(kSecondWindowId);
+  ASSERT_THAT(window, NotNull());
+
+  const auto window_def =
+      WindowDefinition{ControllerEnvironment::kFakeWindowInfo}.set_path(
+          "some/path");
+  scada::base::AsyncCompletion download{controller_env_.executor_};
+  EXPECT_CALL(controller_env_.file_manager_,
+              DownloadFileFromServer(window_def.path))
+      .WillOnce([download](const std::filesystem::path&) {
+        return WaitDownloadAsync(download);
+      });
+  auto opening =
+      StartAwaitable(controller_env_.executor_,
+                     window->OpenView(window_def, /*make_active=*/true));
+  Drain(controller_env_.executor_);
+  ASSERT_FALSE(opening->done);
+  const MainWindowRef ref = window->GetRef();
+  EXPECT_EQ(ref.get(), window);
+
+  // The only window the manager knows, so closing it asks to quit.
+  EXPECT_CALL(quit_handler_, Call());
+  window->close();
+  // The manager lets go of a closed window without deleting it.
+  const std::unique_ptr<MainWindow> closed_window{window};
+  EXPECT_EQ(ref.get(), nullptr);
+
+  EXPECT_CALL(opened_view_factory_, Call(_, _)).Times(0);
+  download.Complete();
+  Drain(controller_env_.executor_);
+
+  EXPECT_TRUE(opening->done);
+  // Unwound, not completed with null: callers report null in a dialog of the
+  // window that is gone.
+  EXPECT_TRUE(opening->error);
 }
 #endif
 

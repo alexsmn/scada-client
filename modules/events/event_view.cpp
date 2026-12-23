@@ -744,6 +744,7 @@ void EventView::SelectSeverity() {
 }
 
 Awaitable<void> EventView::SelectSeverityAsync() {
+  const CancelationRef alive = cancelation_.ref();
   unsigned initial_severity = model_->severity_min();
   auto prompt = Translate("Minimum severity threshold (0 = all events):");
 
@@ -752,6 +753,9 @@ Awaitable<void> EventView::SelectSeverityAsync() {
   auto text = co_await RunPromptDialog(dialog_service_, prompt,
                                        /*title=*/FilterTitle(),
                                        WideFormat(initial_severity));
+  // The view can be closed under the dialog.
+  if (alive.canceled())
+    co_return;
 
   // Parse + apply. Preserve the original behavior where a bad value
   // pops up an error message box via `ShowResourceError` and then

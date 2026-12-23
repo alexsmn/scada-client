@@ -25,6 +25,8 @@
 #include <QGuiApplication>
 #endif
 
+#include <stdexcept>
+
 bool BaseMainWindow::g_hide_for_testing = false;
 int BaseMainWindow::g_desktop_width_for_testing = 0;
 int BaseMainWindow::g_desktop_height_for_testing = 0;
@@ -37,6 +39,8 @@ Awaitable<OpenedViewInterface*> OpenViewAsync(AnyExecutor executor,
                                               BaseMainWindow& main_window,
                                               WindowDefinition window_def,
                                               bool make_active) {
+  const MainWindowRef main_window_ref = main_window.GetRef();
+
   if (!window_def.path.empty()) {
     try {
       co_await file_manager.DownloadFileFromServer(window_def.path);
@@ -46,7 +50,13 @@ Awaitable<OpenedViewInterface*> OpenViewAsync(AnyExecutor executor,
     }
   }
 
-  // TODO: Fix captured `main_window` and run under the local executor.
+  // The operator can close the window while the file downloads; a view opened
+  // in it now would live on, subscribed, where nobody can see or close it.
+  // Thrown rather than returned as null, which callers report to the operator
+  // through this window's dialog service.
+  if (!main_window_ref.get())
+    throw std::runtime_error{"The main window closed while opening a view"};
+
   const auto* window_info = FindWindowInfoByName(window_def.type);
   OpenedView* after_view = window_info && !window_info->is_pane()
                                ? main_window.active_data_view()
@@ -110,6 +120,8 @@ bool BaseMainWindow::IsContextMenuCommandAvailableForTesting(
 }
 
 void BaseMainWindow::BeforeClose() {
+  InvalidateRefs();
+
   SaveCurrentPage();
 
   SetActiveView(nullptr);

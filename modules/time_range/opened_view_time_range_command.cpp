@@ -35,7 +35,10 @@ std::optional<scada::RelativeTimeRange> GetTimeRangeCommand(
 
 OpenedViewTimeRangeCommand::OpenedViewTimeRangeCommand(
     OpenedViewTimeRangeCommandContext&& context)
-    : OpenedViewTimeRangeCommandContext{std::move(context)} {}
+    : OpenedViewTimeRangeCommandContext{std::move(context)} {
+  if (!show_dialog_)
+    show_dialog_ = ShowTimeRangeDialog;
+}
 
 OpenedViewTimeRangeCommand::~OpenedViewTimeRangeCommand() = default;
 
@@ -56,11 +59,20 @@ void OpenedViewTimeRangeCommand::ExecuteCommand(unsigned command_id) {
 
   if (time_range->type == scada::RelativeTimeRange::Type::Custom) {
     auto range = model->GetTimeRange();
-    CoSpawn(executor_, cancelation_,
-            [model, &dialog_service = dialog_service_, &profile = profile_,
+    // Checked by hand after the dialog, not passed to CoSpawn: that overload
+    // looks once, at the start, and then holds the token itself, so a view
+    // closed under the dialog would never read as gone.
+    CoSpawn(executor_,
+            [model, view_alive = cancelation_.ref(), show_dialog = show_dialog_,
+             &dialog_service = dialog_service_, &profile = profile_,
              range]() mutable -> Awaitable<void> {
-              auto picked = co_await ShowTimeRangeDialog(dialog_service,
-                                                         {profile, range});
+              if (view_alive.canceled())
+                co_return;
+              scada::RelativeTimeRange picked =
+                  co_await show_dialog(dialog_service, {profile, range});
+              // `model` belongs to the view.
+              if (view_alive.canceled())
+                co_return;
               model->SetTimeRange(picked);
               co_return;
             });

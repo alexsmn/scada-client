@@ -46,6 +46,13 @@ class NodeFakeTimedData final : public FakeTimedData {
   NodeRef node_;
 };
 
+Awaitable<std::filesystem::path> PathWhenComplete(
+    scada::base::AsyncCompletion gate,
+    std::filesystem::path path) {
+  co_await gate.Wait();
+  co_return path;
+}
+
 scada::DataValue MakeDataValue(double value, scada::Time timestamp) {
   return {scada::Variant{value}, {}, timestamp, timestamp};
 }
@@ -142,6 +149,30 @@ TEST_F(GraphViewTest, SaveImageWritesThePictureAtItsOnScreenSize) {
     for (int x = 0; x < saved.width(); x += 4)
       colours.insert(saved.pixel(x, y));
   EXPECT_GT(colours.size(), 1);
+}
+
+// Backlog 727: the view can close while its save dialog is up.
+TEST_F(GraphViewTest, ViewClosedUnderSaveDialogSavesNothing) {
+  scada::ScopedTempDir temp_dir{"scada_graph_image_test"};
+  const std::filesystem::path path = temp_dir.path() / "graph.png";
+  auto view = std::make_unique<GraphView>(env_.MakeControllerContext());
+  std::unique_ptr<UiView> ui_view = view->Init(WindowDefinition{});
+
+  scada::base::AsyncCompletion dialog{env_.executor_};
+  EXPECT_CALL(env_.dialog_service_, SelectSaveFile(_))
+      .WillOnce([dialog, path](const DialogService::SaveParams&) {
+        return PathWhenComplete(dialog, path);
+      });
+  EXPECT_CALL(env_.dialog_service_, RunMessageBox(_, _, _)).Times(0);
+  view->GetCommandHandler(ID_EXPORT_IMAGE)->ExecuteCommand(ID_EXPORT_IMAGE);
+  Drain(env_.executor_);
+
+  view.reset();
+  ui_view.reset();
+  dialog.Complete();
+  Drain(env_.executor_);
+
+  EXPECT_FALSE(std::filesystem::exists(path));
 }
 
 // Backlog 1125: a graph that plots nothing says so and says how to fill it.

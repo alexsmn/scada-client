@@ -3,6 +3,7 @@
 #include "aui/color.h"
 #include "aui/types.h"
 #include "base/awaitable.h"
+#include "base/cancelation.h"
 #include "controller/command_registry.h"
 #include "controller/contents_model.h"
 #include "controller/controller.h"
@@ -158,4 +159,7 @@ class GraphView : protected ControllerContext,
 
   // The snapshot the last GetExportData() handed out; it refers to this.
   std::unique_ptr<GraphExportTable> export_table_;
+
+  // Expires with the view, for coroutines that wait on a dialog.
+  Cancelation cancelation_;
 };

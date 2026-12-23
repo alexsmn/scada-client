@@ -59,7 +59,9 @@ Awaitable<OpenedViewInterface*> OpenDisplayContainingNode(
     opened_view = co_await main_window.OpenView(win);
   }
 
-  opened_view->Select(node.node_id());
+  // Null when the view could not be created.
+  if (opened_view)
+    opened_view->Select(node.node_id());
   co_return opened_view;
 }
 

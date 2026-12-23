@@ -261,6 +261,7 @@ bool GraphView::SaveImage(const std::filesystem::path& path) {
 }
 
 Awaitable<void> GraphView::SaveImageAs() {
+  const CancelationRef alive = cancelation_.ref();
   static constexpr std::string_view kPngExtensions[] = {"png"};
   // A file-name suffix, not words an operator reads.
   static constexpr char kPngSuffix[] = ".png";
@@ -273,7 +274,8 @@ Awaitable<void> GraphView::SaveImageAs() {
   default_path += kPngSuffix;
   std::filesystem::path path = co_await dialog_service_.SelectSaveFile(
       {.title = title, .default_path = default_path, .filters = filters});
-  if (path.empty())
+  // The view can be closed under the dialog.
+  if (alive.canceled() || path.empty())
     co_return;
   if (!SaveImage(path)) {
     co_await dialog_service_.RunMessageBox(

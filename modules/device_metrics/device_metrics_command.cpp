@@ -31,12 +31,13 @@ DeviceMetricsModule::DeviceMetricsModule(DeviceMetricsModuleContext&& context)
           [executor = executor_](const SelectionCommandContext& context) {
             CoSpawn(
                 executor,
-                [executor, &main_window = context.main_window,
+                [executor, main_window = context.main_window.GetRef(),
                  node = context.selection.node()]() mutable -> Awaitable<void> {
                   auto window_definition =
                       co_await MakeDeviceMetricsWindowDefinitionAsync(executor,
                                                                       node);
-                  co_await main_window.OpenView(window_definition);
+                  if (MainWindowInterface* window = main_window.get())
+                    co_await window->OpenView(window_definition);
                   co_return;
                 });
           },

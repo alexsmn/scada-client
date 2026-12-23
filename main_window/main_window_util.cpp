@@ -94,8 +94,9 @@ bool ExecuteDefaultNodeCommand(const AnyExecutor& executor,
     }
   }
 
-  // TODO: Capture |main_window| by weak pointer.
-  auto* main_window = context.main_window;
+  // The window can close while the definition is built from server reads.
+  scada::base::Check(context.main_window);
+  const MainWindowRef main_window = context.main_window->GetRef();
   const auto* window_info_ptr = &window_info;
   CoSpawn(executor,
           [executor, main_window, window_info_ptr,
@@ -103,7 +104,8 @@ bool ExecuteDefaultNodeCommand(const AnyExecutor& executor,
             auto window_definition = co_await MakeWindowDefinitionAsync(
                 executor, window_info_ptr, node,
                 /*expand_groups=*/true);
-            co_await OpenView(main_window, window_definition);
+            if (MainWindowInterface* window = main_window.get())
+              co_await OpenView(window, window_definition);
             co_return;
           });
   return true;

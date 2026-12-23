@@ -676,14 +676,16 @@ std::unique_ptr<OpenedView> MainWindowModule::CreateOpenedView(
                   },
               // Captures the main window, not the opened view: the handler
               // runs after the create command's server round trips, by which
-              // time the operator may have closed the view that issued it.
-              // The main window outlives every view it hosts.
-              .created_node_handler_ =
-                  [this, &main_window](NodeRef node) -> Awaitable<void> {
+              // time the operator may have closed the view that issued it --
+              // or the window, hence the reference that turns null.
+              .created_node_handler_ = [this,
+                                        main_window = main_window.GetRef()](
+                                           NodeRef node) -> Awaitable<void> {
                 auto def = co_await MakeWindowDefinitionAsync(
                     executor_, &kNodePropertyWindowInfo, node,
                     /*expand_groups=*/false);
-                co_await ::OpenView(&main_window, def, true);
+                if (MainWindowInterface* window = main_window.get())
+                  co_await ::OpenView(window, def, true);
                 co_return;
               }}));
 
