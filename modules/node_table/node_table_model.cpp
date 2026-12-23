@@ -234,9 +234,7 @@ void NodeTableModel::StartLiveRefresh() {
     return;
   }
   live_refresh_running_ = true;
-  // Keeps the model alive for the read, as in SetParentNode. Spawned without
-  // the cancelation, whose token CoSpawn would hold: canceled() could then
-  // never turn true.
+  // Keeps the model alive for the read, as in SetParentNode.
   CoSpawn(executor_,
           [this, self = shared_from_this(),
            cancelation = cancelation_.ref()]() mutable -> Awaitable<void> {
