@@ -1,6 +1,6 @@
 # Screen gallery
 
-92 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
+94 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
 
 Each capture is rendered in both appearances. The client follows the host OS light/dark preference by default, so both are what operators actually see. The previews below are the dark render; the light one is linked beside it.
 
@@ -8,7 +8,7 @@ Each capture is rendered in both appearances. The client follows the host OS lig
 
 ## Views
 
-Workspace views and panels — what the operator works in. (57)
+Workspace views and panels — what the operator works in. (59)
 
 | Capture | Preview | |
 |---|---|---|
@@ -48,6 +48,8 @@ Workspace views and panels — what the operator works in. (57)
 | **Password policy**<br>`password-policy.png` | <img src="password-policy.png" alt="Password policy" width="360"> | [Light](password-policy-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
 | **Portfolio**<br>`portfolio.png` | <img src="portfolio.png" alt="Portfolio" width="360"> | [Light](portfolio-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/portfolio/) |
 | **Rail utilities**<br>`rail-utilities.png` | <img src="rail-utilities.png" alt="Rail utilities" width="360"> | [Light](rail-utilities-light.png) |
+| **Report result**<br>`report-result.png` | <img src="report-result.png" alt="Report result" width="360"> | [Light](report-result-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/reports/) |
+| **Reports**<br>`reports.png` | <img src="reports.png" alt="Reports" width="360"> | [Light](reports-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/reports/) |
 | **Roles**<br>`roles.png` | <img src="roles.png" alt="Roles" width="360"> | [Light](roles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
 | **Series inspector**<br>`series-inspector.png` | <img src="series-inspector.png" alt="Series inspector" width="360"> | [Light](series-inspector-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/graph/) |
 | **Severity tiles**<br>`severity-tiles.png` | <img src="severity-tiles.png" alt="Severity tiles" width="360"> | [Light](severity-tiles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/alarms/) |
