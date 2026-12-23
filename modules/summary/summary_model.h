@@ -128,6 +128,7 @@ class SummaryModel : private SummaryModelContext,
   virtual scada::RelativeTimeRange GetTimeRange() const override;
   virtual void SetTimeRange(
       const scada::RelativeTimeRange& time_range) override;
+  virtual scada::TimeRange GetShownTimeRange(scada::Time now) const override;
 
   // ExportModel
   virtual ExportData GetExportData() override;
@@ -220,6 +221,8 @@ class SummaryModel : private SummaryModelContext,
   // |end_time_| defines start of the last interval.
   scada::Time end_time_ = scada::kNullTime;
   scada::RelativeTimeRange time_range_;
+  // What time_range_ meant when the rows were calculated.
+  scada::TimeRange loaded_range_;
   scada::AggregateFilter aggregate_filter_;
   // Implies aggregate_filter_.aggregate_type == End.
   bool consumption_ = false;

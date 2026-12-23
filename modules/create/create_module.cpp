@@ -32,6 +32,7 @@ const scada::NodeId kNewCommandTypeIds[] = {
     scada::devices::id::ModbusTransmissionItemType,
     scada::devices::id::Iec60870TransmissionItemType,
     scada::devices::id::Iec61850TransmissionItemType,
+    scada::history::id::ReportType,
 };
 
 class NodeActionTitle {

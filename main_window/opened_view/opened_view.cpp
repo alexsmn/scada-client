@@ -232,7 +232,7 @@ void OpenedView::Print(PrintService& print_service) {
   std::optional<scada::TimeRange> period;
   const scada::Time now = scada::Now();
   if (auto* time_model = controller_->GetTimeModel())
-    period = scada::ToTimeRange(time_model->GetTimeRange(), now);
+    period = time_model->GetShownTimeRange(now);
 
   // A picture view (the graph) prints as one scaled page (backlog 874), even
   // when it also exports its values as a table for CSV and Excel.

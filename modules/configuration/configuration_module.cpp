@@ -118,6 +118,11 @@ ConfigurationModule::ConfigurationModule(ConfigurationModuleContext&& context)
                                     .title = Translate("Databases"),
                                     .checkable = true,
                                     .admin_only = true});
+  ui_command_registry_.AddMenuItem({.menu_id = MainMenuId::More,
+                                    .order = 160,
+                                    .command_id = ID_REPORTS_VIEW,
+                                    .title = Translate("Reports"),
+                                    .checkable = true});
 
   ui_command_registry_.AddAction(Action{.command_id_ = ID_UNLOCK_ITEM,
                                         .category_ = CATEGORY_ITEM,

@@ -30,6 +30,11 @@ void RegisterSummaryCommandActions(UiCommandRegistry& ui_command_registry) {
                                        .image_id_ = IDB_SUMMARY,
                                        .flags_ = Action::ALWAYS_VISIBLE});
 
+  ui_command_registry.AddAction(
+      Action{.command_id_ = ID_SAVE_AS_REPORT,
+             .category_ = CATEGORY_SPECIFIC,
+             .title_ = Translate("Save as Report...")});
+
   const std::pair<unsigned, const char*> interval_actions[] = {
       {ID_INTERVAL_1M, "1-Minute"}, {ID_INTERVAL_5M, "5 min"},
       {ID_INTERVAL_15M, "15 min"},  {ID_INTERVAL_30M, "30 min"},

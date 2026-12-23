@@ -11,13 +11,29 @@
 
 namespace scada {
 
-// A relative / named time range (Day, Week, Month, a fixed Interval, or an
-// explicit Custom [start, end]). It resolves against a reference "now" into a
-// concrete TimeRange (from/to) via ToTimeRange().
+// A relative / named time range (Day, Week, Month, their finished Previous*
+// counterparts, a fixed Interval, or an explicit Custom [start, end]). It
+// resolves against a reference "now" into a concrete TimeRange (from/to) via
+// ToTimeRange().
 struct RelativeTimeRange {
   // `Day` might be merged into `Interval`, but it's kept for backward
   // compatibility.
-  enum class Type { Custom, Interval, Day, Week, Month, Count };
+  //
+  // The `Previous*` types are whole finished local calendar periods: yesterday,
+  // last Monday to Sunday, last month. Being relative, a saved window holding
+  // one covers the right period each time it is opened, which is what makes a
+  // favourited Summary a reusable report.
+  enum class Type {
+    Custom,
+    Interval,
+    Day,
+    Week,
+    Month,
+    PreviousDay,
+    PreviousWeek,
+    PreviousMonth,
+    Count
+  };
 
   RelativeTimeRange() {}
 
@@ -37,6 +53,16 @@ struct RelativeTimeRange {
   bool is_interval() const { return type == Type::Interval; }
   bool is_custom() const { return type == Type::Custom; }
 
+  // Whether the range is a finished calendar period, whose end does not move
+  // with "now".
+  bool is_previous() const {
+    return type == Type::PreviousDay || type == Type::PreviousWeek ||
+           type == Type::PreviousMonth;
+  }
+
+  // Whether the range ends at "now" and grows with it.
+  bool follows_now() const { return !is_custom() && !is_previous(); }
+
   bool operator==(const RelativeTimeRange& other) const = default;
 
   Type type = Type::Day;
@@ -52,7 +78,15 @@ struct RelativeTimeRange {
 
 // Resolves the relative range against `now` into a concrete [from, to] interval.
 TimeRange ToTimeRange(const RelativeTimeRange& range, Time now);
-// As ToTimeRange, but leaves the end open (kMaxTime) for an unbounded range.
+// The bounds a view shows at `now`, having loaded `range` as `loaded`. A
+// finished period stays what was loaded, though by `now` its name may mean the
+// next one (a window left open past midnight); a running one keeps its start
+// and has grown to `now`.
+TimeRange ShownTimeRange(const RelativeTimeRange& range,
+                         const TimeRange& loaded,
+                         Time now);
+// As ToTimeRange, but leaves the end open (kMaxTime) for a range with no end of
+// its own. A `Previous*` range has one, though `end` is unset.
 TimeRange ToTimeRangeWithOpenRange(const RelativeTimeRange& range, Time now);
 
 RelativeTimeRange::Type ParseTimeRangeType(std::string_view str);

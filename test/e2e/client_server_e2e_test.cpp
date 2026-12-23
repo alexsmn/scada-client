@@ -4,9 +4,14 @@
 #include "base/awaitable.h"
 #include "base/time/time.h"
 #include "base/utf_convert.h"
+#include "common/report_table.h"
 #include "export/configuration/configuration_transfer_client.h"
 #include "model/data_items_node_ids.h"
+#include "model/history_node_ids.h"
 #include "model/namespace_uris.h"
+#include "model/namespaces.h"
+#include "model/node_id_util.h"
+#include "modules/summary/report_result_model.h"
 #include "opcua/client/application_pki.h"
 #include "opcua/client/client_session.h"
 #include "opcua_bridge/client_adapters.h"
@@ -456,6 +461,29 @@ class ProxyOpcUaSession {
       return services_.node_management_service_->DeleteNodes(
           scada::ServiceContext{},
           {scada::DeleteNodesItem{.node_id = node_id}});
+    });
+  }
+
+  scada::StatusOr<std::vector<scada::StatusCode>> Write(
+      std::vector<scada::WriteValue> inputs) {
+    return Run([this, &inputs] {
+      return services_.attribute_service_->Write(scada::ServiceContext{},
+                                                 std::move(inputs));
+    });
+  }
+
+  scada::StatusOr<scada::CallResult> Call(const scada::NodeId& node_id,
+                                          const scada::NodeId& method_id) {
+    return Run([this, &node_id, &method_id] {
+      return services_.method_service_->Call(node_id, method_id, {},
+                                             scada::ServiceContext{});
+    });
+  }
+
+  // The results of a scheduled report, by the Client's own read.
+  scada::StatusOr<ReportResults> ReadReport(const scada::NodeId& report_id) {
+    return Run([this, &report_id] {
+      return ReadReportResults(*services_.history_service_, report_id);
     });
   }
 
@@ -1262,6 +1290,100 @@ TEST_P(ClientServerE2eTest, Events_HistoryReadThroughProxy) {
     EXPECT_GE(event.time, window_start)
         << "event time precedes the requested window";
   }
+}
+
+// A scheduled report, end to end: the Client's own AddNodes puts it into the
+// configuration tier, the historian picks it up from the change notification,
+// the Run Now call reaches the historian through the proxy, and the result
+// comes back as the history of the report's Results variable. Each hop crosses
+// a tier, and the unit tests cover none of the crossings.
+TEST_P(ClientServerE2eTest, Reports_RunNowAndReadResultThroughProxy) {
+  if (Topology() != ServerTopology::Cluster || Protocol() != E2eProtocol::OpcUa)
+    GTEST_SKIP() << "reports are the historian's, behind the proxy; the "
+                    "direct-session check runs once, under OpcUa";
+  if (UsesExternalServer())
+    GTEST_SKIP() << "adds a node to the deployment's configuration; scoped to "
+                    "the locally launched cluster";
+
+  // Gives TIT.4 an archive; a report over an object without one fails.
+  EnableSimulatedHistory();
+  StartServer();
+
+  ProxyOpcUaSession session;
+  ASSERT_TRUE(session.Connect(opcua_port_));
+
+  namespace id = scada::history::id;
+  scada::StatusOr<std::vector<scada::AddNodesResult>> added =
+      session.AddNode(scada::AddNodesItem{
+          .parent_id = id::Reports,
+          .node_class = scada::NodeClass::Object,
+          .type_definition_id = id::ReportType,
+          .attributes = {.display_name = scada::LocalizedText{u"E2E report"}}});
+  ASSERT_TRUE(added.ok()) << ::ToString(added.status());
+  ASSERT_EQ(added->size(), 1u);
+  ASSERT_TRUE(scada::IsGood(added->front().status_code))
+      << "AddNodes status "
+      << static_cast<std::uint32_t>(added->front().status_code);
+  const scada::NodeId report_id = added->front().added_node_id;
+
+  // AddNodes carries no property values, so the Client writes them next.
+  constexpr scada::Int32 kPreviousDay = 0;
+  const auto property = [&report_id](std::string_view name,
+                                     scada::Variant value) {
+    return scada::WriteValue{
+        .node_id = scada::MakeNestedNodeId(report_id, name),
+        .value = std::move(value)};
+  };
+  const scada::StatusOr<std::vector<scada::StatusCode>> written = session.Write(
+      {property("Items", scada::String{"TIT.4"}),
+       property("Period", kPreviousDay), property("Interval", scada::Int32{60}),
+       property("TimeZone", scada::String{"Europe/Moscow"})});
+  ASSERT_TRUE(written.ok()) << ::ToString(written.status());
+  EXPECT_THAT(*written, testing::Each(testing::Truly(
+                            [](scada::StatusCode c) { return IsGood(c); })));
+
+  // The historian learns of the new report asynchronously; until then the call
+  // has no node to reach.
+  scada::Status call_status = scada::StatusCode::Bad;
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds{30};
+  while (std::chrono::steady_clock::now() < deadline) {
+    call_status = session.Call(report_id, id::ReportType_Start).status();
+    if (call_status)
+      break;
+    std::this_thread::sleep_for(std::chrono::milliseconds{500});
+  }
+  const scada::DataValue run_status =
+      session.ReadValue(scada::MakeNestedNodeId(report_id, "LastRunStatus"));
+  ASSERT_TRUE(call_status) << ::ToString(call_status) << "; LastRunStatus: "
+                           << run_status.value.get_or(scada::String{});
+
+  const scada::StatusOr<ReportResults> results = session.ReadReport(report_id);
+  ASSERT_TRUE(results.ok()) << ::ToString(results.status());
+  ASSERT_EQ(results->values.size(), 1u);
+  const scada::StatusOr<scada::ReportTable> table = scada::ParseReportCsv(
+      results->values.front().value.get_or(scada::String{}));
+  ASSERT_TRUE(table.ok()) << ::ToString(table.status());
+  ASSERT_EQ(table->columns.size(), 1u);
+  EXPECT_EQ(table->columns.front().node_id,
+            (scada::NodeId{4, scada::NamespaceIndexes::TIT}));
+  // Moscow keeps one offset all year, so every day has 24 hours.
+  EXPECT_EQ(table->rows.size(), 24u);
+
+  // The list shows the run: when it was, and when the next one is.
+  EXPECT_FALSE(
+      session.ReadValue(scada::MakeNestedNodeId(report_id, "LastRunTime"))
+          .value.is_null());
+  EXPECT_FALSE(
+      session.ReadValue(scada::MakeNestedNodeId(report_id, "NextRunTime"))
+          .value.is_null());
+
+  // Deleting the report takes its results along.
+  const scada::StatusOr<std::vector<scada::StatusCode>> deleted =
+      session.DeleteNode(report_id);
+  ASSERT_TRUE(deleted.ok());
+  ASSERT_EQ(deleted->size(), 1u);
+  EXPECT_TRUE(scada::IsGood(deleted->front()));
 }
 
 // The standard audit types this server raises (opcua_base.xml): who signed

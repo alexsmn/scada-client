@@ -13,6 +13,10 @@ class AddressSpaceImpl;
 class Page;
 struct ScreenshotSpec;
 
+namespace scada {
+class LocalHistoryService;
+}
+
 // The fixture's frozen "now" (the `now` key of screenshot_data.json), or a
 // null Time when the fixture does not define one. All fixture history data is
 // laid out relative to this instant; captures anchor time-dependent rendering
@@ -42,6 +46,11 @@ scada::NodeId ParseFixtureNodeIdString(std::string_view s);
 // are skipped — they already exist in ScadaTestAddressSpace.
 void PopulateFixtureNodes(AddressSpaceImpl& address_space,
                           const boost::json::value& json);
+
+// Stores the results of the fixture's scheduled reports: each entry of a node's
+// `report_results` is one CSV document, given as its lines.
+void SeedReportResults(scada::LocalHistoryService& history_service,
+                       const boost::json::value& root);
 
 // Projects the fixture's UserType instances onto the OPC UA standard user
 // model, which is what the Users grid actually reads: the

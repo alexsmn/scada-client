@@ -727,6 +727,10 @@ scada::RelativeTimeRange EventView::GetTimeRange() const {
   return model_->time_range();
 }
 
+scada::TimeRange EventView::GetShownTimeRange(scada::Time now) const {
+  return model_->GetShownTimeRange(now);
+}
+
 CommandHandler* EventView::GetCommandHandler(unsigned command_id) {
   return command_registry_.GetCommandHandler(command_id);
 }

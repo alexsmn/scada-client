@@ -8,8 +8,10 @@
 #include "aui/dialog_service_mock.h"
 #include "aui/test/app_environment.h"
 #include "base/check.h"
+#include "base/format_time.h"
 #include "base/test/awaitable_test.h"
 #include "base/u16format.h"
+#include "base/utf_convert.h"
 #include "common/formula_util.h"
 #include "common/node_state.h"
 #include "model/data_items_node_ids.h"
@@ -280,6 +282,44 @@ TEST_F(PropertyDefsTest, AccessRightsIsNotOffered) {
   EXPECT_NE(property_service.GetPropertyDef(node_service->GetNode(scada::NodeId{
                 9999, scada::security::id::UserType.namespace_index()})),
             nullptr);
+}
+
+// A time is shown and never offered for editing. It used to have no definition,
+// which left its column out of every table.
+TEST_F(PropertyDefsTest, DateTimeIsShownAndNotEdited) {
+  const scada::NodeId prop_decl_id{
+      9998, scada::devices::id::Iec60870LinkType.namespace_index()};
+  node_factory.CreateNode(scada::NodeState{
+      .node_id = prop_decl_id,
+      .node_class = scada::NodeClass::Variable,
+      .type_definition_id = scada::id::PropertyType,
+      .parent_id = scada::devices::id::Iec60870LinkType,
+      .reference_type_id = scada::id::HasProperty,
+      .attributes = scada::NodeAttributes{.browse_name = "LastRun",
+                                          .display_name = u"LastRun",
+                                          .data_type = scada::id::DateTime}});
+  const scada::NodeId link_id{9997, scada::NamespaceIndexes::IEC60870_LINK};
+  const scada::Time time = scada::Now();
+  node_factory.CreateNode(scada::NodeState{
+      .node_id = link_id,
+      .node_class = scada::NodeClass::Object,
+      .type_definition_id = scada::devices::id::Iec60870LinkType,
+      .parent_id = scada::devices::id::Devices,
+      .reference_type_id = scada::id::Organizes,
+      .attributes = scada::NodeAttributes{.browse_name = "Link"},
+      .properties = {{prop_decl_id, scada::Variant{time}}}});
+  SyncNodeService();
+
+  const PropertyDefinition* prop_def =
+      PropertyService{}.GetPropertyDef(node_service->GetNode(prop_decl_id));
+  ASSERT_TRUE(prop_def);
+  const NodeRef link = node_service->GetNode(link_id);
+  EXPECT_EQ(prop_def->GetText(property_context, link, prop_decl_id),
+            UtfConvert<char16_t>(
+                FormatTime(time, TIME_FORMAT_DATE | TIME_FORMAT_TIME)));
+  EXPECT_EQ(prop_def->GetPropertyEditor(property_context, link, prop_decl_id)
+                .editor_type,
+            scada::aui::EditData::EditorType::NONE);
 }
 
 TEST_F(PropertyDefsTest, GetChildPropertyDefsAsync_ReturnsChildTypeProperties) {

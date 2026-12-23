@@ -67,6 +67,42 @@ TEST_F(TimedDataModelTest, ShowsDataForTheDayByDefault) {
                                TimedDataModel::CID_TIME),
             u"15.11.2004 10:11:11.000");
 }
+
+// A dates-only period includes its last day whole, and a finished period ends
+// where it ends: neither shows what came after, nor drops the last day.
+TEST_F(TimedDataModelTest, BoundedPeriodsShowExactlyTheirDays) {
+  clock_.SetNow(TestTimeFromString("17 Nov 2004 10:22:00"));
+
+  std::shared_ptr<FakeTimedData> timed_data =
+      timed_data_service_.AddTimedData("item1");
+  for (const char* time_string :
+       {"14 Nov 2004 12:00:00", "15 Nov 2004 12:00:00", "16 Nov 2004 12:00:00",
+        "17 Nov 2004 00:00:00", "17 Nov 2004 09:00:00"}) {
+    const scada::Time timestamp = TestTimeFromString(time_string);
+    timed_data->data_values.emplace_back(/*value=*/1.0,
+                                         /*qualifier=*/scada::Qualifier{},
+                                         /*source_timestamp=*/timestamp,
+                                         /*server_timestamp=*/timestamp);
+  }
+  model_.Init(WindowDefinition{}.AddItem(
+      std::move(WindowItem{"Item"}.SetString("path", "item1"))));
+
+  model_.SetTimeRange(scada::RelativeTimeRange{
+      TestTimeFromString("15 Nov 2004 00:00:00"),
+      TestTimeFromString("16 Nov 2004 00:00:00"), /*dates=*/true});
+  EXPECT_EQ(model_.GetRowCount(), 2);
+
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  ASSERT_EQ(model_.GetRowCount(), 1);
+  EXPECT_EQ(model_.GetCellText(/*row=*/0, TimedDataModel::CID_TIME),
+            u"16.11.2004 12:00:00.000");
+
+  // Left open past midnight, the window still names the day it shows.
+  EXPECT_EQ(model_.GetShownTimeRange(TestTimeFromString("18 Nov 2004 09:00:00")),
+            (scada::TimeRange{TestTimeFromString("16 Nov 2004 00:00:00"),
+                              TestTimeFromString("17 Nov 2004 00:00:00")}));
+}
+
 // Regression: a live current-value update whose timestamp lies OUTSIDE the
 // view's (frozen, past) window used to trip TableModel::NotifyItemsChanged's
 // count > 0 check (SIGTRAP): the changed range clamps to an empty span when

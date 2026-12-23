@@ -14,7 +14,10 @@ TimeRangeModule::TimeRangeModule(TimeRangeModuleContext&& context)
       {ID_TIME_RANGE_HOUR, "Hour"},
       {ID_TIME_RANGE_DAY, "Day"},
       {ID_TIME_RANGE_WEEK, "Week"},
-      {ID_TIME_RANGE_MONTH, "Month"}};
+      {ID_TIME_RANGE_MONTH, "Month"},
+      {ID_TIME_RANGE_PREVIOUS_DAY, "Previous day"},
+      {ID_TIME_RANGE_PREVIOUS_WEEK, "Previous week"},
+      {ID_TIME_RANGE_PREVIOUS_MONTH, "Previous month"}};
   for (const auto& [command_id, title] : time_range_actions) {
     ui_command_registry_.AddAction(Action{.command_id_ = command_id,
                                           .category_ = CATEGORY_PERIOD,

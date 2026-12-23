@@ -8,6 +8,7 @@
 #include "events/event_grouping.h"
 #include "events/event_statistics.h"
 #include "node_service/node_ref.h"
+#include "scada/date_time_range.h"
 
 #include <boost/signals2/connection.hpp>
 #include <boost/signals2/signal.hpp>
@@ -128,6 +129,8 @@ class EventTableModel : public scada::aui::TableModel,
 
   const scada::RelativeTimeRange& time_range() const;
   void SetTimeRange(const scada::RelativeTimeRange& range);
+  // The bounds the journal shows at `now` (TimeModel::GetShownTimeRange).
+  scada::TimeRange GetShownTimeRange(scada::Time now) const;
 
   unsigned severity_min() const { return severity_min_; }
   void SetSeverityMin(unsigned severity);

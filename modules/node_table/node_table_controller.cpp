@@ -131,6 +131,10 @@ std::unique_ptr<UiView> NodeTableController::Init(
     model_->SetParentNode(node_service_.GetNode(node_id));
   }
 
+  // Every node table but Reports asks for the Configure right to open at all.
+  model_->set_read_only(
+      !session_service_.HasAccessRight(scada::AccessRight::kConfigure));
+
   model_->SetSorting(profile_.node_table.default_sort_property_id);
 
   model_->loaded_handler = [this] { controller_delegate_.SetWorking(false); };

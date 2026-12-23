@@ -30,6 +30,11 @@ class HistoricalEventModel {
     time_range_ = range;
   }
 
+  // The bounds the events were last read for.
+  const scada::TimeRange& loaded_range() const SCADA_LIFETIME_BOUND {
+    return loaded_range_;
+  }
+
   const auto& events() const SCADA_LIFETIME_BOUND { return historical_events_; }
 
   const scada::Event& AddEvent(scada::Event event) {
@@ -66,6 +71,7 @@ class HistoricalEventModel {
 
   // Filter.
   scada::RelativeTimeRange time_range_;
+  scada::TimeRange loaded_range_;
 
   // Contains only historical events. |rows_| holds pointers on items from
   // it, so it shall not be vector.
@@ -80,7 +86,8 @@ class HistoricalEventModel {
 inline void HistoricalEventModel::Update() {
   historical_events_.clear();
 
-  auto [from, to] = scada::ToTimeRange(time_range_, /*now=*/scada::Now());
+  loaded_range_ = scada::ToTimeRange(time_range_, /*now=*/scada::Now());
+  const auto [from, to] = loaded_range_;
 
   BOOST_LOG_TRIVIAL(info) << "Query events from " << FormatTime(from).c_str();
 

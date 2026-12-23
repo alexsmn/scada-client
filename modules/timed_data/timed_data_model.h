@@ -53,6 +53,7 @@ class TimedDataModel : private TimedDataModelContext,
   // TimeModel
   virtual scada::RelativeTimeRange GetTimeRange() const override;
   virtual void SetTimeRange(const scada::RelativeTimeRange& time_range) override;
+  virtual scada::TimeRange GetShownTimeRange(scada::Time now) const override;
 
  private:
   void UpdateRows(const scada::TimeRange& range);
@@ -63,6 +64,8 @@ class TimedDataModel : private TimedDataModelContext,
   int count_ = 0;
 
   scada::RelativeTimeRange time_range_;
+  // What time_range_ meant when it was set.
+  scada::TimeRange loaded_range_;
 
   // Cannot be null.
   scada::Time end_time_ = scada::kMaxTime;

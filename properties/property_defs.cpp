@@ -3,6 +3,7 @@
 #include "aui/color.h"
 #include "aui/translation.h"
 #include "base/awaitable.h"
+#include "base/format_time.h"
 #include "base/utf_convert.h"
 #include "model/data_items_node_ids.h"
 #include "node_service/node_service.h"
@@ -127,6 +128,32 @@ scada::aui::EditData BoolPropertyDefinition::GetPropertyEditor(
   scada::aui::EditData result{scada::aui::EditData::EditorType::DROPDOWN};
   result.choices = {scada::Variant::FalseLabel(), scada::Variant::TrueLabel()};
   return result;
+}
+
+// DateTimePropertyDefinition
+
+std::u16string DateTimePropertyDefinition::GetText(
+    const PropertyContext& context,
+    const NodeRef& node,
+    const scada::NodeId& prop_decl_id) const {
+  const scada::Time time =
+      node[prop_decl_id].value().get_or(scada::Time{scada::kNullTime});
+  if (scada::IsNull(time))
+    return {};
+  return UtfConvert<char16_t>(
+      FormatTime(time, TIME_FORMAT_DATE | TIME_FORMAT_TIME));
+}
+
+void DateTimePropertyDefinition::SetText(const PropertyContext& context,
+                                         const NodeRef& node,
+                                         const scada::NodeId& prop_decl_id,
+                                         const std::u16string& text) const {}
+
+scada::aui::EditData DateTimePropertyDefinition::GetPropertyEditor(
+    const PropertyContext& context,
+    const NodeRef& node,
+    const scada::NodeId& prop_decl_id) const {
+  return {.editor_type = scada::aui::EditData::EditorType::NONE};
 }
 
 std::u16string EnumPropertyDefinition::GetText(

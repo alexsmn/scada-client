@@ -42,6 +42,27 @@ class BoolPropertyDefinition : public PropertyDefinition {
       const scada::NodeId& prop_decl_id) const override;
 };
 
+// A time the server maintains, such as a report's last run: shown by this
+// computer's clock, never edited. Empty while the server has none.
+class DateTimePropertyDefinition : public PropertyDefinition {
+ public:
+  DateTimePropertyDefinition()
+      : PropertyDefinition(scada::aui::TableColumn::LEFT, 130) {}
+
+  // PropertyDefinition
+  std::u16string GetText(const PropertyContext& context,
+                         const NodeRef& node,
+                         const scada::NodeId& prop_decl_id) const override;
+  void SetText(const PropertyContext& context,
+               const NodeRef& node,
+               const scada::NodeId& prop_decl_id,
+               const std::u16string& text) const override;
+  scada::aui::EditData GetPropertyEditor(
+      const PropertyContext& context,
+      const NodeRef& node,
+      const scada::NodeId& prop_decl_id) const override;
+};
+
 class EnumPropertyDefinition : public PropertyDefinition {
  public:
   EnumPropertyDefinition()

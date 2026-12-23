@@ -43,6 +43,11 @@ const WindowInfo kHistoricalDatabasesWindowInfo = {
     ID_HISTORICAL_DB_VIEW, "HistoricalDB", u"Databases",
     WIN_REQUIRES_ADMIN | WIN_REQUIRES_SCADA};
 
+// Open to every user: reports are shared. Without the Configure right the table
+// only shows them (NodeTableController::Init).
+const WindowInfo kReportsWindowInfo = {ID_REPORTS_VIEW, "Reports", u"Reports",
+                                       WIN_REQUIRES_SCADA};
+
 REGISTER_CONTROLLER(NodeTableControllerImpl<0>, kTableEditorWindowInfo);
 REGISTER_CONTROLLER(
     NodeTableControllerImpl<scada::data_items::numeric_id::TsFormats>,
@@ -55,3 +60,6 @@ REGISTER_CONTROLLER(
 REGISTER_CONTROLLER(
     NodeTableControllerImpl<scada::history::numeric_id::HistoricalDatabases>,
     kHistoricalDatabasesWindowInfo);
+REGISTER_CONTROLLER(
+    NodeTableControllerImpl<scada::history::numeric_id::Reports>,
+    kReportsWindowInfo);

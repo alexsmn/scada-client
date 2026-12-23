@@ -267,7 +267,7 @@ scada::DataValue SummaryModel::Column::GetConsumptionValue(int row) const {
     readings.reserve(model_.row_count_);
     for (int r = 0; r < static_cast<int>(model_.row_count_); ++r)
       readings.push_back(reading(r));
-    consumption_ = ComputeConsumption(reading(-1), readings);
+    consumption_ = scada::ComputeConsumption(reading(-1), readings);
   }
 
   const std::optional<double>& value = (*consumption_)[row];
@@ -632,6 +632,10 @@ scada::RelativeTimeRange SummaryModel::GetTimeRange() const {
   return time_range_;
 }
 
+scada::TimeRange SummaryModel::GetShownTimeRange(scada::Time now) const {
+  return scada::ShownTimeRange(time_range_, loaded_range_, now);
+}
+
 void SummaryModel::SetTimeRange(const scada::RelativeTimeRange& time_range) {
   SetParams(time_range, aggregate_filter_);
 }
@@ -704,11 +708,16 @@ void SummaryModel::SetParams(const scada::RelativeTimeRange& time_range,
                              scada::AggregateFilter aggregate_filter) {
   scada::base::Check(!aggregate_filter.is_null());
 
-  auto params = CalculateSummaryModelParams(
-      time_range, aggregate_filter.interval, /*now=*/scada::Now());
+  const scada::Time now = scada::Now();
+  auto params =
+      CalculateSummaryModelParams(time_range, aggregate_filter.interval, now);
 
   time_range_ = time_range;
+  loaded_range_ = scada::ToTimeRange(time_range, now);
   aggregate_filter_ = std::move(aggregate_filter);
+  // The Server cuts its intervals from here, so it has to be the origin the
+  // rows were cut from.
+  aggregate_filter_.start_time = SummaryIntervalOrigin(params.start_time);
   start_time_ = params.start_time;
   end_time_ = params.end_time;
   row_count_ = params.row_count;

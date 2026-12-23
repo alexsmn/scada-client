@@ -108,6 +108,25 @@ TEST_F(GraphViewTest, Test) {
   // Eq(scada::RelativeTimeRange::Type::Day));
 }
 
+// A finished period stays put: the axis must not follow "now" out of it.
+TEST_F(GraphViewTest, PreviousPeriodDoesNotFollowNow) {
+  auto* time_model = graph_view_.GetTimeModel();
+  ASSERT_THAT(time_model, NotNull());
+
+  const scada::RelativeTimeRange range{
+      scada::RelativeTimeRange::Type::PreviousMonth};
+  time_model->SetTimeRange(range);
+
+  const scada::RelativeTimeRange shown = time_model->GetTimeRange();
+  const auto [start, end] = scada::ToTimeRange(range, scada::Now());
+  ASSERT_FALSE(scada::IsNull(shown.end));
+  // The axis stores times as doubles, so compare to the second.
+  EXPECT_LT(shown.start - start, std::chrono::seconds(1));
+  EXPECT_LT(start - shown.start, std::chrono::seconds(1));
+  EXPECT_LT(shown.end - end, std::chrono::seconds(1));
+  EXPECT_LT(end - shown.end, std::chrono::seconds(1));
+}
+
 // Backlog 874: the graph prints and saves as a picture. It used to have no
 // WIN_CAN_PRINT and no way out of the window at all.
 TEST_F(GraphViewTest, PrintsAndSavesAsAPicture) {

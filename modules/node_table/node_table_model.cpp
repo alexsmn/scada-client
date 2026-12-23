@@ -141,7 +141,7 @@ bool NodeTableModel::SetCellText(int row,
                                  const std::u16string& text) {
   // Row index comes from the grid edit path; the check below handles
   // out-of-range values gracefully.
-  if (row < 0 || row >= static_cast<int>(rows_.size()))
+  if (read_only_ || row < 0 || row >= static_cast<int>(rows_.size()))
     return false;
 
   const auto& node = rows_[row].node;
@@ -161,6 +161,9 @@ bool NodeTableModel::SetCellText(int row,
 }
 
 scada::aui::EditData NodeTableModel::GetEditData(int row, int column) {
+  if (read_only_)
+    return {.editor_type = scada::aui::EditData::EditorType::NONE};
+
   const auto& node = rows_[row].node;
   scada::base::Check(node);
 

@@ -128,8 +128,7 @@ struct GraphViewLoader {
       graph_.horizontal_axis().SetRange(
           GraphRange{scada::base::EncodeDoubleT(start),
                      scada::base::EncodeDoubleT(end), GraphRange::TIME});
-      graph_.horizontal_axis().SetTimeFit(
-          time_range->type != scada::RelativeTimeRange::Type::Custom);
+      graph_.horizontal_axis().SetTimeFit(time_range->follows_now());
     } else {
       scada::Time now = scada::Now();
       graph_.horizontal_axis().SetRange(GraphRange(

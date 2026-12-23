@@ -32,8 +32,10 @@ const scada::aui::ThemeTokens& BarTokens() {
 // Labels for the period presets, one per entry in `EventPeriodRanges()`. Kept
 // in lock-step with that table. Reuses the existing period-action translations.
 std::vector<std::u16string> PeriodLabels() {
-  return {Translate("15 min"), Translate("Hour"), Translate("Day"),
-          Translate("Week"), Translate("Month")};
+  return {Translate("15 min"),        Translate("Hour"),
+          Translate("Day"),           Translate("Week"),
+          Translate("Month"),         Translate("Previous day"),
+          Translate("Previous week"), Translate("Previous month")};
 }
 
 }  // namespace
@@ -72,6 +74,9 @@ const std::vector<scada::RelativeTimeRange>& EventPeriodRanges() {
       scada::RelativeTimeRange{scada::RelativeTimeRange::Type::Day},
       scada::RelativeTimeRange{scada::RelativeTimeRange::Type::Week},
       scada::RelativeTimeRange{scada::RelativeTimeRange::Type::Month},
+      scada::RelativeTimeRange{scada::RelativeTimeRange::Type::PreviousDay},
+      scada::RelativeTimeRange{scada::RelativeTimeRange::Type::PreviousWeek},
+      scada::RelativeTimeRange{scada::RelativeTimeRange::Type::PreviousMonth},
   };
   return ranges;
 }

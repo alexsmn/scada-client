@@ -164,6 +164,8 @@ target_link_libraries(client_server_e2e_tests PRIVATE
   # transports so the export/import path is checked through a real tier
   # rather than a fake transfer object.
   client_export_configuration_qt
+  # The Client's own read of a scheduled report's results.
+  client_component_summary_qt
 )
 
 target_compile_definitions(client_server_e2e_tests PRIVATE

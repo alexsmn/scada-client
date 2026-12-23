@@ -56,7 +56,8 @@ class ControllableNodeFetcher : public v3::NodeFetcher {
 
   scada::CoStatusOr<scada::ReferenceDescriptions> FetchChildren(
       const scada::NodeId& node_id) override {
-    co_return scada::ReferenceDescriptions{};
+    auto i = children.find(node_id);
+    co_return i != children.end() ? i->second : scada::ReferenceDescriptions{};
   }
 
   void CompleteFetch(const scada::NodeId& node_id) {
@@ -66,6 +67,8 @@ class ControllableNodeFetcher : public v3::NodeFetcher {
   }
 
   std::vector<std::pair<scada::NodeId, NodeFetchStatus>> fetch_requests;
+  // What a node's browse answers; a node absent here has no children.
+  std::map<scada::NodeId, scada::ReferenceDescriptions> children;
 
  private:
   scada::base::AsyncCompletion& GetGate(const scada::NodeId& node_id) {
@@ -222,6 +225,26 @@ TEST_F(NodeTableModelTest, SurvivesReentrantRefDropDuringAsyncNotify) {
   // Once the notification returns and the coroutine unwinds, the keep-alive is
   // released and the model is gone — no leak.
   EXPECT_TRUE(weak.expired());
+}
+
+// A table open to a user without the Configure right shows its rows and edits
+// none of them: the strict task manager would fail the test on a posted change.
+TEST_F(NodeTableModelTest, ReadOnlyTableEditsNothing) {
+  fetcher_->children[scada::data_items::id::DataItems] = {
+      {.reference_type_id = scada::id::Organizes,
+       .forward = true,
+       .node_id = kGroupId}};
+  auto model = CreateModel(scada::data_items::id::DataItems);
+  model->set_read_only(true);
+  CompleteAllFetches();
+  scada::aui::GridModel& grid = *model;
+  ASSERT_GT(model->row_model().GetCount(), 0);
+
+  for (int column = 0; column < model->column_model().GetCount(); ++column) {
+    EXPECT_EQ(grid.GetEditData(0, column).editor_type,
+              scada::aui::EditData::EditorType::NONE);
+    EXPECT_FALSE(grid.SetCellText(0, column, u"Other"));
+  }
 }
 
 }  // namespace

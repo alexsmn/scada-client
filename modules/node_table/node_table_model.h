@@ -50,6 +50,9 @@ class NodeTableModel : private PropertyContext,
   }
   void SetSorting(const scada::NodeId& property_id);
 
+  // A read-only table offers no editor and refuses new cell text.
+  void set_read_only(bool read_only) { read_only_ = read_only; }
+
   // GridModel
   virtual void GetCell(scada::aui::GridCell& cell) override;
   virtual bool SetCellText(int row,
@@ -97,6 +100,8 @@ class NodeTableModel : private PropertyContext,
 
   void OnModelChanged(const scada::ModelChangeEvent& event);
   void OnNodeSemanticChanged(const scada::NodeId& node_id);
+
+  bool read_only_ = false;
 
   const AnyExecutor executor_;
   PropertyService& property_service_;

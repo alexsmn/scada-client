@@ -51,6 +51,9 @@ struct ScreenshotSpec {
   // items (Table, Watch) seed one row per entry so the capture shows a
   // populated grid instead of an empty view.
   std::vector<std::string> paths;
+  // The scheduled report whose stored results a `Summ` window shows; empty for
+  // an ordinary summary.
+  std::string report;
   // Optional per-item column width, in pixels, for views that store one per
   // data item (Summ, Sheet). 0 leaves the view's own default. The summary's
   // 100 px default truncates a column title down to a fragment of the node's

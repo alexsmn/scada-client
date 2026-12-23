@@ -281,6 +281,7 @@ set(CLIENT_COMPONENTS
   create_service_item
   debugger
   device_metrics
+  reports
   limits
   login
   multi_create

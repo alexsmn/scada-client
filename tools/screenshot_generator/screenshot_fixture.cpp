@@ -360,6 +360,8 @@ ScreenshotGenerator::ScreenshotGenerator() {
         return address_space_.GetNode(node_id) != nullptr;
       });
 
+  SeedReportResults(history_service_, FixtureConfig().json);
+
   SeedDeviceLog(FixtureConfig().json, monitored_item_service_);
 
   // Sign the session in as a fixture account. Must follow PopulateFixtureNodes:

@@ -27,6 +27,7 @@ const PropertyDefinition kStringPropDef(scada::aui::TableColumn::LEFT);
 const PropertyDefinition kIntPropDef(scada::aui::TableColumn::RIGHT);
 const PropertyDefinition kDoublePropDef(scada::aui::TableColumn::RIGHT);
 const BoolPropertyDefinition kBoolPropDef;
+const DateTimePropertyDefinition kDateTimePropDef;
 const ReferencePropertyDefinition kRefPropDef;
 const ColorPropertyDefinition kColorPropDef;
 const EnumPropertyDefinition kEnumPropDef;
@@ -213,6 +214,8 @@ const PropertyDefinition* PropertyService::GetPropertyDef(
 
   if (IsSubtypeOf(data_type, scada::id::Boolean))
     return &kBoolPropDef;
+  if (IsSubtypeOf(data_type, scada::id::DateTime))
+    return &kDateTimePropDef;
   if (IsSubtypeOf(data_type, scada::id::Double))
     return &kIntPropDef;
   if (IsSubtypeOf(data_type, scada::id::String) ||

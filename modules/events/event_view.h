@@ -74,6 +74,7 @@ class EventView : protected ControllerContext,
   virtual scada::RelativeTimeRange GetTimeRange() const override;
   virtual void SetTimeRange(
       const scada::RelativeTimeRange& time_range) override;
+  virtual scada::TimeRange GetShownTimeRange(scada::Time now) const override;
 
   // ExportModel
   virtual ExportData GetExportData() override;

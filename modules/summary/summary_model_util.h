@@ -3,7 +3,9 @@
 #include "base/check.h"
 #include "base/relative_time_range.h"
 #include "base/struct_writer.h"
+#include "base/time/calendar.h"
 #include "common/aggregation.h"
+#include "common/consumption.h"
 #include "scada/date_time.h"
 #include "scada/standard_node_ids.h"
 
@@ -30,6 +32,20 @@ struct SummaryModelParams {
   bool truncated = false;
 };
 
+// The time a summary starting at `start_time` cuts its intervals from: the
+// midnight that starts that day, moved back by whole 24 hours to near the usual
+// origin (GetLocalAggregateStartTime), since the arithmetic needs every read,
+// earlier comparison periods included, to come after it. The usual origin
+// itself is off midnight wherever the UTC offset differs from the one of
+// 1 Jan 2000: in Berlin, one-day rows ran from 01:00 to 01:00 all summer.
+inline scada::Time SummaryIntervalOrigin(scada::Time start_time) {
+  const scada::Time base = scada::GetLocalAggregateStartTime();
+  const scada::Time midnight = scada::base::LocalMidnight(start_time);
+  if (midnight <= base)
+    return base;
+  return base + (midnight - base) % scada::Duration{std::chrono::days(1)};
+}
+
 inline SummaryModelParams CalculateSummaryModelParams(
     const scada::RelativeTimeRange& time_range,
     scada::Duration interval,
@@ -39,7 +55,7 @@ inline SummaryModelParams CalculateSummaryModelParams(
   auto [start_time, end_time] = scada::ToTimeRange(time_range, now);
 
   // Align bounds to the aggregation interval.
-  auto origin_time = scada::GetLocalAggregateStartTime();
+  const scada::Time origin_time = SummaryIntervalOrigin(start_time);
 
   // Round down.
   start_time =
@@ -66,38 +82,6 @@ inline SummaryModelParams CalculateSummaryModelParams(
   scada::base::Check(result.row_count <= kMaxRowCount);
 
   return result;
-}
-
-// The Summary's «Расход» (consumption) of a cumulative counter, per row,
-// from the counter's last reading in each interval (the Last aggregate).
-//
-// `lead_in` is the last reading in the interval before the first row, which
-// is what the first row's consumption is measured from. A row's consumption is
-// its last reading minus the last reading before it. A row with no reading
-// consumed nothing — a counter that did not change has no samples to report,
-// which is exactly why the Last values leave empty cells — so it is 0 once a
-// reading before it is known, and unknown (nullopt) until then.
-//
-// A counter that was reset or replaced reads lower than before; that row
-// shows the negative difference rather than hiding it, so the operator sees
-// the reset where it happened.
-inline std::vector<std::optional<double>> ComputeConsumption(
-    std::optional<double> lead_in,
-    std::span<const std::optional<double>> last_readings) {
-  std::vector<std::optional<double>> consumption;
-  consumption.reserve(last_readings.size());
-  std::optional<double> baseline = lead_in;
-  for (const std::optional<double>& reading : last_readings) {
-    if (!baseline)
-      consumption.push_back(std::nullopt);
-    else if (!reading)
-      consumption.push_back(0.0);
-    else
-      consumption.push_back(*reading - *baseline);
-    if (reading)
-      baseline = reading;
-  }
-  return consumption;
 }
 
 // The catalog key naming what a summary cell holds — the same word the

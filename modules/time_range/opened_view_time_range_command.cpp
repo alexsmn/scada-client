@@ -23,6 +23,12 @@ std::optional<scada::RelativeTimeRange> GetTimeRangeCommand(
       return scada::RelativeTimeRange::Type::Week;
     case ID_TIME_RANGE_MONTH:
       return scada::RelativeTimeRange::Type::Month;
+    case ID_TIME_RANGE_PREVIOUS_DAY:
+      return scada::RelativeTimeRange::Type::PreviousDay;
+    case ID_TIME_RANGE_PREVIOUS_WEEK:
+      return scada::RelativeTimeRange::Type::PreviousWeek;
+    case ID_TIME_RANGE_PREVIOUS_MONTH:
+      return scada::RelativeTimeRange::Type::PreviousMonth;
     case ID_TIME_RANGE_CUSTOM:
       return scada::RelativeTimeRange{/*start=*/scada::Time{},
                                       /*end=*/scada::Time{}};

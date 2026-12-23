@@ -142,6 +142,8 @@ void ScreenshotConfig::Load(const std::filesystem::path& path) {
       for (const auto& p : item_paths->as_array())
         spec.paths.emplace_back(p.as_string());
     }
+    if (const auto* report = js.as_object().if_contains("report"))
+      spec.report = std::string(report->as_string());
     if (const auto* column_width = js.as_object().if_contains("column_width"))
       spec.column_width = static_cast<int>(column_width->as_int64());
     if (const auto* widths = js.as_object().if_contains("column_widths")) {

@@ -12,11 +12,14 @@
 #include "address_space/address_space_impl.h"
 #include "address_space/address_space_util.h"
 #include "address_space/generic_node_factory.h"
+#include "address_space/local_history_service.h"
 #include "address_space/type_definition.h"
 #include "base/check.h"
 #include "common/node_state.h"
+#include "common/report_table.h"
 #include "model/data_items_node_ids.h"
 #include "model/devices_node_ids.h"
+#include "model/history_node_ids.h"
 #include "model/node_id_util.h"
 #include "profile/profile.h"
 #include "profile/window_definition.h"
@@ -145,6 +148,9 @@ Page MakeScreenshotPage(const std::vector<ScreenshotSpec>& specs,
       for (const auto& item_path : spec.paths)
         add_item(item_path);
 
+      if (!spec.report.empty())
+        window.AddItem("Report").SetString("path", spec.report);
+
       // A spreadsheet view keeps its content in the saved window, one item per
       // cell — there is no node path to seed it from.
       for (const auto& cell : spec.cells) {
@@ -188,6 +194,30 @@ scada::NodeId ParseFixtureNodeIdString(std::string_view s) {
         static_cast<scada::NumericId>(std::stoul(std::string{s})), 0};
   }
   return NodeIdFromScadaString(s);
+}
+
+void SeedReportResults(scada::LocalHistoryService& history_service,
+                       const boost::json::value& root) {
+  for (const auto& node : root.at("nodes").as_array()) {
+    const auto* results = node.as_object().if_contains("report_results");
+    if (!results)
+      continue;
+    std::vector<scada::DataValue> values;
+    for (const auto& result : results->as_array()) {
+      std::string csv;
+      for (const auto& line : result.as_array())
+        csv.append(std::string_view(line.as_string())).append("\r\n");
+      const scada::StatusOr<scada::ReportTable> table =
+          scada::ParseReportCsv(csv);
+      scada::base::Check(table.ok(), "fixture report result does not parse");
+      const scada::Time time = table->period_end.time;
+      values.emplace_back(scada::Variant{std::move(csv)}, scada::Qualifier{},
+                          time, time);
+    }
+    history_service.SetRawValues(
+        scada::MakeNestedNodeId(ParseJsonChildNodeId(node.at("id")), "Results"),
+        std::move(values));
+  }
 }
 
 void PopulateFixtureNodes(AddressSpaceImpl& address_space,
@@ -388,6 +418,17 @@ void PopulateFixtureNodes(AddressSpaceImpl& address_space,
             state.properties.emplace_back(
                 *property_id,
                 NodeIdFromScadaString(std::string_view(value.as_string())));
+            continue;
+          }
+          // JSON has no literal for a DateTime; see `base_time`.
+          if (value.is_string() &&
+              (*property_id == scada::history::id::ReportType_LastRunTime ||
+               *property_id == scada::history::id::ReportType_NextRunTime)) {
+            if (auto stamp = scada::base::TimeFromString(
+                    std::string(value.as_string()), /*is_local=*/true)) {
+              state.properties.emplace_back(*property_id,
+                                            scada::Variant{*stamp});
+            }
             continue;
           }
           if (auto prop_value = ParseJsonVariant(value))

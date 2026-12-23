@@ -671,7 +671,7 @@ void GraphView::ToggleZoom() {
 }
 
 void GraphView::SetTimeRange(const scada::RelativeTimeRange& range) {
-  bool time_fit = range.type != scada::RelativeTimeRange::Type::Custom;
+  bool time_fit = range.follows_now();
   auto [start_time, end_time] = scada::ToTimeRange(range, /*now=*/scada::Now());
   double low = scada::base::EncodeDoubleT(start_time);
   double high = time_fit ? graph_->horizontal_axis().scroll_range().high()

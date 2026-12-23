@@ -185,6 +185,19 @@ TEST(FromToJson, TimeRange_Day) {
   EXPECT_EQ(time_range, FromJson<scada::RelativeTimeRange>(ToJson(time_range)));
 }
 
+// A saved window keeps the finished period itself, not the dates it covered
+// when it was saved.
+TEST(FromToJson, TimeRange_Previous) {
+  for (scada::RelativeTimeRange::Type type :
+       {scada::RelativeTimeRange::Type::PreviousDay,
+        scada::RelativeTimeRange::Type::PreviousWeek,
+        scada::RelativeTimeRange::Type::PreviousMonth}) {
+    scada::RelativeTimeRange time_range{type};
+    EXPECT_EQ(time_range,
+              FromJson<scada::RelativeTimeRange>(ToJson(time_range)));
+  }
+}
+
 TEST(FromToJson, TimeRange_Interval) {
   scada::RelativeTimeRange time_range{std::chrono::hours(3)};
   EXPECT_EQ(time_range, FromJson<scada::RelativeTimeRange>(ToJson(time_range)));

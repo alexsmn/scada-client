@@ -374,6 +374,13 @@ TEST_F(ScreenshotGenerator, AdminTablesOfferEveryPropertyColumn) {
         scada::history::id::HistoricalDatabaseType_ItemCount,
         scada::history::id::HistoricalDatabaseType_WriteValueCount,
         scada::history::id::HistoricalDatabaseType_PendingTaskCount}},
+      {scada::history::id::Reports,
+       {scada::history::id::ReportType_Items,
+        scada::history::id::ReportType_Period,
+        scada::history::id::ReportType_Function,
+        scada::history::id::ReportType_Recurrence,
+        scada::history::id::ReportType_LastRunStatus,
+        scada::history::id::ReportType_NextRunTime}},
   };
 
   PropertyService property_service;

@@ -185,6 +185,14 @@ const scada::RelativeTimeRange& EventTableModel::time_range() const {
   return historical_event_model_.time_range();
 }
 
+scada::TimeRange EventTableModel::GetShownTimeRange(scada::Time now) const {
+  // The live surface reads no history, so nothing was loaded for a period.
+  if (current_events_)
+    return scada::ToTimeRange(time_range(), now);
+  return scada::ShownTimeRange(time_range(),
+                               historical_event_model_.loaded_range(), now);
+}
+
 void EventTableModel::SetTimeRange(const scada::RelativeTimeRange& range) {
   if (historical_event_model_.time_range() == range)
     return;
@@ -1187,6 +1195,15 @@ std::u16string EventTableModel::MakeTitle() const {
         break;
       case scada::RelativeTimeRange::Type::Month:
         title = Translate("Event Journal for Month");
+        break;
+      case scada::RelativeTimeRange::Type::PreviousDay:
+        title = Translate("Event Journal for Previous Day");
+        break;
+      case scada::RelativeTimeRange::Type::PreviousWeek:
+        title = Translate("Event Journal for Previous Week");
+        break;
+      case scada::RelativeTimeRange::Type::PreviousMonth:
+        title = Translate("Event Journal for Previous Month");
         break;
       case scada::RelativeTimeRange::Type::Custom:
       default:

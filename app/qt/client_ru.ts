@@ -1999,6 +1999,18 @@
         <translation>Месяц</translation>
     </message>
     <message>
+        <source>Previous day</source>
+        <translation>Предыдущие сутки</translation>
+    </message>
+    <message>
+        <source>Previous week</source>
+        <translation>Предыдущая неделя</translation>
+    </message>
+    <message>
+        <source>Previous month</source>
+        <translation>Предыдущий месяц</translation>
+    </message>
+    <message>
         <source>Custom...</source>
         <translation>Произвольный...</translation>
     </message>
@@ -2057,6 +2069,62 @@
         <translation>Интеграл по времени</translation>
     </message>
     <!-- The Summary's consumption of a cumulative counter (SummaryModel::SetConsumption). -->
+    <message>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <source>Reports</source>
+        <translation>Отчёты</translation>
+    </message>
+    <message>
+        <source>The report is still being built. Open its results later.</source>
+        <translation>Отчёт ещё строится. Откройте его результаты позже.</translation>
+    </message>
+    <message>
+        <source>Run Now</source>
+        <translation>Построить сейчас</translation>
+    </message>
+    <message>
+        <source>Show Results</source>
+        <translation>Показать результаты</translation>
+    </message>
+    <message>
+        <source>Period:</source>
+        <translation>Период:</translation>
+    </message>
+    <message>
+        <source>Save as Report</source>
+        <translation>Сохранить как отчёт</translation>
+    </message>
+    <message>
+        <source>Save as Report...</source>
+        <translation>Сохранить как отчёт...</translation>
+    </message>
+    <message>
+        <source>The report has no results yet.</source>
+        <translation>У отчёта пока нет результатов.</translation>
+    </message>
+    <message>
+        <source>The report's results could not be read: {}</source>
+        <translation>Не удалось прочитать результаты отчёта: {}</translation>
+    </message>
+    <message>
+        <source>Older results were not loaded: they are too large</source>
+        <translation>Более ранние результаты не загружены: они слишком большие</translation>
+    </message>
+    <message>
+        <source>Results that could not be read: {}</source>
+        <translation>Не удалось прочитать результатов: {}</translation>
+    </message>
+    <message>
+        <source>The summary has no object to report on. A report reads the history of configured objects, not of formulas.</source>
+        <translation>В сводке нет объектов для отчёта. Отчёт читает историю объектов конфигурации, а не формул.</translation>
+    </message>
+    <message>
+        <source>Columns with formulas cannot be reported and are left out: {}</source>
+        <translation>Столбцы с формулами не войдут в отчёт: {}</translation>
+    </message>
     <message>
         <source>Consumption</source>
         <translation>Расход</translation>
@@ -2643,6 +2711,18 @@
     <message>
         <source>Event Journal for Month</source>
         <translation>Журнал событий за месяц</translation>
+    </message>
+    <message>
+        <source>Event Journal for Previous Day</source>
+        <translation>Журнал событий за предыдущие сутки</translation>
+    </message>
+    <message>
+        <source>Event Journal for Previous Week</source>
+        <translation>Журнал событий за предыдущую неделю</translation>
+    </message>
+    <message>
+        <source>Event Journal for Previous Month</source>
+        <translation>Журнал событий за предыдущий месяц</translation>
     </message>
     <!-- favorites/favourites_view.cpp -->
     <message>

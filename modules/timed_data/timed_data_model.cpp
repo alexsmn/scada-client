@@ -154,14 +154,28 @@ scada::RelativeTimeRange TimedDataModel::GetTimeRange() const {
   return time_range_;
 }
 
+scada::TimeRange TimedDataModel::GetShownTimeRange(scada::Time now) const {
+  return scada::ShownTimeRange(time_range_, loaded_range_, now);
+}
+
 void TimedDataModel::SetTimeRange(const scada::RelativeTimeRange& time_range) {
   time_range_ = time_range;
-  auto [start, end] = scada::ToTimeRange(time_range_, clock_.Now());
+  loaded_range_ = scada::ToTimeRange(time_range_, clock_.Now());
+  const auto [start, end] = loaded_range_;
 
   timed_data_.SetRange({start, end});
 
-  end_time_ =
-      scada::IsNull(time_range.end) ? scada::kMaxTime : time_range.end;
+  // The resolved end, not `time_range.end`: a dates-only period ends a day
+  // after the date it stores, and a finished one stores no end at all.
+  const bool open_ended =
+      time_range.follows_now() ||
+      (time_range.is_custom() && scada::IsNull(time_range.end));
+  // Rows run up to end_time_ inclusive, but the midnight that ends a period of
+  // whole days belongs to the next day.
+  const bool whole_days = time_range.is_previous() || time_range.dates;
+  end_time_ = open_ended   ? scada::kMaxTime
+              : whole_days ? end - scada::Duration{1}
+                           : end;
 
   UpdateRows({scada::kMinTime, end_time_});
 }

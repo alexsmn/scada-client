@@ -162,6 +162,7 @@ export namespace scada {
 // relative_time_range.h
 using scada::ParseTimeRangeType;
 using scada::RelativeTimeRange;
+using scada::ShownTimeRange;
 using scada::ToTimeRange;
 using scada::ToTimeRangeWithOpenRange;
 
