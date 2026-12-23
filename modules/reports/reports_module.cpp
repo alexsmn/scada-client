@@ -51,10 +51,11 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
        .execute_handler =
            [executor = executor_](const SelectionCommandContext& context) {
              CoSpawn(executor,
-                     [&main_window = context.main_window,
+                     [main_window = context.main_window.GetRef(),
                       definition = MakeReportWindowDefinition(
                           context.selection.node())]() -> Awaitable<void> {
-                       co_await main_window.OpenView(definition);
+                       if (MainWindowInterface* window = main_window.get())
+                         co_await window->OpenView(definition);
                      });
            },
        .available_handler = &IsReportSelected});
@@ -64,7 +65,7 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
        .execute_handler =
            [this](const SelectionCommandContext& context) {
              CoSpawn(executor_,
-                     [&main_window = context.main_window,
+                     [main_window = context.main_window.GetRef(),
                       &local_events = local_events_, &profile = profile_,
                       report = context.selection.node()]() -> Awaitable<void> {
                        const scada::Status status =
@@ -82,8 +83,10 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
                        }
                        ReportRequestResult(ToString16(report.display_name()),
                                            status, local_events, profile);
-                       if (status) {
-                         co_await main_window.OpenView(
+                       // The window can close while the report is built.
+                       MainWindowInterface* window = main_window.get();
+                       if (status && window) {
+                         co_await window->OpenView(
                              MakeReportWindowDefinition(report));
                        }
                      });

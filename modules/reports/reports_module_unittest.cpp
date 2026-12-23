@@ -27,6 +27,8 @@
 
 #include <gmock/gmock.h>
 
+#include <memory>
+
 using namespace testing;
 
 namespace {
@@ -137,6 +139,24 @@ TEST_F(ReportsModuleTest, RunNowStartsTheReportThenShowsIt) {
       });
   EXPECT_CALL(main_window_, OpenView(ShowsReportResults(), _));
   Execute(ID_RUN_REPORT);
+}
+
+// Building takes long enough for the operator to close the window meanwhile.
+TEST_F(ReportsModuleTest, RunNowOpensNothingInAWindowThatClosed) {
+  auto closing_window = std::make_unique<NiceMock<MockMainWindow>>();
+  EXPECT_CALL(*closing_window, OpenView(_, _)).Times(0);
+  EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
+      .WillOnce([&](auto&&...) {
+        closing_window.reset();
+        return scada::MakeMethodCallResult(scada::StatusCode::Good);
+      });
+  commands_.FindCommand(ID_RUN_REPORT)
+      ->execute_handler({.selection = selection_,
+                         .dialog_service = dialog_service_,
+                         .main_window = *closing_window,
+                         .opened_view = opened_view_});
+  Drain(executor_);
+  EXPECT_FALSE(closing_window);
 }
 
 // A long report outlasts the request and is no failure.
