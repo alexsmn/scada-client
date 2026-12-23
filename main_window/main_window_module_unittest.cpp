@@ -215,6 +215,23 @@ TEST_F(MainWindowModuleTest, RenamingAViewClosedUnderThePromptDoesNothing) {
     EXPECT_EQ(title, closed ? u"" : u"Pump");
   }
 }
+
+TEST_F(MainWindowModuleTest, RenamingAViewClosedBeforeThePromptDoesNothing) {
+  std::u16string title;
+  auto view = std::make_unique<TitledView>(title);
+  EXPECT_CALL(command_main_window_, GetActiveView())
+      .WillRepeatedly(Return(view.get()));
+  ExecuteGlobalCommand(ID_VIEW_CHANGE_TITLE);
+  view.reset();
+  Drain(controller_env_.executor_);
+
+  if (auto* prompt =
+          qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
+    prompt->accept();
+    Drain(controller_env_.executor_);
+  }
+  EXPECT_EQ(title, u"");
+}
 #endif
 
 TEST_F(MainWindowModuleTest, OpensViewWhenDownloadSucceeds) {

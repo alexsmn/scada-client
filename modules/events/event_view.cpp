@@ -737,7 +737,7 @@ void EventView::SetTimeRange(const scada::RelativeTimeRange& time_range) {
 }
 
 void EventView::SelectSeverity() {
-  CoSpawn(executor_, [this]() -> Awaitable<void> {
+  CoSpawn(executor_, cancelation_, [this]() -> Awaitable<void> {
     co_await SelectSeverityAsync();
     co_return;
   });

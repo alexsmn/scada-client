@@ -56,9 +56,9 @@ std::unique_ptr<MainWindow> CreateMainWindow(MainWindowContext&& context) {
 #endif
 
 Awaitable<void> ShowRenameWindowDialogAsync(DialogService& dialog_service,
-                                            OpenedViewInterface& view,
+                                            OpenedViewInterface* view,
+                                            CancelationRef view_alive,
                                             std::u16string current_view_title) {
-  const CancelationRef view_alive = view.GetLifetimeRef();
   auto title =
       co_await RunPromptDialog(dialog_service, Translate("Name:"),
                                Translate("Rename"), current_view_title);
@@ -66,7 +66,7 @@ Awaitable<void> ShowRenameWindowDialogAsync(DialogService& dialog_service,
   // when its node is deleted.
   if (view_alive.canceled())
     co_return;
-  view.SetWindowTitle(title);
+  view->SetWindowTitle(title);
   co_return;
 }
 
@@ -77,9 +77,12 @@ void ShowRenameWindowDialog(AnyExecutor executor,
     return;
   }
 
+  // Taken here, not in the coroutine: that starts on a later executor turn,
+  // and the view can be gone by then.
   CoSpawn(executor, [&dialog_service = context.dialog_service, view,
+                     view_alive = view->GetLifetimeRef(),
                      current_view_title = view->GetWindowTitle()] {
-    return ShowRenameWindowDialogAsync(dialog_service, *view,
+    return ShowRenameWindowDialogAsync(dialog_service, view, view_alive,
                                        current_view_title);
   });
 }

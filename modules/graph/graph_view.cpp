@@ -126,8 +126,10 @@ std::unique_ptr<UiView> GraphView::Init(const WindowDefinition& definition) {
   command_registry_.AddCommand(
       Command{ID_GRAPH_SETUP}.set_execute_handler([this] { SetupLine(); }));
 
-  command_registry_.AddCommand(Command{ID_EXPORT_IMAGE}.set_execute_handler(
-      [this] { CoSpawn(executor_, [this] { return SaveImageAs(); }); }));
+  command_registry_.AddCommand(
+      Command{ID_EXPORT_IMAGE}.set_execute_handler([this] {
+        CoSpawn(executor_, cancelation_, [this] { return SaveImageAs(); });
+      }));
 
   command_registry_.AddCommand(Command{ID_GRAPH_BK_COLOR}.set_execute_handler(
       [this] { ChooseGraphColor(); }));
