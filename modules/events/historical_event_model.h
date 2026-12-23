@@ -84,6 +84,8 @@ class HistoricalEventModel {
 };
 
 inline void HistoricalEventModel::Update() {
+  // Another period may be picked while a slow journal is still loading.
+  CancelRequest();
   historical_events_.clear();
 
   loaded_range_ = scada::ToTimeRange(time_range_, /*now=*/scada::Now());
@@ -91,7 +93,6 @@ inline void HistoricalEventModel::Update() {
 
   BOOST_LOG_TRIVIAL(info) << "Query events from " << FormatTime(from).c_str();
 
-  scada::base::Check(!request_running_);
   request_running_ = true;
   on_working_changed();
 

@@ -194,7 +194,10 @@ scada::TimeRange EventTableModel::GetShownTimeRange(scada::Time now) const {
 }
 
 void EventTableModel::SetTimeRange(const scada::RelativeTimeRange& range) {
-  if (historical_event_model_.time_range() == range)
+  // A relative period picked again is read again: "Previous Day" names another
+  // day after midnight. Only fixed dates are sure to be the same period.
+  if (historical_event_model_.time_range() == range &&
+      range.type == scada::RelativeTimeRange::Type::Custom)
     return;
 
   historical_event_model_.SetTimeRange(range);

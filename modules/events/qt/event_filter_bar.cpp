@@ -9,8 +9,10 @@
 #include "node_service/node_util.h"
 #include "scada/standard_node_ids.h"
 
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -19,6 +21,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -36,6 +39,23 @@ std::vector<std::u16string> PeriodLabels() {
           Translate("Day"),           Translate("Week"),
           Translate("Month"),         Translate("Previous day"),
           Translate("Previous week"), Translate("Previous month")};
+}
+
+// Makes `combo` as wide as its current item needs, not as its longest one. The
+// long labels, "Previous week" and the like, otherwise take their room from the
+// search box in a journal that shows a short one. The popup keeps the full
+// width.
+void FitToCurrentItem(QComboBox& combo) {
+  const QFontMetrics metrics = combo.fontMetrics();
+  int widest = 0;
+  for (int i = 0; i < combo.count(); ++i)
+    widest = std::max(widest, metrics.horizontalAdvance(combo.itemText(i)));
+  // With no preset current, any item's width will do.
+  const int current = metrics.horizontalAdvance(
+      combo.itemText(std::max(combo.currentIndex(), 0)));
+  const int full_width = combo.sizeHint().width();
+  combo.setMaximumWidth(full_width - widest + current);
+  combo.view()->setMinimumWidth(full_width);
 }
 
 }  // namespace
@@ -145,7 +165,11 @@ QWidget* MakeEventFilterBar(EventFilterBarContext context) {
   auto* period = new QComboBox{bar};
   for (const std::u16string& label : PeriodLabels())
     period->addItem(QString::fromStdU16String(label));
+  period->setObjectName(QStringLiteral("eventPeriod"));
   period->setCurrentIndex(EventPeriodPresetIndex(context.time_range));
+  FitToCurrentItem(*period);
+  QObject::connect(period, &QComboBox::currentIndexChanged, period,
+                   [period] { FitToCurrentItem(*period); });
   QObject::connect(
       period, QOverload<int>::of(&QComboBox::activated), bar,
       [callback = context.on_time_range](int index) {

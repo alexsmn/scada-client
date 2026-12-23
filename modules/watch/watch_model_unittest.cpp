@@ -21,7 +21,10 @@ class CapturingEventSource : public WatchEventSource {
              const scada::TimeRange&,
              Delegate& delegate) override {
     delegate_ = &delegate;
+    ++start_count;
   }
+
+  int start_count = 0;
 
   void Deliver(const scada::Event& event) { delegate_->OnEvent(event); }
 
@@ -449,6 +452,21 @@ TEST_F(WatchModelTest, ARoutineRowIsLeftUncoloured) {
             scada::aui::Color{scada::aui::ColorCode::Transparent});
   EXPECT_EQ(cell.text_color,
             scada::aui::Color{scada::aui::ColorCode::Transparent});
+}
+
+// "Previous Day" names another day after midnight, so picking it again reads
+// it again; fixed dates name the same period for good.
+TEST_F(WatchModelTest, PickingARelativePeriodAgainReloadsIt) {
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  const int start_count = event_source_.start_count;
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  EXPECT_EQ(event_source_.start_count, start_count + 1);
+
+  const scada::Time start = scada::Time{} + std::chrono::hours{24};
+  const scada::RelativeTimeRange dates{start, start + std::chrono::hours{1}};
+  model_.SetTimeRange(dates);
+  model_.SetTimeRange(dates);
+  EXPECT_EQ(event_source_.start_count, start_count + 2);
 }
 
 }  // namespace

@@ -266,9 +266,11 @@ void WatchModel::SetDevice(NodeRef device) {
 }
 
 void WatchModel::SetTimeRange(const scada::RelativeTimeRange& time_range) {
-  if (time_range_ == time_range) {
+  // A relative period picked again is read again: "Previous Day" names another
+  // day after midnight. Only fixed dates are sure to be the same period.
+  if (time_range_ == time_range &&
+      time_range.type == scada::RelativeTimeRange::Type::Custom)
     return;
-  }
 
   time_range_ = time_range;
 

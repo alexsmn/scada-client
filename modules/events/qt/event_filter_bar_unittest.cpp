@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <QComboBox>
 #include <QLineEdit>
 
 #include <memory>
@@ -92,6 +93,20 @@ TEST_F(EventFilterBarSearchTest, TypingWaitsAndEnterApplies) {
 TEST_F(EventFilterBarSearchTest, ClearingAppliesAtOnce) {
   Search()->clear();
   EXPECT_EQ(applied_, u"");
+}
+
+// The previous-period labels are the longest in the list; a journal showing
+// "Day" must not give their width up out of its search box.
+TEST_F(EventFilterBarSearchTest, PeriodIsAsWideAsItsCurrentItem) {
+  auto* period = bar_->findChild<QComboBox*>(QStringLiteral("eventPeriod"));
+  ASSERT_NE(period, nullptr);
+  period->setCurrentIndex(EventPeriodPresetIndex(
+      scada::RelativeTimeRange{scada::RelativeTimeRange::Type::Day}));
+  const int short_width = period->maximumWidth();
+
+  period->setCurrentIndex(EventPeriodPresetIndex(
+      scada::RelativeTimeRange{scada::RelativeTimeRange::Type::PreviousWeek}));
+  EXPECT_LT(short_width, period->maximumWidth());
 }
 
 }  // namespace

@@ -1536,6 +1536,25 @@ TEST_F(EventAlarmChromeTest, LocalEventsNeedNoRightToAcknowledge) {
   EXPECT_TRUE(local_events_.events().empty());
 }
 
+// It used to stop the client: the second read found the first one running.
+TEST_F(EventFloodGroupingTest, AnotherPeriodCanBePickedWhileLoading) {
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousWeek);
+  Drain(executor_);
+  EXPECT_FALSE(historical_event_model_.working());
+}
+
+// "Previous Day" names another day after midnight; picking it again used to do
+// nothing, and the journal had no other way to move on.
+TEST_F(EventFloodGroupingTest, PickingARelativePeriodAgainReloadsIt) {
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  Drain(executor_);
+
+  EXPECT_CALL(history_service_, HistoryReadEvents(_, _, _, _, _));
+  model_.SetTimeRange(scada::RelativeTimeRange::Type::PreviousDay);
+  Drain(executor_);
+}
+
 // Task 721: the journal's per-arrival and per-paint work must be linear in the
 // batch, not in the journal. A flood of thousands of repeats is exactly when
 // grouping exists, and it was also when a per-event scan of every row and a
