@@ -197,9 +197,12 @@ WindowDefinition OpenedView::Save() {
 
 void OpenedView::OpenView(const WindowDefinition& def) {
   scada::base::Check(main_window_);
-  CoSpawn(executor_, [this, def]() -> Awaitable<void> {
-    co_await main_window_->OpenView(def, true);
-  });
+  // Neither this view nor its window has to outlive the wait for the executor.
+  CoSpawn(executor_,
+          [main_window = main_window_->GetRef(), def]() -> Awaitable<void> {
+            if (MainWindowInterface* window = main_window.get())
+              co_await window->OpenView(def, /*activate=*/true);
+          });
 }
 
 void OpenedView::ExecuteDefaultNodeCommand(const NodeRef& node) {

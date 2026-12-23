@@ -794,6 +794,33 @@ TEST_F(MainWindowTest,
 #endif
 
 #if defined(UI_QT)
+// A controller may ask for a view as its own closes; the request belongs to the
+// window by then.
+TEST_F(MainWindowTest, OpenView_AskedByAViewThatClosesAtOnce_StillOpens) {
+  WindowDefinition closing_def{ControllerEnvironment::kFakeWindowInfo};
+  ControllerDelegate* delegate = nullptr;
+  auto closing_view = std::make_unique<OpenedView>(OpenedViewContext{
+      .executor_ = controller_env_.executor_,
+      .main_window_ = &*main_window_,
+      .window_info_ = ControllerEnvironment::kFakeWindowInfo,
+      .window_def_ = closing_def,
+      .dialog_service_ = controller_env_.dialog_service_,
+      .controller_factory_ =
+          [&delegate](unsigned, ControllerDelegate& controller_delegate,
+                      DialogService&) -> std::unique_ptr<Controller> {
+        delegate = &controller_delegate;
+        return std::make_unique<TestActionController>(std::vector<unsigned>{});
+      }});
+  closing_view->Init();
+  ASSERT_THAT(delegate, NotNull());
+
+  delegate->OpenView(WindowDefinition{ControllerEnvironment::kFakeWindowInfo});
+  closing_view.reset();
+
+  ExpectOpenView();
+  Drain(controller_env_.executor_);
+}
+
 // Backlog 727: a closed window outlives its close, so a view opened in it by a
 // download that finishes late would stay subscribed where nobody can see it.
 TEST_F(MainWindowTest, OpenView_WindowClosedDuringDownload_OpensNothing) {
