@@ -73,11 +73,13 @@ class ReportsModuleTest : public Test {
     node_service_.Add(
         {.node_id = scada::MakeNestedNodeId(kReportId, "LastRunStatus"),
          .node_class = scada::NodeClass::Variable,
-         .type_definition_id = scada::id::BaseDataVariableType});
+         .type_definition_id = scada::id::BaseVariableType});
     node_service_.Add({.node_id = kOtherId,
                        .node_class = scada::NodeClass::Object,
                        .type_definition_id = id::HistoricalDatabaseType});
     SetRights({scada::AccessRight::kControl});
+    // Leaves only what a run has to say beside its result.
+    profile_.show_write_ok = false;
     selection_.SelectNode(node_service_.GetNode(kReportId));
   }
 

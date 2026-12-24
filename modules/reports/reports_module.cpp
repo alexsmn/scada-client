@@ -109,13 +109,13 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
 
 Awaitable<void> ReportsModule::RunReport(NodeRef report,
                                          MainWindowRef main_window) {
-  // Signing out destroys the module, and a report may take longer than that.
+  // Signing out destroys the module, and a report may take longer than that:
+  // Guarded() then ends the coroutine, and nothing below touches the module.
   const CancelationRef cancelation = cancelation_.ref();
   const std::u16string title = ToString16(report.display_name());
-  const scada::Status started =
-      co_await report.scada_node().call(scada::history::id::ReportType_Start);
-  if (cancelation.canceled())
-    co_return;
+  const scada::Status started = co_await Guarded(
+      cancelation,
+      report.scada_node().call(scada::history::id::ReportType_Start));
   const auto report_failure = [&](const std::string& reason) {
     local_events_.ReportEvent(
         LocalEvents::SEV_ERROR,
@@ -126,11 +126,8 @@ Awaitable<void> ReportsModule::RunReport(NodeRef report,
   if (!started) {
     // The Server refuses a report with wrong settings by a bare Bad, and says
     // in the status what is wrong with them.
-    if (started.code() == scada::StatusCode::Bad) {
-      run_status = co_await ReadRunStatus(report);
-      if (cancelation.canceled())
-        co_return;
-    }
+    if (started.code() == scada::StatusCode::Bad)
+      run_status = co_await Guarded(cancelation, ReadRunStatus(report));
     if (IsFailureReason(run_status))
       report_failure(run_status);
     else
@@ -139,9 +136,7 @@ Awaitable<void> ReportsModule::RunReport(NodeRef report,
   }
 
   for (int read_count = 0;; ++read_count) {
-    run_status = co_await ReadRunStatus(report);
-    if (cancelation.canceled())
-      co_return;
+    run_status = co_await Guarded(cancelation, ReadRunStatus(report));
     // The Server builds on, but the outcome read after a lost connection may be
     // that of an earlier run: a restart ends the one in progress.
     if (run_status.empty()) {
@@ -161,9 +156,7 @@ Awaitable<void> ReportsModule::RunReport(NodeRef report,
           Translate("The report is being built. Its results will open when it "
                     "is ready."));
     }
-    co_await Delay(executor_, run_poll_period_);
-    if (cancelation.canceled())
-      co_return;
+    co_await Guarded(cancelation, Delay(executor_, run_poll_period_));
   }
 
   if (IsFailureReason(run_status)) {
