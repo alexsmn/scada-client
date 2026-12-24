@@ -69,6 +69,11 @@ class ReportsModuleTest : public Test {
          .node_class = scada::NodeClass::Object,
          .type_definition_id = id::ReportType,
          .attributes = {.display_name = scada::LocalizedText{u"Water"}}});
+    // The static service reads only nodes it knows; the real one, any id.
+    node_service_.Add(
+        {.node_id = scada::MakeNestedNodeId(kReportId, "LastRunStatus"),
+         .node_class = scada::NodeClass::Variable,
+         .type_definition_id = scada::id::BaseDataVariableType});
     node_service_.Add({.node_id = kOtherId,
                        .node_class = scada::NodeClass::Object,
                        .type_definition_id = id::HistoricalDatabaseType});
@@ -218,6 +223,18 @@ TEST_F(ReportsModuleTest, RefusedRunOpensNoResults) {
   EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
   Execute(ID_RUN_REPORT);
   EXPECT_THAT(local_events_.events(), SizeIs(1));
+}
+
+// A report with wrong settings never starts. What is wrong is in its status.
+TEST_F(ReportsModuleTest, RefusedReportSaysWhatIsWrongWithIt) {
+  ExpectStart(scada::StatusCode::Bad);
+  ExpectStatusRead("Unknown time zone Nowhere");
+  EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
+  Execute(ID_RUN_REPORT);
+  ASSERT_THAT(local_events_.events(), SizeIs(1));
+  EXPECT_NE(ToString16(local_events_.events()[0]->message)
+                .find(u"Unknown time zone Nowhere"),
+            std::u16string::npos);
 }
 
 TEST_F(ReportsModuleTest, FailedRunSaysWhyAndOpensNoResults) {

@@ -23,6 +23,7 @@
 #include "scada/session_service.h"
 
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -36,6 +37,24 @@ Awaitable<void> Delay(AnyExecutor executor, std::chrono::milliseconds delay) {
     PostDelayedTask(executor, delay,
                     [done = std::move(done)]() mutable { done(); });
   });
+}
+
+// How the run of `report` goes, or an empty text if that cannot be read.
+Awaitable<std::string> ReadRunStatus(NodeRef report) {
+  const scada::StatusOr<scada::DataValue> value =
+      co_await report
+          .scada_node(
+              scada::MakeNestedNodeId(report.node_id(), "LastRunStatus"))
+          .read_value();
+  if (!value.ok() || !scada::IsGood(value->status_code))
+    co_return std::string{};
+  co_return value->value.get_or(scada::String{});
+}
+
+// Whether `run_status` is the reason of a failure.
+bool IsFailureReason(std::string_view run_status) {
+  return !run_status.empty() && run_status != scada::kReportRunning &&
+         run_status != scada::kReportSucceeded;
 }
 
 }  // namespace
@@ -97,30 +116,41 @@ Awaitable<void> ReportsModule::RunReport(NodeRef report,
       co_await report.scada_node().call(scada::history::id::ReportType_Start);
   if (cancelation.canceled())
     co_return;
+  const auto report_failure = [&](const std::string& reason) {
+    local_events_.ReportEvent(
+        LocalEvents::SEV_ERROR,
+        u16format(L"{} - {}", title, UtfConvert<char16_t>(reason)));
+  };
+
+  std::string run_status;
   if (!started) {
-    ReportRequestResult(title, started, local_events_, profile_);
+    // The Server refuses a report with wrong settings by a bare Bad, and says
+    // in the status what is wrong with them.
+    if (started.code() == scada::StatusCode::Bad) {
+      run_status = co_await ReadRunStatus(report);
+      if (cancelation.canceled())
+        co_return;
+    }
+    if (IsFailureReason(run_status))
+      report_failure(run_status);
+    else
+      ReportRequestResult(title, started, local_events_, profile_);
     co_return;
   }
 
-  std::string run_status;
   for (int read_count = 0;; ++read_count) {
-    const scada::StatusOr<scada::DataValue> value =
-        co_await report
-            .scada_node(
-                scada::MakeNestedNodeId(report.node_id(), "LastRunStatus"))
-            .read_value();
+    run_status = co_await ReadRunStatus(report);
     if (cancelation.canceled())
       co_return;
     // The Server builds on, but the outcome read after a lost connection may be
     // that of an earlier run: a restart ends the one in progress.
-    if (!value.ok() || !scada::IsGood(value->status_code)) {
+    if (run_status.empty()) {
       local_events_.ReportEvent(
           LocalEvents::SEV_WARNING,
           Translate("The state of the report could not be read. Look for its "
                     "results later."));
       co_return;
     }
-    run_status = value->value.get_or(scada::String{});
     if (run_status != scada::kReportRunning)
       break;
 
@@ -136,10 +166,8 @@ Awaitable<void> ReportsModule::RunReport(NodeRef report,
       co_return;
   }
 
-  if (run_status != scada::kReportSucceeded) {
-    local_events_.ReportEvent(
-        LocalEvents::SEV_ERROR,
-        u16format(L"{} - {}", title, UtfConvert<char16_t>(run_status)));
+  if (IsFailureReason(run_status)) {
+    report_failure(run_status);
     co_return;
   }
   ReportRequestResult(title, scada::StatusCode::Good, local_events_, profile_);
