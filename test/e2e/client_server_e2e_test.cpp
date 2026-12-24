@@ -1353,10 +1353,19 @@ TEST_P(ClientServerE2eTest, Reports_RunNowAndReadResultThroughProxy) {
       break;
     std::this_thread::sleep_for(std::chrono::milliseconds{500});
   }
-  const scada::DataValue run_status =
-      session.ReadValue(scada::MakeNestedNodeId(report_id, "LastRunStatus"));
-  ASSERT_TRUE(call_status) << ::ToString(call_status) << "; LastRunStatus: "
-                           << run_status.value.get_or(scada::String{});
+  // The call answers when the run starts; the status then tells how it goes.
+  scada::String run_status;
+  do {
+    run_status =
+        session.ReadValue(scada::MakeNestedNodeId(report_id, "LastRunStatus"))
+            .value.get_or(scada::String{});
+    if (!call_status || run_status != scada::kReportRunning)
+      break;
+    std::this_thread::sleep_for(std::chrono::milliseconds{100});
+  } while (std::chrono::steady_clock::now() < deadline);
+  ASSERT_TRUE(call_status) << ::ToString(call_status)
+                           << "; LastRunStatus: " << run_status;
+  ASSERT_EQ(run_status, scada::kReportSucceeded);
 
   const scada::StatusOr<ReportResults> results = session.ReadReport(report_id);
   ASSERT_TRUE(results.ok()) << ::ToString(results.status());

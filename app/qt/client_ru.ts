@@ -2078,8 +2078,16 @@
         <translation>Отчёты</translation>
     </message>
     <message>
-        <source>The report is still being built. Open its results later.</source>
-        <translation>Отчёт ещё строится. Откройте его результаты позже.</translation>
+        <source>The report is being built. Its results will open when it is ready.</source>
+        <translation>Отчёт строится. Его результаты откроются, когда он будет готов.</translation>
+    </message>
+    <message>
+        <source>The state of the report could not be read. Look for its results later.</source>
+        <translation>Не удалось прочитать состояние отчёта. Проверьте его результаты позже.</translation>
+    </message>
+    <message>
+        <source>Being built</source>
+        <translation>Строится</translation>
     </message>
     <message>
         <source>Run Now</source>

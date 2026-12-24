@@ -1,7 +1,10 @@
 #include "modules/reports/reports_module.h"
 
 #include "aui/translation.h"
-#include "base/awaitable.h"
+#include "base/callback_awaitable.h"
+#include "base/u16format.h"
+#include "base/utf_convert.h"
+#include "common/report_table.h"
 #include "controller/action.h"
 #include "controller/command_registry.h"
 #include "controller/command_ui_registry.h"
@@ -19,12 +22,20 @@
 #include "resources/common_resources.h"
 #include "scada/session_service.h"
 
+#include <string>
 #include <utility>
 
 namespace {
 
 bool IsReportSelected(const SelectionCommandContext& context) {
   return IsInstanceOf(context.selection.node(), scada::history::id::ReportType);
+}
+
+Awaitable<void> Delay(AnyExecutor executor, std::chrono::milliseconds delay) {
+  co_await CallbackToAwaitable<>(executor, [executor, delay](auto done) {
+    PostDelayedTask(executor, delay,
+                    [done = std::move(done)]() mutable { done(); });
+  });
 }
 
 }  // namespace
@@ -64,31 +75,10 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
       {.command_id = ID_RUN_REPORT,
        .execute_handler =
            [this](const SelectionCommandContext& context) {
-             CoSpawn(executor_,
-                     [main_window = context.main_window.GetRef(),
-                      &local_events = local_events_, &profile = profile_,
-                      report = context.selection.node()]() -> Awaitable<void> {
-                       const scada::Status status =
-                           co_await report.scada_node().call(
-                               scada::history::id::ReportType_Start);
-                       // The answer comes with the finished report, which over
-                       // a month of many objects outlasts a request. The server
-                       // builds on.
-                       if (status.code() == scada::StatusCode::Bad_Timeout) {
-                         local_events.ReportEvent(
-                             LocalEvents::SEV_INFO,
-                             Translate("The report is still being built. Open "
-                                       "its results later."));
-                         co_return;
-                       }
-                       ReportRequestResult(ToString16(report.display_name()),
-                                           status, local_events, profile);
-                       // The window can close while the report is built.
-                       MainWindowInterface* window = main_window.get();
-                       if (status && window) {
-                         co_await window->OpenView(
-                             MakeReportWindowDefinition(report));
-                       }
+             CoSpawn(executor_, cancelation_,
+                     [this, report = context.selection.node(),
+                      main_window = context.main_window.GetRef()] {
+                       return RunReport(report, main_window);
                      });
            },
        .available_handler =
@@ -96,4 +86,64 @@ ReportsModule::ReportsModule(ReportsModuleContext&& context)
              return session_service_.HasPermission(scada::Permission::kCall) &&
                     IsReportSelected(context);
            }});
+}
+
+Awaitable<void> ReportsModule::RunReport(NodeRef report,
+                                         MainWindowRef main_window) {
+  // Signing out destroys the module, and a report may take longer than that.
+  const CancelationRef cancelation = cancelation_.ref();
+  const std::u16string title = ToString16(report.display_name());
+  const scada::Status started =
+      co_await report.scada_node().call(scada::history::id::ReportType_Start);
+  if (cancelation.canceled())
+    co_return;
+  if (!started) {
+    ReportRequestResult(title, started, local_events_, profile_);
+    co_return;
+  }
+
+  std::string run_status;
+  for (int read_count = 0;; ++read_count) {
+    const scada::StatusOr<scada::DataValue> value =
+        co_await report
+            .scada_node(
+                scada::MakeNestedNodeId(report.node_id(), "LastRunStatus"))
+            .read_value();
+    if (cancelation.canceled())
+      co_return;
+    // The Server builds on, but the outcome read after a lost connection may be
+    // that of an earlier run: a restart ends the one in progress.
+    if (!value.ok() || !scada::IsGood(value->status_code)) {
+      local_events_.ReportEvent(
+          LocalEvents::SEV_WARNING,
+          Translate("The state of the report could not be read. Look for its "
+                    "results later."));
+      co_return;
+    }
+    run_status = value->value.get_or(scada::String{});
+    if (run_status != scada::kReportRunning)
+      break;
+
+    // Said once, and not of a report that is ready in a moment.
+    if (read_count == 1) {
+      local_events_.ReportEvent(
+          LocalEvents::SEV_INFO,
+          Translate("The report is being built. Its results will open when it "
+                    "is ready."));
+    }
+    co_await Delay(executor_, run_poll_period_);
+    if (cancelation.canceled())
+      co_return;
+  }
+
+  if (run_status != scada::kReportSucceeded) {
+    local_events_.ReportEvent(
+        LocalEvents::SEV_ERROR,
+        u16format(L"{} - {}", title, UtfConvert<char16_t>(run_status)));
+    co_return;
+  }
+  ReportRequestResult(title, scada::StatusCode::Good, local_events_, profile_);
+  // The window can close while the report is built.
+  if (MainWindowInterface* window = main_window.get())
+    co_await window->OpenView(MakeReportWindowDefinition(report));
 }

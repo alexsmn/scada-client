@@ -5,6 +5,7 @@
 #include "base/awaitable.h"
 #include "base/format_time.h"
 #include "base/utf_convert.h"
+#include "common/report_table.h"
 #include "model/data_items_node_ids.h"
 #include "node_service/node_service.h"
 #include "properties/property_context.h"
@@ -169,6 +170,10 @@ std::u16string LiveValuePropertyDefinition::FormatValue(
     return {};
   if (const scada::Time* time = value.get_if<scada::Time>())
     return FormatDateTime(*time);
+  if (const scada::String* text = value.get_if<scada::String>();
+      text && *text == scada::kReportRunning) {
+    return Translate("Being built");
+  }
   return ToString16(value);
 }
 

@@ -392,4 +392,14 @@ TEST_F(PropertyDefsTest, ChannelTitleIsTranslatedWhenRead) {
   EXPECT_EQ(title, u"Устройство (резерв)");
 }
 
+// The server names the state of a running report in one invariant word. Reasons
+// of a failure come in words of its own and are shown as they are.
+TEST_F(PropertyDefsTest, RunningReportIsNamedInTheOperatorsWords) {
+  EXPECT_EQ(LiveValuePropertyDefinition::FormatValue(scada::String{"Running"}),
+            u"Being built");
+  EXPECT_EQ(
+      LiveValuePropertyDefinition::FormatValue(scada::String{"No archive"}),
+      u"No archive");
+}
+
 }  // namespace

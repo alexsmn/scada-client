@@ -19,6 +19,9 @@
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
 #include "scada/access_rights.h"
+#include "scada/attribute_service_mock.h"
+#include "scada/event.h"
+#include "scada/localized_text.h"
 #include "scada/method_service_mock.h"
 #include "scada/session_service_mock.h"
 #include "scada/standard_node_ids.h"
@@ -28,6 +31,9 @@
 #include <gmock/gmock.h>
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 
 using namespace testing;
 
@@ -43,6 +49,12 @@ MATCHER(ShowsReportResults, "") {
   const WindowItem* item = arg.FindItem("Report");
   return arg.type == kSummaryWindowInfo.name && item &&
          item->GetString("path") == NodeIdToScadaString(kReportId);
+}
+
+scada::CoStatusOr<std::vector<scada::DataValue>> MakeStatusResult(
+    std::string status) {
+  return scada::MakeAttributeResult<scada::DataValue>(
+      std::vector{scada::MakeReadResult(scada::String{std::move(status)})});
 }
 
 class ReportsModuleTest : public Test {
@@ -87,10 +99,29 @@ class ReportsModuleTest : public Test {
     Drain(executor_);
   }
 
+  void ExpectStart(scada::StatusCode status_code) {
+    EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
+        .WillOnce([status_code](auto&&...) {
+          return scada::MakeMethodCallResult(status_code);
+        });
+  }
+
+  // One read of the report's LastRunStatus, answered with `status`.
+  void ExpectStatusRead(std::string status) {
+    EXPECT_CALL(attribute_service_,
+                Read(_, ElementsAre(Field(&scada::ReadValueId::node_id,
+                                          scada::MakeNestedNodeId(
+                                              kReportId, "LastRunStatus")))))
+        .WillOnce([status](auto&&...) { return MakeStatusResult(status); })
+        .RetiresOnSaturation();
+  }
+
   TestExecutor executor_;
+  NiceMock<scada::MockAttributeService> attribute_service_;
   NiceMock<scada::MockMethodService> method_service_;
   StaticNodeService node_service_{
-      scada::services{.method_service = &method_service_}};
+      scada::services{.attribute_service = &attribute_service_,
+                      .method_service = &method_service_}};
   FakeTimedDataService timed_data_service_;
   SelectionModel selection_{SelectionModelContext{timed_data_service_}};
   NiceMock<scada::MockSessionService> session_service_;
@@ -101,13 +132,16 @@ class ReportsModuleTest : public Test {
   NiceMock<MockDialogService> dialog_service_;
   NiceMock<MockMainWindow> main_window_;
   FakeOpenedView opened_view_;
-  ReportsModule module_{
-      ReportsModuleContext{.executor_ = executor_,
-                           .session_service_ = session_service_,
-                           .local_events_ = local_events_,
-                           .profile_ = profile_,
-                           .selection_commands_ = commands_,
-                           .ui_command_registry_ = ui_command_registry_}};
+  std::optional<ReportsModule> module_{
+      std::in_place,
+      ReportsModuleContext{
+          .executor_ = executor_,
+          .session_service_ = session_service_,
+          .local_events_ = local_events_,
+          .profile_ = profile_,
+          .selection_commands_ = commands_,
+          .ui_command_registry_ = ui_command_registry_,
+          .run_poll_period_ = std::chrono::milliseconds::zero()}};
 };
 
 TEST_F(ReportsModuleTest, CommandsBelongToAReport) {
@@ -131,25 +165,43 @@ TEST_F(ReportsModuleTest, ShowResultsOpensThemInASummary) {
   Execute(ID_OPEN_REPORT_RESULTS);
 }
 
-TEST_F(ReportsModuleTest, RunNowStartsTheReportThenShowsIt) {
+// Start answers before the report is built, so its results open only once the
+// status says that they are there.
+TEST_F(ReportsModuleTest, RunNowOpensTheResultOnceItIsBuilt) {
   InSequence sequence;
-  EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
-      .WillOnce([](auto&&...) {
-        return scada::MakeMethodCallResult(scada::StatusCode::Good);
-      });
+  ExpectStart(scada::StatusCode::Good);
+  ExpectStatusRead("Running");
+  ExpectStatusRead("Running");
+  ExpectStatusRead("Running");
+  ExpectStatusRead("OK");
   EXPECT_CALL(main_window_, OpenView(ShowsReportResults(), _));
   Execute(ID_RUN_REPORT);
+  // That it takes a while is said once.
+  ASSERT_THAT(local_events_.events(), SizeIs(1));
+  EXPECT_EQ(local_events_.events()[0]->severity, scada::kSeverityNormal);
+}
+
+TEST_F(ReportsModuleTest, QuickRunIsNotAnnounced) {
+  InSequence sequence;
+  ExpectStart(scada::StatusCode::Good);
+  ExpectStatusRead("Running");
+  ExpectStatusRead("OK");
+  EXPECT_CALL(main_window_, OpenView(ShowsReportResults(), _));
+  Execute(ID_RUN_REPORT);
+  EXPECT_THAT(local_events_.events(), IsEmpty());
 }
 
 // Building takes long enough for the operator to close the window meanwhile.
 TEST_F(ReportsModuleTest, RunNowOpensNothingInAWindowThatClosed) {
   auto closing_window = std::make_unique<NiceMock<MockMainWindow>>();
   EXPECT_CALL(*closing_window, OpenView(_, _)).Times(0);
-  EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
+  ExpectStart(scada::StatusCode::Good);
+  EXPECT_CALL(attribute_service_, Read(_, _))
       .WillOnce([&](auto&&...) {
         closing_window.reset();
-        return scada::MakeMethodCallResult(scada::StatusCode::Good);
-      });
+        return MakeStatusResult("Running");
+      })
+      .WillOnce([](auto&&...) { return MakeStatusResult("OK"); });
   commands_.FindCommand(ID_RUN_REPORT)
       ->execute_handler({.selection = selection_,
                          .dialog_service = dialog_service_,
@@ -159,25 +211,48 @@ TEST_F(ReportsModuleTest, RunNowOpensNothingInAWindowThatClosed) {
   EXPECT_FALSE(closing_window);
 }
 
-// A long report outlasts the request and is no failure.
-TEST_F(ReportsModuleTest, LongRunIsAnnouncedAsStillBuilding) {
-  EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
-      .WillOnce([](auto&&...) {
-        return scada::MakeMethodCallResult(scada::StatusCode::Bad_Timeout);
-      });
+// A refused run opens nothing: the newest result there is an older one.
+TEST_F(ReportsModuleTest, RefusedRunOpensNoResults) {
+  ExpectStart(scada::StatusCode::Bad_ObjectIsBusy);
+  EXPECT_CALL(attribute_service_, Read(_, _)).Times(0);
+  EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
+  Execute(ID_RUN_REPORT);
+  EXPECT_THAT(local_events_.events(), SizeIs(1));
+}
+
+TEST_F(ReportsModuleTest, FailedRunSaysWhyAndOpensNoResults) {
+  ExpectStart(scada::StatusCode::Good);
+  ExpectStatusRead("No archive for TIT.99");
   EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
   Execute(ID_RUN_REPORT);
   ASSERT_THAT(local_events_.events(), SizeIs(1));
+  EXPECT_NE(ToString16(local_events_.events()[0]->message)
+                .find(u"No archive for TIT.99"),
+            std::u16string::npos);
 }
 
-// A refused run opens nothing: the newest result there is an older one.
-TEST_F(ReportsModuleTest, FailedRunOpensNoResults) {
-  EXPECT_CALL(method_service_, Call(kReportId, id::ReportType_Start, _, _))
-      .WillOnce([](auto&&...) {
-        return scada::MakeMethodCallResult(scada::StatusCode::Bad);
-      });
+// After a lost connection the status may be that of an earlier run.
+TEST_F(ReportsModuleTest, UnreadableStatusEndsTheWait) {
+  ExpectStart(scada::StatusCode::Good);
+  EXPECT_CALL(attribute_service_, Read(_, _)).WillOnce([](auto&&...) {
+    return scada::MakeAttributeResult<scada::DataValue>(
+        scada::StatusCode::Bad_Disconnected);
+  });
   EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
   Execute(ID_RUN_REPORT);
+  EXPECT_THAT(local_events_.events(), SizeIs(1));
+}
+
+// Signing out destroys the module and its services while a report is built.
+TEST_F(ReportsModuleTest, SignOutEndsTheWait) {
+  ExpectStart(scada::StatusCode::Good);
+  EXPECT_CALL(attribute_service_, Read(_, _)).WillOnce([this](auto&&...) {
+    module_.reset();
+    return MakeStatusResult("Running");
+  });
+  EXPECT_CALL(main_window_, OpenView(_, _)).Times(0);
+  Execute(ID_RUN_REPORT);
+  EXPECT_THAT(local_events_.events(), IsEmpty());
 }
 
 }  // namespace
