@@ -2,6 +2,7 @@
 
 #include "aui/dialog_service_mock.h"
 #include "aui/test/app_environment.h"
+#include "base/async_completion.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "main_window/main_window.h"
@@ -10,6 +11,7 @@
 #include "profile/profile.h"
 
 #include <gmock/gmock.h>
+#include <optional>
 
 using namespace testing;
 
@@ -24,6 +26,26 @@ Awaitable<bool> ReturnResolvedAsync(bool resolved) {
   co_return resolved;
 }
 
+// The same, once the test completes `answered`.
+Awaitable<MessageBoxResult> ReturnMessageBoxResultAfterAsync(
+    scada::base::AsyncCompletion answered,
+    MessageBoxResult result) {
+  co_await answered.Wait();
+  co_return result;
+}
+
+Awaitable<bool> ReturnResolvedAfterAsync(scada::base::AsyncCompletion answered,
+                                         bool resolved) {
+  co_await answered.Wait();
+  co_return resolved;
+}
+
+// A window whose references a test can turn null, as closing it does.
+class ClosableMainWindow : public MockMainWindow {
+ public:
+  void Close() { InvalidateRefs(); }
+};
+
 class PageSwitcherTest : public Test {
  protected:
   Page& AddPage(std::u16string title) {
@@ -32,14 +54,15 @@ class PageSwitcherTest : public Test {
     return profile_.AddPage(page);
   }
 
-  PageSwitcher MakeSwitcher() {
-    return PageSwitcher{
-        PageSwitcherContext{.executor_ = executor_,
-                            .profile_ = profile_,
-                            .main_window_ = main_window_,
-                            .main_window_manager_ = main_window_manager_,
-                            .dialog_service_ = dialog_service_}};
+  PageSwitcherContext MakeContext() {
+    return {.executor_ = executor_,
+            .profile_ = profile_,
+            .main_window_ = main_window_,
+            .main_window_manager_ = main_window_manager_,
+            .dialog_service_ = dialog_service_};
   }
+
+  PageSwitcher MakeSwitcher() { return PageSwitcher{MakeContext()}; }
 
   AppEnvironment app_env_;
   TestExecutor executor_;
@@ -52,7 +75,7 @@ class PageSwitcherTest : public Test {
                                           main_window_factory_.AsStdFunction(),
                                           quit_handler_.AsStdFunction()}};
 
-  StrictMock<MockMainWindow> main_window_;
+  StrictMock<ClosableMainWindow> main_window_;
   StrictMock<MockDialogService> dialog_service_;
 };
 
@@ -202,6 +225,76 @@ TEST_F(PageSwitcherTest, APageDeletedWhileAskingIsNotOpened) {
 
   PageSwitcher switcher = MakeSwitcher();
   switcher.ActivatePage(target_id);
+  Drain(executor_);
+}
+
+// A window that closes under the prompt may outlive its close (backlog 1244),
+// the switcher with it: the answer must open no page in it all the same.
+TEST_F(PageSwitcherTest, ClosedUnderTheRevertPromptOpensNothing) {
+  Page& current = AddPage(u"Current");
+  EXPECT_CALL(main_window_, GetCurrentPage())
+      .WillRepeatedly(ReturnRef(current));
+  scada::base::AsyncCompletion answered{executor_};
+  EXPECT_CALL(dialog_service_,
+              RunMessageBox(_, _, MessageBoxMode::QuestionYesNoDefaultNo))
+      .WillOnce(
+          [answered](std::u16string_view, std::u16string_view, MessageBoxMode) {
+            return ReturnMessageBoxResultAfterAsync(answered,
+                                                    MessageBoxResult::Yes);
+          });
+  // StrictMock: ResolvePendingChanges() or OpenPage() here fails the test.
+
+  PageSwitcher switcher = MakeSwitcher();
+  switcher.ActivatePage(current.id);
+  Drain(executor_);
+
+  main_window_.Close();
+  answered.Complete();
+  Drain(executor_);
+}
+
+// Where the window is destroyed, the switcher goes with it: the answer must
+// reach nothing of the window's.
+TEST_F(PageSwitcherTest, DestroyedUnderTheRevertPromptOpensNothing) {
+  Page& current = AddPage(u"Current");
+  EXPECT_CALL(main_window_, GetCurrentPage())
+      .WillRepeatedly(ReturnRef(current));
+  scada::base::AsyncCompletion answered{executor_};
+  EXPECT_CALL(dialog_service_,
+              RunMessageBox(_, _, MessageBoxMode::QuestionYesNoDefaultNo))
+      .WillOnce(
+          [answered](std::u16string_view, std::u16string_view, MessageBoxMode) {
+            return ReturnMessageBoxResultAfterAsync(answered,
+                                                    MessageBoxResult::Yes);
+          });
+  // StrictMock: ResolvePendingChanges() or OpenPage() here fails the test.
+
+  std::optional<PageSwitcher> switcher{std::in_place, MakeContext()};
+  switcher->ActivatePage(current.id);
+  Drain(executor_);
+
+  switcher.reset();
+  answered.Complete();
+  Drain(executor_);
+}
+
+TEST_F(PageSwitcherTest, DestroyedUnderTheStagedEditsPromptOpensNothing) {
+  Page& current = AddPage(u"Current");
+  Page& target = AddPage(u"Target");
+  EXPECT_CALL(main_window_, GetCurrentPage())
+      .WillRepeatedly(ReturnRef(current));
+  scada::base::AsyncCompletion answered{executor_};
+  EXPECT_CALL(main_window_, ResolvePendingChanges()).WillOnce([answered] {
+    return ReturnResolvedAfterAsync(answered, true);
+  });
+  // StrictMock: SaveCurrentPage() or OpenPage() here fails the test.
+
+  std::optional<PageSwitcher> switcher{std::in_place, MakeContext()};
+  switcher->ActivatePage(target.id);
+  Drain(executor_);
+
+  switcher.reset();
+  answered.Complete();
   Drain(executor_);
 }
 

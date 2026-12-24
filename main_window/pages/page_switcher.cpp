@@ -112,7 +112,9 @@ void PageSwitcher::ActivatePage(int page_id) {
       return;
     }
     CoSpawn(executor_, cancelation_,
-            [this, page_id] { return SwitchToPageAsync(page_id, false); });
+            [this, page_id, cancelation = cancelation_.ref()] {
+              return SwitchToPageAsync(page_id, false, cancelation);
+            });
     return;
   }
 
@@ -121,20 +123,31 @@ void PageSwitcher::ActivatePage(int page_id) {
   std::u16string message =
       u16format(Translate("Return to saved page {}?"), current_page.GetTitle());
   CoSpawn(executor_, cancelation_,
-          [this, page_id, message = std::move(message)]() -> Awaitable<void> {
+          [this, page_id, message = std::move(message),
+           cancelation = cancelation_.ref(),
+           main_window = main_window_.GetRef()]() -> Awaitable<void> {
             auto message_box_result = co_await dialog_service_.RunMessageBox(
                 // Default No: Yes discards the layout changes (backlog 1099).
                 message, {}, MessageBoxMode::QuestionYesNoDefaultNo);
+            // The window can close under the prompt. That destroys this, or,
+            // for a window that outlives its close, only turns the reference
+            // null.
+            if (cancelation.canceled() || !main_window.get())
+              co_return;
             if (message_box_result == MessageBoxResult::Yes)
-              co_await SwitchToPageAsync(page_id, true);
+              co_await SwitchToPageAsync(page_id, true, cancelation);
             co_return;
           });
 }
 
-Awaitable<void> PageSwitcher::SwitchToPageAsync(int page_id, bool revert) {
+Awaitable<void> PageSwitcher::SwitchToPageAsync(int page_id,
+                                                bool revert,
+                                                CancelationRef cancelation) {
   // Opening a page closes every view of the current one, and the Properties
   // window's staged edits with it, so they are settled first (backlog 1077).
-  if (!co_await main_window_.ResolvePendingChanges())
+  const MainWindowRef main_window = main_window_.GetRef();
+  const bool resolved = co_await main_window_.ResolvePendingChanges();
+  if (cancelation.canceled() || !main_window.get() || !resolved)
     co_return;
 
   // The prompts may have stayed up a while: the page can have been deleted, or

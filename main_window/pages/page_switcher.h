@@ -77,8 +77,12 @@ class PageSwitcher : private PageSwitcherContext {
 
  private:
   // Resolves staged edits, then opens `page_id`; `revert` re-opens the current
-  // page's persisted copy without saving it first.
-  Awaitable<void> SwitchToPageAsync(int page_id, bool revert);
+  // page's persisted copy without saving it first. Does nothing once
+  // `cancelation` is canceled or the window has closed, which can happen under
+  // the prompts.
+  Awaitable<void> SwitchToPageAsync(int page_id,
+                                    bool revert,
+                                    CancelationRef cancelation);
 
   Cancelation cancelation_;
 };
