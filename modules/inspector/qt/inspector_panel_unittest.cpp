@@ -170,14 +170,14 @@ TEST(LimitBreachTest, BreachedBandIsTheBreachedRows) {
 TEST(LimitBreachTest, TheBadgeNamesTheCrossedLimitsValue) {
   EXPECT_TRUE(LimitBreachBadgeText({{.band = LimitBand::kHi}}).isEmpty());
   EXPECT_EQ(LimitBreachBadgeText(
-                {{.band = LimitBand::kHiHi, .value = QStringLiteral("11,5")},
-                 {.band = LimitBand::kHi,
-                  .value = QStringLiteral("10,8"),
+                {{.value = QStringLiteral("11,5"), .band = LimitBand::kHiHi},
+                 {.value = QStringLiteral("10,8"),
+                  .band = LimitBand::kHi,
                   .breached = true}}),
             QStringLiteral("\u25B2 ") + LimitBreachText(LimitBand::kHi) +
                 QStringLiteral(" 10,8"));
-  EXPECT_TRUE(LimitBreachBadgeText({{.band = LimitBand::kLoLo,
-                                     .value = QStringLiteral("9,0"),
+  EXPECT_TRUE(LimitBreachBadgeText({{.value = QStringLiteral("9,0"),
+                                     .band = LimitBand::kLoLo,
                                      .breached = true}})
                   .startsWith(QStringLiteral("\u25BC ")));
 }
