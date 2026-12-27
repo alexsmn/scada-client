@@ -54,6 +54,21 @@ TEST_F(FavouritesAddUrlTest, AddsPromptedUrlWhenStillAlive) {
   EXPECT_EQ(favourites_.folders().front().GetWindowCount(), 1);
 }
 
+// The user is told why the URL was refused, and that is the end of it: nothing
+// is thrown for CoSpawn to log as an error.
+TEST_F(FavouritesAddUrlTest, ARefusedUrlIsReportedOnce) {
+  EXPECT_CALL(dialog_service_, RunMessageBox(_, _, MessageBoxMode::Error));
+
+  EXPECT_NO_THROW(WaitAwaitable(
+      executor_,
+      AddUrlToFavouritesWithPromptAsync(
+          executor_, lifetime_token_, dialog_service_, favourites_,
+          []() -> Awaitable<std::u16string> { co_return u"not a url"; },
+          [] { return static_cast<const FavouritesNode*>(nullptr); })));
+
+  EXPECT_TRUE(favourites_.folders().empty());
+}
+
 TEST_F(FavouritesAddUrlTest, StopsAfterPromptWhenLifetimeExpires) {
   EXPECT_CALL(dialog_service_, RunMessageBox(_, _, MessageBoxMode::Error))
       .Times(0);
