@@ -435,11 +435,6 @@ scada::services ConnectionManager::ServicesOf(scada::ConnectionId id) const {
   return it->second->master->as_services();
 }
 
-std::optional<std::string> ConnectionManager::NamespaceUriOf(
-    scada::NamespaceIndex index) const {
-  return namespace_table_->UriOf(index);
-}
-
 std::optional<scada::ConnectionId> ConnectionManager::FindByServerUri(
     std::string_view server_uri) const {
   for (const auto& [id, entry] : entries_) {

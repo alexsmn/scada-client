@@ -4,7 +4,6 @@
 #include "base/awaitable.h"
 #include "base/boost_log.h"
 #include "base/lifetime.h"
-#include "model/node_id_util.h"
 #include "scada/services.h"
 
 #include <boost/signals2/connection.hpp>
@@ -71,12 +70,9 @@ class EventModule : private EventModuleContext {
   // it will acknowledge system-wide, and acknowledges them only on Yes.
   Awaitable<void> ConfirmAndAcknowledgeAll(DialogService& dialog_service);
 
-  // Builds one server's fetcher, its event ids XORed with `event_id_tag`;
-  // `uri_for_index` is EventFetcherContext::namespace_uri_for_index_.
-  std::shared_ptr<EventFetcher> BuildFetcher(
-      scada::services services,
-      std::uint64_t event_id_tag,
-      scada::NamespaceUriForIndex uri_for_index);
+  // Builds one server's fetcher, its event ids XORed with `event_id_tag`.
+  std::shared_ptr<EventFetcher> BuildFetcher(scada::services services,
+                                             std::uint64_t event_id_tag);
 
   // Adds the fetcher of every connection that has become ready, and removes
   // that of every connection the manager no longer holds.
