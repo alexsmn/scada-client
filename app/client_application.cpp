@@ -1085,7 +1085,15 @@ void ClientApplication::CreateMainWindow(const PostLoginContext& ctx) {
               [this] { CoSpawn(executor_, [this] { return Quit(); }); },
           .scada_services_ = ctx.audited_scada_services,
           .login_handler_ =
-              [this] { CoSpawn(executor_, [this] { return Login(); }); },
+              [this] {
+                CoSpawn(executor_, [this]() -> Awaitable<void> {
+                  try {
+                    co_await Login();
+                  } catch (const LoginCanceled&) {
+                    // The user closed the dialog; the session stays as it was.
+                  }
+                });
+              },
           .sign_out_handler_ =
               [this] { CoSpawn(executor_, [this] { return SignOut(); }); },
           .task_manager_ = *task_manager_,

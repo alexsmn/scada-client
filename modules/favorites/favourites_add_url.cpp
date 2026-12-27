@@ -42,7 +42,6 @@ Awaitable<void> AddUrlToFavouritesWithPromptAsync(
       Translate("A valid URL must start with \"http://\" or "
                 "\"https://\"."),
       AddUrlTitle(), MessageBoxMode::Error);
-  throw std::exception{};
 }
 
 Awaitable<void> AddUrlToFavouritesWithPrompt(
