@@ -481,14 +481,16 @@ void ClientServerE2eTest::WriteClientSettings(std::string_view password,
     if (login_security_mode.empty())
       login_security_mode = target->security_mode;
     // The deployment owns its own credentials. Substitute them only for the
-    // suite's "correct credentials" login (root with the fixture's empty
-    // password) — a test that deliberately passes wrong credentials, or a
-    // different fixture user, must keep what it asked for.
+    // suite's "correct credentials" login (root with no password given) — a
+    // test that deliberately passes wrong credentials, or a different fixture
+    // user, must keep what it asked for.
     if (user == "root" && password.empty()) {
       login_user = target->user;
       login_password = target->password;
     }
   }
+  if (!UsesExternalServer() && login_password.empty())
+    login_password = FixturePassword(login_user);
   boost::json::object root{
       {"ServerType", std::string{GetServerType(Protocol())}},
       {"Host:Scada", remote_host},

@@ -38,6 +38,7 @@
 
 #include "aui/test/app_environment.h"
 #include "base/awaitable.h"
+#include "base/utf_convert.h"
 #include "common/master_data_services.h"
 #include "common/routing_data_services.h"
 #include "common/test/scoped_temp_dir.h"
@@ -356,7 +357,8 @@ class ClientConnection {
   ClientConnection(const ClientConnection&) = delete;
   ClientConnection& operator=(const ClientConnection&) = delete;
 
-  // Signs in to `url` as `user` (anonymous when empty) with `security`;
+  // Signs in to `url` as `user` (anonymous when empty; else a fixture account,
+  // with its FixturePassword) with `security`;
   // SignAndEncrypt accepts only a SignAndEncrypt endpoint whose certificate
   // the trust store holds.
   scada::Status Connect(const std::string& url,
@@ -365,9 +367,12 @@ class ClientConnection {
     scada::Status status{scada::StatusCode::Bad};
     RunAwaitable(io_, [&]() -> Awaitable<void> {
       status = co_await services_.session_service_->ConnectStatus(
-          scada::SessionConnectParams{.connection_string = url,
-                                      .user_name = user,
-                                      .security = security});
+          scada::SessionConnectParams{
+              .connection_string = url,
+              .user_name = user,
+              .password = UtfConvert<char16_t>(
+                  client::test::FixturePassword(UtfConvert<char>(user))),
+              .security = security});
     });
     connected_ = static_cast<bool>(status);
     if (!connected_)
@@ -569,7 +574,7 @@ class GuiClient {
         {"ServerType", "OpcUa"},
         {"Host:OpcUa", opcua_host},
         {"User", user},
-        {"Password", ""},
+        {"Password", std::string{client::test::FixturePassword(user)}},
         {"AutoLogin", true},
         // SignAndEncrypt only: the client refuses a None endpoint and an
         // untrusted certificate (docs/ops/e2e-client-server.md,

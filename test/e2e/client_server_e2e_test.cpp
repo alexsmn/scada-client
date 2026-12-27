@@ -294,11 +294,13 @@ class ProxyOpcUaSession {
     }
   }
 
-  // Signs in as `user` with `password` — empty for the fixture accounts; the
-  // default is the administrator the rest of the suite uses.
+  // Signs in as `user` with `password`, or with its FixturePassword when that
+  // is empty; the default is the administrator the rest of the suite uses.
   scada::Status Connect(int opcua_port,
                         std::u16string user = u"root",
                         std::u16string password = {}) {
+    if (password.empty())
+      password = UtfConvert<char16_t>(FixturePassword(UtfConvert<char>(user)));
     auto status = Run([this, opcua_port, &user, &password] {
       return services_.session_service_->ConnectStatus(
           scada::SessionConnectParams{
@@ -613,11 +615,13 @@ class ProxyRemoteSession {
       Run([this] { return services_.session_service_->Disconnect(); });
   }
 
-  // Signs in as `user` with `password` — empty for the fixture accounts; the
-  // default is the administrator the rest of the suite uses.
+  // Signs in as `user` with `password`, or with its FixturePassword when that
+  // is empty; the default is the administrator the rest of the suite uses.
   scada::Status Connect(int remote_port,
                         std::u16string user = u"root",
                         std::u16string password = {}) {
+    if (password.empty())
+      password = UtfConvert<char16_t>(FixturePassword(UtfConvert<char>(user)));
     auto status = Run([this, remote_port, &user, &password] {
       return services_.session_service_->ConnectStatus(
           scada::SessionConnectParams{

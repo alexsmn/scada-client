@@ -71,7 +71,8 @@ Awaitable<void> OpenWindowDefinition(
 
 EventModule::EventModule(EventModuleContext&& context)
     : EventModuleContext(std::move(context)) {
-  event_fetcher_ = BuildFetcher(services_, /*event_id_tag=*/0);
+  event_fetcher_ = BuildFetcher(services_, /*event_id_tag=*/0,
+                                profile_.namespace_uri_for_index());
   events_ = std::make_shared<MultiNodeEventProvider>();
   if (event_fetcher_)
     events_->AddProvider(0, event_fetcher_);
@@ -272,7 +273,8 @@ EventModule::~EventModule() {}
 
 std::shared_ptr<EventFetcher> EventModule::BuildFetcher(
     scada::services services,
-    std::uint64_t event_id_tag) {
+    std::uint64_t event_id_tag,
+    scada::NamespaceUriForIndex uri_for_index) {
   return EventFetcherBuilder{
       .executor_ = executor_,
       .logger_ = logger_,
@@ -281,12 +283,15 @@ std::shared_ptr<EventFetcher> EventModule::BuildFetcher(
       // event unacknowledged with nothing said (backlog 848).
       .ack_failed_handler_ =
           [&local_events = local_events_, &profile = profile_](
-              std::span<const scada::EventId> /*event_ids*/,
+              std::span<const scada::EventId> event_ids,
               const scada::Status& status) {
-            ReportRequestResult(Translate("Event acknowledgement"), status,
-                                local_events, profile);
+            std::u16string title = Translate("Event acknowledgement");
+            if (event_ids.size() > 1)
+              title = u16format(L"{} ({})", title, event_ids.size());
+            ReportRequestResult(title, status, local_events, profile);
           },
-      .event_id_tag_ = event_id_tag}
+      .event_id_tag_ = event_id_tag,
+      .namespace_uri_for_index_ = std::move(uri_for_index)}
       .Build();
 }
 
@@ -298,9 +303,12 @@ void EventModule::SyncOtherServers() {
       continue;
     // The connection id in the top byte keeps two servers' event ids apart
     // (EventFetcherContext::event_id_tag_).
-    std::shared_ptr<EventFetcher> fetcher =
-        BuildFetcher(connection_manager_->ServicesOf(state.id),
-                     static_cast<std::uint64_t>(state.id) << 56);
+    std::shared_ptr<EventFetcher> fetcher = BuildFetcher(
+        connection_manager_->ServicesOf(state.id),
+        static_cast<std::uint64_t>(state.id) << 56,
+        [manager = connection_manager_](scada::NamespaceIndex index) {
+          return manager->NamespaceUriOf(index);
+        });
     if (!fetcher)
       continue;
     other_fetchers_.emplace(state.id, fetcher);
