@@ -101,6 +101,11 @@ struct MainWindowContext {
   // button is offered live or disabled with its reason.
   std::function<bool()> has_call_permission_;
 
+  // Optional: whether an unacknowledged event is waiting, for the Events pane
+  // (BaseMainWindow::UpdateEventsPane). Null in minimal/test contexts, and
+  // the pane then opens and closes only by hand.
+  std::function<bool()> has_pending_events_;
+
   // Optional: the specialist panels feature modules contribute to the right
   // dock beside the Inspector. Null in minimal/test contexts, which then get
   // the Inspector alone.

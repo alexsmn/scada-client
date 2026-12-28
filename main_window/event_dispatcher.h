@@ -21,6 +21,11 @@ class SpeechService;
 // than one per event.
 inline constexpr auto kDefaultEventDebounce = std::chrono::milliseconds{300};
 
+// Whether an unacknowledged event, the server's or the client's own, is
+// waiting.
+bool HasPendingEvents(const NodeEventProvider& node_event_provider,
+                      const LocalEvents& local_events);
+
 struct EventDispatcherContext {
   const AnyExecutor executor_;
   NodeEventProvider& node_event_provider_;

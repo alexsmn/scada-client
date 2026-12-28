@@ -76,4 +76,9 @@ class ControllerDelegate {
   // act on the row (the event journal's double-click, backlog 1119). The
   // default (headless/test hosts, shells without an Inspector) does nothing.
   virtual void RevealInspector() {}
+
+  // Reports that Controller::ShowsCurrentAlarms may have changed. Repeating it
+  // with no change is harmless. The default (headless/test hosts) does
+  // nothing.
+  virtual void OnShowsCurrentAlarmsChanged() {}
 };

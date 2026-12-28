@@ -128,6 +128,11 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // BaseMainWindow
   virtual void OpenPage(const Page& page) override;
 
+  virtual bool IsViewShown(const OpenedView& view) const override;
+
+  // QObject. Watches the views' widgets come on screen and leave it.
+  bool eventFilter(QObject* watched, QEvent* event) override;
+
   // QWidget
   virtual void closeEvent(QCloseEvent* event) override;
 

@@ -50,6 +50,13 @@ class Controller {
 
   virtual TimeModel* GetTimeModel() { return nullptr; }
 
+  // Whether the view lists every current unacknowledged alarm: the event
+  // journal in its current-alarms mode, with no filter that could hide one.
+  // While such a view is on screen the shell keeps its own Events pane closed,
+  // so the same alarms are not listed twice. A view whose answer changes calls
+  // ControllerDelegate::OnShowsCurrentAlarmsChanged.
+  virtual bool ShowsCurrentAlarms() const { return false; }
+
   // The plotted series the view currently has configurable, for the shell
   // Inspector's series section. Null for a view that plots nothing.
   virtual SeriesModel* GetSeriesModel() { return nullptr; }

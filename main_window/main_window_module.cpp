@@ -586,21 +586,14 @@ MainWindowContext MainWindowModule::MakeMainWindowContext(int window_id) {
       connection_info_provider, progress_host_, &node_service_,
       scada_services_.attribute_service, scada_services_.session_service,
       std::move(call_node_method), std::move(has_call_permission),
+      /*has_pending_events=*/
+      [this] { return HasPendingEvents(node_event_provider_, local_events_); },
       selection_panel_registry_};
 }
 
 void MainWindowModule::OnEvents(bool has_events) {
-  const auto& window_info = GetWindowInfo(ID_EVENT_VIEW);
   for (MainWindow& main_window : main_window_manager_->main_windows()) {
-    bool events_shown = main_window.FindViewByType(window_info.name) != nullptr;
-    if (has_events != events_shown) {
-      if (has_events && profile_.event_auto_show) {
-        main_window.OpenPane(window_info, /*activate=*/false);
-      } else if (!has_events && profile_.event_auto_hide) {
-        main_window.ClosePane(window_info);
-      }
-    }
-
+    main_window.UpdateEventsPane();
     main_window.SetWindowFlashing(has_events && profile_.event_flash_window);
   }
 }

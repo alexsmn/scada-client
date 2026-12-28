@@ -2,6 +2,7 @@
 
 #include "aui/key_codes.h"
 #include "aui/models/menu_model.h"
+#include "base/any_executor_dispatch.h"
 #include "base/boost_log.h"
 #include "base/check.h"
 #include "controller/command_manager.h"
@@ -20,11 +21,13 @@
 #include "main_window/view_manager.h"
 #include "net/net_executor_adapter.h"
 #include "profile/profile.h"
+#include "resources/common_resources.h"
 
 #if defined(UI_QT)
 #include <QGuiApplication>
 #endif
 
+#include <algorithm>
 #include <stdexcept>
 
 bool BaseMainWindow::g_hide_for_testing = false;
@@ -248,6 +251,56 @@ void BaseMainWindow::ClosePane(const WindowInfo& window_info) {
   }
 }
 
+bool BaseMainWindow::AreCurrentAlarmsShown() const {
+  return std::ranges::any_of(view_manager_->views(), [this](OpenedView* view) {
+    return view->controller().ShowsCurrentAlarms() && IsViewShown(*view);
+  });
+}
+
+void BaseMainWindow::UpdateEventsPane() {
+  if (!has_pending_events_)
+    return;
+
+  if (!has_pending_events_() && profile_.event_auto_hide)
+    ClosePane(GetWindowInfo(ID_EVENT_VIEW));
+
+  YieldEventsPaneToJournal();
+}
+
+void BaseMainWindow::YieldEventsPaneToJournal() {
+  current_alarms_shown_ = AreCurrentAlarmsShown();
+  if (!profile_.event_auto_show)
+    return;
+
+  const auto& window_info = GetWindowInfo(ID_EVENT_VIEW);
+  OpenedView* pane = view_manager_->FindViewByType(window_info.name);
+
+  if (*current_alarms_shown_) {
+    if (pane && pane->auto_shown())
+      CloseView(*pane);
+  } else if (!pane && has_pending_events_()) {
+    OpenPaneSync(window_info, /*activate=*/false);
+    if (OpenedView* opened = view_manager_->FindViewByType(window_info.name))
+      opened->set_auto_shown(true);
+  }
+}
+
+void BaseMainWindow::ScheduleEventsPaneUpdate() {
+  if (!has_pending_events_ || events_pane_update_scheduled_)
+    return;
+  events_pane_update_scheduled_ = true;
+
+  // Later, because the callers are in the middle of switching a tab, closing a
+  // view or opening a page, and this may close another view.
+  Dispatch(executor_, [this, window = GetRef()] {
+    if (!window.get())
+      return;
+    events_pane_update_scheduled_ = false;
+    if (current_alarms_shown_ != AreCurrentAlarmsShown())
+      YieldEventsPaneToJournal();
+  });
+}
+
 void BaseMainWindow::OnActiveViewChanged(OpenedView* opened_view) {
   SetActiveView(opened_view);
 }
@@ -302,6 +355,8 @@ void BaseMainWindow::OnViewClosed(OpenedView& view) {
     SetActiveDataView(nullptr);
   }
 
+  ScheduleEventsPaneUpdate();
+
   BOOST_LOG_TRIVIAL(info) << "Window " << view.window_info().title
                           << " closed.";
 
@@ -334,6 +389,9 @@ void BaseMainWindow::OpenPage(const Page& page) {
   view_manager_->OpenPage(page);
 
   GetPrefs().page_id = page.id;
+
+  current_alarms_shown_.reset();
+  ScheduleEventsPaneUpdate();
 
   UpdateTitle();
 

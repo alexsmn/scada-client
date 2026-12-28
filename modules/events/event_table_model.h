@@ -127,6 +127,9 @@ class EventTableModel : public scada::aui::TableModel,
   // Fired whenever working() may have changed.
   boost::signals2::signal<void()> on_working_changed;
 
+  // Fired after the rows are filtered anew, as after any filter change.
+  boost::signals2::signal<void()> on_refiltered;
+
   const scada::RelativeTimeRange& time_range() const;
   void SetTimeRange(const scada::RelativeTimeRange& range);
   // The bounds the journal shows at `now` (TimeModel::GetShownTimeRange).

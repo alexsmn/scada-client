@@ -1268,3 +1268,288 @@ TEST_F(MainWindowResolvePendingChangesTest,
   EXPECT_EQ(*resolve_calls_, 1);
 }
 #endif
+
+#if defined(UI_QT)
+namespace {
+
+// A journal of the current alarms, or any other view.
+class AlarmJournalController final : public Controller {
+ public:
+  AlarmJournalController(ControllerDelegate& delegate,
+                         bool shows_current_alarms)
+      : delegate_{delegate}, shows_current_alarms_{shows_current_alarms} {}
+
+  // What a filter does: the journal stops, or starts, listing every alarm.
+  void SetShowsCurrentAlarms(bool shows) {
+    shows_current_alarms_ = shows;
+    delegate_.OnShowsCurrentAlarmsChanged();
+  }
+
+  std::unique_ptr<UiView> Init(const WindowDefinition& definition) override {
+    return std::make_unique<QWidget>();
+  }
+
+  bool ShowsCurrentAlarms() const override { return shows_current_alarms_; }
+
+ private:
+  ControllerDelegate& delegate_;
+  bool shows_current_alarms_;
+};
+
+// The bottom Events pane and a journal that lists the same alarms (backlog
+// 1134).
+class MainWindowEventsPaneTest : public MainWindowTest {
+ protected:
+  MainWindowEventsPaneTest() {
+    // The events module is not part of this binary; these are its two windows.
+    for (const WindowInfo* info : {&kPaneInfo, &kJournalInfo}) {
+      controller_env_.controller_registry_.AddControllerFactory(
+          *info, [](const ControllerContext&) {
+            return std::unique_ptr<Controller>{};
+          });
+    }
+
+    main_window_->CleanupForTesting();
+    main_window_.reset();
+
+    controller_env_.profile_.event_auto_show = true;
+    controller_env_.profile_.event_auto_hide = false;
+
+    EXPECT_CALL(opened_view_factory_, Call(_, _))
+        .Times(AnyNumber())
+        .WillRepeatedly([this](MainWindow& window, WindowDefinition& def) {
+          return MakeView(window, def);
+        });
+
+    MainWindowContext context = MakeMainWindowContext();
+    context.has_pending_events_ = [this] { return pending_events_; };
+    main_window_.emplace(std::move(context));
+    Settle();
+  }
+
+  std::unique_ptr<OpenedView> MakeView(MainWindow& window,
+                                       WindowDefinition& def) {
+    const WindowInfo* info = FindWindowInfoByName(def.type);
+    if (!info)
+      return nullptr;
+    auto view = std::make_unique<OpenedView>(OpenedViewContext{
+        .executor_ = controller_env_.executor_,
+        .main_window_ = &window,
+        .window_info_ = *info,
+        .window_def_ = def,
+        .dialog_service_ = window.GetDialogService(),
+        .controller_factory_ = [is_journal = def.type == kJournal](
+                                   unsigned, ControllerDelegate& delegate,
+                                   DialogService&) {
+          return std::make_unique<AlarmJournalController>(delegate, is_journal);
+        }});
+    view->Init();
+    return view;
+  }
+
+  void Settle() { Drain(controller_env_.executor_); }
+
+  // What the event dispatcher does when an event arrives.
+  void EventArrives() {
+    pending_events_ = true;
+    main_window_->UpdateEventsPane();
+    Settle();
+  }
+
+  // A page with a trend in front and, as on the Overview, a journal behind it.
+  static Page MakePage(int id, bool with_journal) {
+    Page page;
+    page.id = id;
+    const int trend = page.AddWindow(WindowDefinition{kTrend}).id;
+    page.layout.main.add(trend);
+    if (with_journal) {
+      const int journal = page.AddWindow(WindowDefinition{kJournal}).id;
+      page.layout.main.add(journal);
+    }
+    return page;
+  }
+
+  void OpenPage(const Page& page) {
+    static_cast<MainWindowInterface&>(*main_window_).OpenPage(page);
+    Settle();
+  }
+
+  void Front(std::string_view type) {
+    OpenedViewInterface* view = main_window_->FindViewByType(type);
+    ASSERT_THAT(view, NotNull());
+    main_window_->ActivateView(*view);
+    Settle();
+  }
+
+  bool IsPaneOpen() const {
+    return main_window_->FindViewByType(kPane) != nullptr;
+  }
+
+  static constexpr std::string_view kTrend = "Graph";
+  static constexpr std::string_view kJournal = "EventJournal";
+  static constexpr std::string_view kPane = "Event";
+
+  static constexpr WindowInfo kPaneInfo{.command_id = ID_EVENT_VIEW,
+                                        .name = kPane,
+                                        .title = u"Events",
+                                        .flags = WIN_SING | WIN_DOCKB};
+  static constexpr WindowInfo kJournalInfo{.command_id = ID_EVENT_JOURNAL_VIEW,
+                                           .name = kJournal,
+                                           .title = u"Event Journal"};
+
+  bool pending_events_ = false;
+};
+
+TEST_F(MainWindowEventsPaneTest, YieldsOnlyWhileTheJournalIsInFront) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  EventArrives();
+  // The journal is a tab behind the trend, so nothing lists the alarm yet.
+  EXPECT_TRUE(IsPaneOpen());
+
+  Front(kJournal);
+  EXPECT_FALSE(IsPaneOpen());
+  EventArrives();
+  EXPECT_FALSE(IsPaneOpen());
+
+  Front(kTrend);
+  EXPECT_TRUE(IsPaneOpen());
+  // It came back without taking the focus from what the operator opened.
+  EXPECT_EQ(main_window_->GetActiveView(),
+            main_window_->FindViewByType(kTrend));
+}
+
+TEST_F(MainWindowEventsPaneTest, ComesBackWhenAFilterHidesAlarms) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  EventArrives();
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+
+  auto& journal = static_cast<AlarmJournalController&>(
+      main_window_->GetActiveView()->controller());
+  journal.SetShowsCurrentAlarms(false);
+  Settle();
+  EXPECT_TRUE(IsPaneOpen());
+
+  journal.SetShowsCurrentAlarms(true);
+  Settle();
+  EXPECT_FALSE(IsPaneOpen());
+}
+
+// Auto-hide acts when the last event is acknowledged, not when a tab or a page
+// is switched.
+TEST_F(MainWindowEventsPaneTest, AutoHideClosesOnlyWhenEventsAreAcknowledged) {
+  controller_env_.profile_.event_auto_hide = true;
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  main_window_->OpenPaneSync(GetWindowInfo(ID_EVENT_VIEW), /*activate=*/false);
+
+  Front(kJournal);
+  EXPECT_TRUE(IsPaneOpen());
+  main_window_->SaveCurrentPage();
+  const Page saved = main_window_->current_page();
+  OpenPage(saved);
+  EXPECT_TRUE(IsPaneOpen());
+
+  main_window_->UpdateEventsPane();
+  EXPECT_FALSE(IsPaneOpen());
+}
+
+TEST_F(MainWindowEventsPaneTest, ComesBackWhenTheJournalIsClosed) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  EventArrives();
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+
+  main_window_->CloseView(*main_window_->GetActiveView());
+  Settle();
+  EXPECT_TRUE(IsPaneOpen());
+}
+
+TEST_F(MainWindowEventsPaneTest, ComesBackOnEveryPageWithoutAJournal) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  EventArrives();
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+
+  OpenPage(MakePage(2, /*with_journal=*/false));
+  EXPECT_TRUE(IsPaneOpen());
+  OpenPage(MakePage(3, /*with_journal=*/false));
+  EXPECT_TRUE(IsPaneOpen());
+}
+
+TEST_F(MainWindowEventsPaneTest, StaysClosedWithNothingPendingOrAutoShowOff) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  EventArrives();
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+
+  pending_events_ = false;
+  Front(kTrend);
+  EXPECT_FALSE(IsPaneOpen());
+
+  pending_events_ = true;
+  Front(kJournal);
+  controller_env_.profile_.event_auto_show = false;
+  Front(kTrend);
+  EXPECT_FALSE(IsPaneOpen());
+}
+
+TEST_F(MainWindowEventsPaneTest, APaneTheOperatorOpenedIsNotClosed) {
+  OpenPage(MakePage(1, /*with_journal=*/true));
+  pending_events_ = true;
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+
+  main_window_->OpenPaneSync(GetWindowInfo(ID_EVENT_VIEW), /*activate=*/true);
+  Settle();
+  Front(kTrend);
+  Front(kJournal);
+  EXPECT_TRUE(IsPaneOpen());
+}
+
+// Closing the pane by hand is not undone by moving between other tabs; the
+// next event brings it back, as before.
+TEST_F(MainWindowEventsPaneTest, APaneTheOperatorClosedStaysClosed) {
+  OpenPage(MakePage(1, /*with_journal=*/false));
+  EventArrives();
+  ASSERT_TRUE(IsPaneOpen());
+
+  main_window_->ClosePane(GetWindowInfo(ID_EVENT_VIEW));
+  Settle();
+  Front(kTrend);
+  EXPECT_FALSE(IsPaneOpen());
+
+  // Leaving a journal of the alarms does bring it back.
+  OpenPage(MakePage(2, /*with_journal=*/true));
+  Front(kJournal);
+  ASSERT_FALSE(IsPaneOpen());
+  Front(kTrend);
+  EXPECT_TRUE(IsPaneOpen());
+}
+
+// Who opened the pane is saved with the page.
+TEST_F(MainWindowEventsPaneTest, AReopenedPageKnowsWhoOpenedThePane) {
+  for (const bool by_operator : {false, true}) {
+    SCOPED_TRACE(by_operator);
+    pending_events_ = false;
+    OpenPage(MakePage(1, /*with_journal=*/true));
+    if (by_operator) {
+      main_window_->OpenPaneSync(GetWindowInfo(ID_EVENT_VIEW),
+                                 /*activate=*/false);
+      pending_events_ = true;
+    } else {
+      EventArrives();
+    }
+    ASSERT_TRUE(IsPaneOpen());
+    main_window_->SaveCurrentPage();
+    const Page saved = main_window_->current_page();
+
+    OpenPage(MakePage(2, /*with_journal=*/false));
+    OpenPage(saved);
+    ASSERT_TRUE(IsPaneOpen());
+    Front(kJournal);
+    EXPECT_EQ(IsPaneOpen(), by_operator);
+  }
+}
+
+}  // namespace
+#endif

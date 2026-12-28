@@ -62,6 +62,7 @@ class EventView : protected ControllerContext,
   virtual SelectionModel* GetSelectionModel() override { return &selection_; }
   virtual ContentsModel* GetContentsModel() override { return this; }
   virtual TimeModel* GetTimeModel() override;
+  virtual bool ShowsCurrentAlarms() const override;
   virtual ExportModel* GetExportModel() override { return this; }
 
   // ContentsModel
@@ -121,6 +122,7 @@ class EventView : protected ControllerContext,
   // Forwards the model's working state to the shell. The table shares the
   // model, so the connection is scoped to this view rather than to the model.
   boost::signals2::scoped_connection working_connection_;
+  boost::signals2::scoped_connection refiltered_connection_;
 
   bool view_scoped_ = false;
   boost::signals2::scoped_connection contents_connection_;

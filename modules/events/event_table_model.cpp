@@ -1026,6 +1026,8 @@ void EventTableModel::RefilterNow() {
     RecountAllUnacked();
     NotifyItemsAdded(0, count);
   }
+
+  on_refiltered();
 }
 
 void EventTableModel::Update() {

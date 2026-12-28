@@ -16,6 +16,7 @@
 #include <gmock/gmock.h>
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QInputDialog>
 #include <QListWidget>
@@ -197,6 +198,71 @@ TEST_F(EventViewPanelSeverityTest, TheFilterBarDoesNotSetTheJournalsWidth) {
 }
 
 namespace {
+
+// Whether the journal lists every current alarm, which is when the shell keeps
+// its own Events pane closed (backlog 1134).
+class EventViewShowsCurrentAlarmsTest : public Test {
+ protected:
+  std::unique_ptr<EventView> MakeJournal(WindowDefinition definition,
+                                         bool is_panel = false) {
+    auto view = std::make_unique<EventView>(env_.MakeControllerContext(),
+                                            local_events_, is_panel);
+    ui_views_.emplace_back(view->Init(definition));
+    return view;
+  }
+
+  static WindowDefinition CurrentMode() {
+    WindowDefinition definition;
+    definition.AddItem("mode", "Current");
+    return definition;
+  }
+
+  AppEnvironment app_env_;
+  ControllerEnvironment env_;
+  LocalEvents local_events_;
+  std::vector<std::unique_ptr<UiView>> ui_views_;
+};
+
+TEST_F(EventViewShowsCurrentAlarmsTest, OnlyAnUnfilteredCurrentJournalDoes) {
+  EXPECT_TRUE(MakeJournal(CurrentMode())->ShowsCurrentAlarms());
+  EXPECT_FALSE(MakeJournal(WindowDefinition{})->ShowsCurrentAlarms());
+  EXPECT_FALSE(
+      MakeJournal(CurrentMode(), /*is_panel=*/true)->ShowsCurrentAlarms());
+
+  // A search hides the alarms it does not match.
+  WindowDefinition searched = CurrentMode();
+  searched.AddItem("Search").SetString("text", u"pump");
+  EXPECT_FALSE(MakeJournal(searched)->ShowsCurrentAlarms());
+
+  // So does a filter by object.
+  WindowDefinition of_one_object = CurrentMode();
+  of_one_object.AddItem("Item").SetString("path", "TS.1");
+  EXPECT_FALSE(MakeJournal(of_one_object)->ShowsCurrentAlarms());
+}
+
+TEST_F(EventViewShowsCurrentAlarmsTest, AFilterChangeIsReportedToTheShell) {
+  std::unique_ptr<EventView> journal = MakeJournal(CurrentMode());
+  auto* unacknowledged_only = ui_views_.back()->findChild<QCheckBox*>(
+      QStringLiteral("unacknowledgedOnly"));
+  ASSERT_THAT(unacknowledged_only, NotNull());
+
+  bool reported = true;
+  EXPECT_CALL(env_.controller_delegate_, OnShowsCurrentAlarmsChanged())
+      .Times(AtLeast(1))
+      .WillRepeatedly([&] { reported = journal->ShowsCurrentAlarms(); });
+  unacknowledged_only->click();
+
+  EXPECT_FALSE(reported);
+}
+
+// The page saves its views on every switch, so a mode that is not saved is
+// gone when the operator comes back to the Overview.
+TEST_F(EventViewShowsCurrentAlarmsTest, TheCurrentModeSurvivesASavedPage) {
+  WindowDefinition saved;
+  MakeJournal(CurrentMode())->Save(saved);
+
+  EXPECT_TRUE(MakeJournal(saved)->ShowsCurrentAlarms());
+}
 
 // Backlog 1119 (decided 2026-11-23): acknowledging in the journal is
 // read-then-act. A double-click opens the row in the Inspector instead of

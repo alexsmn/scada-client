@@ -42,6 +42,12 @@ void PlayAlarmSound(bool playing) {
 
 }  // namespace
 
+bool HasPendingEvents(const NodeEventProvider& node_event_provider,
+                      const LocalEvents& local_events) {
+  return CountUnackedEvents(node_event_provider) != 0 ||
+         !local_events.events().empty();
+}
+
 EventDispatcher::EventDispatcher(EventDispatcherContext&& context)
     : EventDispatcherContext{std::move(context)} {
   node_event_provider_.AddObserver(*this);
@@ -89,8 +95,7 @@ events::AlarmEscalation EventDispatcher::CurrentEscalation() const {
 void EventDispatcher::ShowEvents(bool added) {
   showing_events_ = false;
 
-  bool has_events = CountUnackedEvents(node_event_provider_) != 0 ||
-                    !local_events_.events().empty();
+  bool has_events = HasPendingEvents(node_event_provider_, local_events_);
 
   if (has_events != has_events_) {
     has_events_ = has_events;

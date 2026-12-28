@@ -43,4 +43,6 @@ class MockControllerDelegate : public ControllerDelegate {
   MOCK_METHOD(void, Focus, (), (override));
 
   MOCK_METHOD(void, RevealInspector, (), (override));
+
+  MOCK_METHOD(void, OnShowsCurrentAlarmsChanged, (), (override));
 };

@@ -353,6 +353,8 @@ OpenedView* ViewManager::OpenView(const WindowDefinition& def,
 
   if (window_info->is_pane()) {
     if (auto* opened_view = FindViewByType(window_info->name)) {
+      // Asked for now, whoever opened it first.
+      opened_view->set_auto_shown(false);
       if (activate) {
         ActivateView(*opened_view);
       }
@@ -404,6 +406,8 @@ OpenedView* ViewManager::OpenView(const WindowDefinition& def,
     return nullptr;
   }
 
+  // A pane's stored definition may say the shell opened it last time.
+  opened_view->set_auto_shown(false);
   opened_view->SetModified(true);
 
   if (activate) {

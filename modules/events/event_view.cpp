@@ -396,6 +396,8 @@ std::unique_ptr<UiView> EventView::Init(const WindowDefinition& definition) {
   working_connection_ = model_->on_working_changed.connect(
       [this] { controller_delegate_.SetWorking(model_->working()); });
   controller_delegate_.SetWorking(model_->working());
+  refiltered_connection_ = model_->on_refiltered.connect(
+      [this] { controller_delegate_.OnShowsCurrentAlarmsChanged(); });
 
   model_->LockUpdate();
   model_->Update();
@@ -650,8 +652,19 @@ std::u16string EventView::MakeTitle() const {
   return model_->MakeTitle();
 }
 
+bool EventView::ShowsCurrentAlarms() const {
+  return !is_panel_ && !audit_only_ && model_->unacknowledged_only() &&
+         !HasCustomSeverityMin() && model_->text_filter().empty() &&
+         model_->filter_items().empty();
+}
+
 void EventView::Save(WindowDefinition& definition) {
   definition.AddItem("State").attributes = table_->SaveState();
+
+  // The mode the journal is in now, which Init reads. Without it a journal of
+  // the current alarms reopened with its page as one of all events.
+  if (!is_panel_ && model_->unacknowledged_only())
+    definition.AddItem("mode").Set(std::string{"Current"});
 
   if (!is_panel_)
     SaveTimeRange(definition, model_->time_range());

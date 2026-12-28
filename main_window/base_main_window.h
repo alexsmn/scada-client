@@ -9,6 +9,7 @@
 #include <boost/signals2/signal.hpp>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace scada::aui {
@@ -97,6 +98,23 @@ class BaseMainWindow : protected MainWindowContext,
   void OpenPaneSync(const WindowInfo& window_info, bool activate);
   void ClosePane(const WindowInfo& window_info);
 
+  // Opens or closes the bottom Events pane for the events now pending, as the
+  // profile's «Show Events on Arrival» and «Hide Events on Acknowledge» ask.
+  // Called when the pending events change.
+  //
+  // The pane yields to a journal that already lists the current alarms
+  // (Controller::ShowsCurrentAlarms) while that journal is on screen: it is
+  // not opened then, and one the shell opened is closed. A pane the operator
+  // opened is not closed for a journal.
+  void UpdateEventsPane();
+
+  // Checks, once the current work is done, whether such a journal came on
+  // screen or left it, and if so closes the pane or brings it back. Call it
+  // whenever that may have happened. Leaving the journal with events still
+  // pending always brings the pane back, without taking the focus, even if the
+  // operator had closed it before: nothing else on screen lists them then.
+  void ScheduleEventsPaneUpdate();
+
   virtual DialogService& GetDialogService() = 0;
 
   virtual void SetWindowFlashing(bool flashing) = 0;
@@ -153,6 +171,9 @@ class BaseMainWindow : protected MainWindowContext,
 
   virtual void UpdateTitle() = 0;
 
+  // Whether `view` is on screen in this window: not behind another tab.
+  virtual bool IsViewShown(const OpenedView& view) const = 0;
+
   // ViewManagerDelegate
   virtual void OnViewClosed(OpenedView& view) override;
   virtual void OnActiveViewChanged(OpenedView* view) override;
@@ -171,6 +192,13 @@ class BaseMainWindow : protected MainWindowContext,
   void SetActiveView(OpenedView* view);
   void SetActiveDataView(OpenedView* view);
 
+  // A journal listing the current alarms is on screen.
+  bool AreCurrentAlarmsShown() const;
+
+  // The part of UpdateEventsPane that depends on the journal, with
+  // «Show Events on Arrival» on. Never closes a pane the operator opened.
+  void YieldEventsPaneToJournal();
+
   void OnContentsChanged(const std::set<scada::NodeId>& item_ids);
   void OnContainedItemChanged(const scada::NodeId& item_id, bool added);
 
@@ -179,6 +207,12 @@ class BaseMainWindow : protected MainWindowContext,
   OpenedView* active_view_ = nullptr;
   // View to insert new items.
   OpenedView* active_data_view_ = nullptr;
+
+  // AreCurrentAlarmsShown() when the Events pane was last updated; empty after
+  // a page opens, whose pane has to be decided afresh.
+  std::optional<bool> current_alarms_shown_;
+  // A ScheduleEventsPaneUpdate is waiting to run.
+  bool events_pane_update_scheduled_ = false;
 
   boost::signals2::signal<void(const NodeIdSet&)> contents_changed_signal_;
   boost::signals2::signal<void(const scada::NodeId&, bool)>

@@ -1056,5 +1056,24 @@ void MainWindow::ShowPopupMenu(scada::aui::MenuModel* merge_menu,
 
 std::unique_ptr<OpenedView> MainWindow::OnCreateView(
     WindowDefinition& window_def) {
-  return opened_view_factory_(*this, window_def);
+  auto opened_view = opened_view_factory_(*this, window_def);
+  if (opened_view && opened_view->view())
+    opened_view->view()->installEventFilter(this);
+  return opened_view;
+}
+
+bool MainWindow::IsViewShown(const OpenedView& view) const {
+  // Relative to this window, so that a minimised one still answers for the
+  // tabs it would show.
+  return view.view() && view.view()->isVisibleTo(this);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+  // A tab block hides the page it leaves and shows the one it fronts. The
+  // ToParent events are sent even while the window itself is hidden.
+  if (event->type() == QEvent::ShowToParent ||
+      event->type() == QEvent::HideToParent) {
+    ScheduleEventsPaneUpdate();
+  }
+  return QMainWindow::eventFilter(watched, event);
 }

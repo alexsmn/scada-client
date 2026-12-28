@@ -69,6 +69,12 @@ class OpenedView final : private OpenedViewContext,
   UiView* view() const { return view_.get(); }
   UiView* ReleaseView() { return view_.release(); }
 
+  // True for a pane the shell opened by itself, which it may therefore close
+  // by itself (BaseMainWindow::UpdateEventsPane). A pane the operator opened
+  // is theirs. Saved with the page, so a reopened page still knows which it is.
+  bool auto_shown() const { return auto_shown_; }
+  void set_auto_shown(bool auto_shown) { auto_shown_ = auto_shown; }
+
   void Print(PrintService& print_service);
 
   void Activate();
@@ -128,6 +134,7 @@ class OpenedView final : private OpenedViewContext,
       const ContainedItemChangedCallback& callback) override;
   virtual void Focus() override;
   virtual void RevealInspector() override;
+  virtual void OnShowsCurrentAlarmsChanged() override;
 
   std::unique_ptr<Controller> controller_;
 
@@ -143,6 +150,8 @@ class OpenedView final : private OpenedViewContext,
   std::u16string user_title_;
   // Window is locked for adding of new items.
   bool locked_ = false;
+
+  bool auto_shown_ = false;
 
   // RequestClose is waiting on ResolvePendingChanges.
   bool resolving_close_ = false;

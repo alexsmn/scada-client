@@ -24,6 +24,13 @@
 #include <QWidget>
 #endif
 
+namespace {
+
+// The window definition item that keeps OpenedView::auto_shown().
+constexpr char kAutoShownItem[] = "AutoShown";
+
+}  // namespace
+
 OpenedView::OpenedView(OpenedViewContext&& context)
     : OpenedViewContext{std::move(context)} {}
 
@@ -38,6 +45,7 @@ void OpenedView::Init() {
   }
 
   title_ = user_title_ = window_def_.title;
+  auto_shown_ = window_def_.FindItem(kAutoShownItem) != nullptr;
 
   view_ = controller_->Init(window_def_);
   if (!view_) {
@@ -189,6 +197,8 @@ WindowDefinition OpenedView::Save() {
   window_def_.Clear();
   window_def_.title = user_title_;
   controller_->Save(window_def_);
+  if (auto_shown_)
+    window_def_.AddItem(kAutoShownItem);
 
   SetModified(false);
 
@@ -262,6 +272,13 @@ void OpenedView::Focus() {
 void OpenedView::RevealInspector() {
   if (main_window_)
     main_window_->RevealInspector();
+}
+
+void OpenedView::OnShowsCurrentAlarmsChanged() {
+  // A controller may report from inside Init, before the view is registered;
+  // the window looks at every view again once it is.
+  if (main_window_)
+    main_window_->ScheduleEventsPaneUpdate();
 }
 
 void OpenedView::ShowPopupMenu(scada::aui::MenuModel* merge_menu,
