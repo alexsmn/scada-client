@@ -728,8 +728,8 @@ jobs:
     # draws. A golden that does not exist yet is written by the test, which
     # then skips; this uploads those new files, plus any `actual_*` render of
     # a mismatch, so they can be reviewed and committed under
-    # <product>/testdata/linux/. Neither product has CI of its own, so this
-    # leg is the only Linux runner either one gets.
+    # <product>/testdata/linux/. view_manager_qt has no CI of its own;
+    # graph_qt's own uploads its renders only when a run fails.
     - name: Upload the Linux golden images
       if: always() && runner.os == 'Linux'
       # https://github.com/actions/upload-artifact/releases/tag/v7.0.2
