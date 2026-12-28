@@ -3627,6 +3627,18 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <source>This kind of write is not supported</source>
         <translation>Такая запись не поддерживается</translation>
     </message>
+    <message>
+        <source>The device reports the value as bad</source>
+        <translation>Устройство сообщает о недостоверном значении</translation>
+    </message>
+    <message>
+        <source>The signal or its device is misconfigured</source>
+        <translation>Ошибка конфигурации сигнала или устройства</translation>
+    </message>
+    <message>
+        <source>The link to the data source is down</source>
+        <translation>Нет связи с источником данных</translation>
+    </message>
     <!-- Data-quality flags, rendered as a space-separated run
          (client/services/core_ui_text.cpp). Kept abbreviated exactly as before: the
          strip sits in a narrow grid cell. -->

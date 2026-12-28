@@ -185,6 +185,12 @@ constexpr StatusTextEntry kStatusTexts[] = {
      QT_TRANSLATE_NOOP("", "The deadband is not valid")},
     {scada::StatusCode::Bad_WriteNotSupported,
      QT_TRANSLATE_NOOP("", "This kind of write is not supported")},
+    {scada::StatusCode::Bad_DeviceFailure,
+     QT_TRANSLATE_NOOP("", "The device reports the value as bad")},
+    {scada::StatusCode::Bad_ConfigurationError,
+     QT_TRANSLATE_NOOP("", "The signal or its device is misconfigured")},
+    {scada::StatusCode::Bad_OutOfService,
+     QT_TRANSLATE_NOOP("", "The link to the data source is down")},
 };
 
 struct QualifierFlagTextEntry {
