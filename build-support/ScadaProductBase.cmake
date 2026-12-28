@@ -54,6 +54,9 @@ macro(scada_product_prologue)
     scada_check_vcpkg_toolchain()
     scada_include_local_config()
     scada_apply_overlay_ports()
+    # Last: it needs the machine config, and has to run before the toolchain
+    # calls `vcpkg install`.
+    scada_adopt_vcpkg_tree()
   endif()
 endmacro()
 
@@ -235,6 +238,8 @@ macro(scada_product_base)
   # --- top-level only -------------------------------------------------------
 
   if(PROJECT_IS_TOP_LEVEL)
+    scada_store_vcpkg_tree()
+
     scada_pin_vcpkg_single_config_libraries()
 
     set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)

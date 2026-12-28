@@ -25,6 +25,12 @@
 # add a second source.
 # set(ENV{VCPKG_BINARY_SOURCES} "clear;files,$ENV{HOME}/.cache/vcpkg-bin,readwrite")
 
+# macOS: start each new build tree from a clone of the libraries an earlier one
+# installed, so they take space once and not per tree. README.md has the
+# details. An environment variable of the same name works too, and reaches every
+# worktree at once.
+# set(SCADA_VCPKG_TREES "$ENV{HOME}/.cache/scada-vcpkg-trees")
+
 # --- compiler launchers ------------------------------------------------------
 
 # set(CMAKE_C_COMPILER_LAUNCHER "/opt/homebrew/bin/ccache" CACHE STRING "")

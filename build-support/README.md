@@ -207,6 +207,29 @@ deliberate: the old preset `environment` block only reached the compiler through
 `inheritConfigureEnvironment`, which is why any other build invocation died with
 `C1083: Cannot open include file: 'type_traits'`.
 
+## One copy of the vcpkg libraries per machine (macOS)
+
+Every build tree gets its own `vcpkg_installed`, and it is most of the tree:
+3.74 GB of a server tier's 4.95 GB, 96 % of that being the debug halves of the
+libraries (measured 2026-12-27). ccache cannot help, since it caches our
+compiles and not the packages vcpkg unpacks.
+
+Set `SCADA_VCPKG_TREES` to a directory, in the environment or in
+`.scada-local.cmake`, and a new tree starts from an APFS clone of a tree the
+same library set produced before. The clone takes seconds and no space, and
+stays the build's own: parallel builds and branches with other libraries do not
+affect each other, and vcpkg still checks every package. `ScadaLocal.cmake`
+has the mechanism, `test/test_vcpkg_trees.cmake` the cases. Trees that already
+have their libraries are left as they are. Off by default.
+
+**Do not turn on ccache's `file_clone` for the same purpose.** It
+[needs the cached objects stored uncompressed](https://ccache.dev/manual/4.13.6.html#config_file_clone),
+and the cache here compresses 9.3 times (`ccache --show-compression`,
+2026-12-27): the 20 GB cache would hold a ninth of what it holds now, to save at
+most the 0.3 GB of object files in a tier's tree.
+
+Old trees are collected by `tools/build/prune_build_trees.py`.
+
 ## Presets
 
 Every product carries a self-contained `CMakePresets.json` with the same names,

@@ -130,3 +130,161 @@ function(scada_apply_msvc_search_paths)
     add_link_options("/LIBPATH:${_dir}")
   endforeach()
 endfunction()
+
+# --- one copy of the vcpkg libraries per machine -----------------------------
+#
+# vcpkg's manifest mode gives every build tree its own `vcpkg_installed`, and
+# ccache does not help there: it caches our compiles, not the unpacked
+# packages. Measured 2026-12-27 on macOS, a tier's tree was 4.95 GB, of which
+# 3.74 GB was `vcpkg_installed`; ten build trees in each of twenty worktrees
+# filled a 926 GB disk.
+#
+# With `SCADA_VCPKG_TREES` naming a directory (a CMake or environment
+# variable), a new build tree starts from an APFS clone of a tree that the same
+# library set produced before, and a finished one is cloned back for the next.
+# A clone shares its blocks with the original until either side is written
+# (clonefile(2)), so N trees cost about one, and each still owns its files:
+#
+#   * builds do not share a directory, so parallel ones cannot disturb each
+#     other, and a branch with other libraries changes only its own clone;
+#   * deleting a stored tree never breaks a build that started from it;
+#   * vcpkg still runs. It compares every package's ABI hash with its plan and
+#     reinstalls what differs, so a stale stored tree costs time, not
+#     correctness.
+#
+# Off unless the variable is set, and macOS only: `cp -c` is what clones, and
+# on a volume that cannot clone it falls back to an ordinary copy.
+#
+# Layout: <SCADA_VCPKG_TREES>/<key>/<hash of vcpkg/status>/ is an immutable
+# tree, <key>/current names the one to start from, and <key>/<hash>.used is
+# touched on every use, for tools/build/prune_build_trees.py.
+
+# The directory of stored trees, or empty when the feature is off.
+function(scada_vcpkg_trees_dir out)
+  set(_dir "${SCADA_VCPKG_TREES}")
+  if(NOT _dir)
+    set(_dir "$ENV{SCADA_VCPKG_TREES}")
+  endif()
+  if(NOT CMAKE_HOST_APPLE)
+    set(_dir "")
+  endif()
+  set(${out} "${_dir}" PARENT_SCOPE)
+endfunction()
+
+# Names the library set of the product being configured: what its manifest asks
+# for, the overlay ports, and the vcpkg checkout. Products whose manifests
+# differ only in name share a key, as nine of the ten server products do. An
+# input missing here is not a correctness problem -- see above.
+function(scada_vcpkg_tree_key out)
+  file(READ "${CMAKE_SOURCE_DIR}/vcpkg.json" _manifest)
+  set(_inputs "")
+  foreach(_member IN ITEMS dependencies default-features features overrides
+                           builtin-baseline)
+    string(JSON _value ERROR_VARIABLE _error GET "${_manifest}" "${_member}")
+    string(APPEND _inputs "${_member}=${_value}\n")
+  endforeach()
+  foreach(_variable IN ITEMS VCPKG_MANIFEST_FEATURES VCPKG_TARGET_TRIPLET
+                             VCPKG_HOST_TRIPLET)
+    string(APPEND _inputs "${_variable}=${${_variable}}\n")
+  endforeach()
+  foreach(_file IN ITEMS "${CMAKE_SOURCE_DIR}/vcpkg-configuration.json"
+                         "$ENV{VCPKG_ROOT}/.git/HEAD")
+    if(EXISTS "${_file}")
+      file(SHA256 "${_file}" _hash)
+      string(APPEND _inputs "${_hash}\n")
+    endif()
+  endforeach()
+  set(_ports "${SCADA_PRODUCT_SEARCH_ROOT}/ports")
+  file(GLOB_RECURSE _files RELATIVE "${_ports}" "${_ports}/*")
+  foreach(_file IN LISTS _files)
+    file(SHA256 "${_ports}/${_file}" _hash)
+    string(APPEND _inputs "${_file}=${_hash}\n")
+  endforeach()
+  string(SHA256 _key "${_inputs}")
+  string(SUBSTRING "${_key}" 0 16 _key)
+  set(${out} "${_key}" PARENT_SCOPE)
+endfunction()
+
+# Clones the directory `from` to `to`, which must not exist. `to` appears only
+# once it is complete. `ok` is FALSE, and nothing is left behind, if it fails.
+function(scada_clone_tree from to ok)
+  string(RANDOM LENGTH 8 _suffix)
+  set(_partial "${to}.partial-${_suffix}")
+  get_filename_component(_parent "${to}" DIRECTORY)
+  file(MAKE_DIRECTORY "${_parent}")
+  execute_process(COMMAND /bin/cp -cRp "${from}" "${_partial}"
+    RESULT_VARIABLE _result OUTPUT_QUIET ERROR_QUIET)
+  if(_result EQUAL 0)
+    file(RENAME "${_partial}" "${to}" RESULT _result)
+  endif()
+  if(_result EQUAL 0)
+    set(${ok} TRUE PARENT_SCOPE)
+  else()
+    file(REMOVE_RECURSE "${_partial}")
+    set(${ok} FALSE PARENT_SCOPE)
+  endif()
+endfunction()
+
+# Before project(): gives a build tree that has no libraries yet a clone of a
+# stored tree. Any failure leaves the tree as it was, and vcpkg installs into
+# it as it always did.
+function(scada_adopt_vcpkg_tree)
+  scada_vcpkg_trees_dir(_trees)
+  # Only a tree's first configure takes part. A later one has its libraries,
+  # and by then the toolchain has cached a triplet that would change the key.
+  if(NOT _trees OR DEFINED VCPKG_INSTALLED_DIR
+     OR EXISTS "${CMAKE_BINARY_DIR}/vcpkg_installed"
+     OR NOT EXISTS "${CMAKE_SOURCE_DIR}/vcpkg.json")
+    return()
+  endif()
+  scada_vcpkg_tree_key(_key)
+  set_property(GLOBAL PROPERTY SCADA_VCPKG_TREE_STORE "${_trees}/${_key}")
+
+  if(NOT EXISTS "${_trees}/${_key}/current")
+    message(STATUS "vcpkg libraries: no stored tree for ${_key} yet")
+    return()
+  endif()
+  file(READ "${_trees}/${_key}/current" _hash)
+  scada_clone_tree("${_trees}/${_key}/${_hash}"
+    "${CMAKE_BINARY_DIR}/vcpkg_installed" _ok)
+  if(_ok)
+    file(TOUCH "${_trees}/${_key}/${_hash}.used")
+    message(STATUS "vcpkg libraries: cloned from ${_trees}/${_key}/${_hash}")
+  else()
+    message(STATUS "vcpkg libraries: could not clone "
+      "${_trees}/${_key}/${_hash}; vcpkg will install them")
+  endif()
+endfunction()
+
+# After project(), so after a successful `vcpkg install`: stores this tree's
+# libraries unless the stored ones are already the same. A failure to store is
+# reported and does not fail the configure.
+function(scada_store_vcpkg_tree)
+  get_property(_store GLOBAL PROPERTY SCADA_VCPKG_TREE_STORE)
+  set(_installed "${CMAKE_BINARY_DIR}/vcpkg_installed")
+  if(NOT _store OR NOT EXISTS "${_installed}/vcpkg/status")
+    return()
+  endif()
+  # The status file lists every installed package with its ABI hash.
+  file(SHA256 "${_installed}/vcpkg/status" _hash)
+  string(SUBSTRING "${_hash}" 0 16 _hash)
+  if(EXISTS "${_store}/current")
+    file(READ "${_store}/current" _current)
+    if(_current STREQUAL _hash AND IS_DIRECTORY "${_store}/${_hash}")
+      return()
+    endif()
+  endif()
+  if(NOT IS_DIRECTORY "${_store}/${_hash}")
+    scada_clone_tree("${_installed}" "${_store}/${_hash}" _ok)
+    # Losing the race to another configure of the same set is a success.
+    if(NOT _ok AND NOT IS_DIRECTORY "${_store}/${_hash}")
+      message(STATUS "vcpkg libraries: could not store them in ${_store}")
+      return()
+    endif()
+  endif()
+  file(TOUCH "${_store}/${_hash}.used")
+  string(RANDOM LENGTH 8 _suffix)
+  file(WRITE "${_store}/current.${_suffix}" "${_hash}")
+  file(RENAME "${_store}/current.${_suffix}" "${_store}/current")
+  message(STATUS "vcpkg libraries: stored in ${_store}/${_hash}")
+endfunction()
