@@ -95,7 +95,7 @@ struct ExternalServerTarget {
 //   SCADA_E2E_EXTERNAL_HOST          host:port of the native (gRPC) endpoint
 //   SCADA_E2E_EXTERNAL_OPCUA_HOST    host:port or URL of the OPC UA endpoint
 //   SCADA_E2E_EXTERNAL_USER          login user, default "root"
-//   SCADA_E2E_EXTERNAL_PASSWORD      password for that user, default empty
+//   SCADA_E2E_EXTERNAL_PASSWORD      password for that user, required
 //   SCADA_E2E_EXTERNAL_TRUSTED_CERT  path of the server certificate PEM the
 //                                    client trusts, optional
 //   SCADA_E2E_EXTERNAL_SECURITY_MODE OPC UA security mode for tests that set
