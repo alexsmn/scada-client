@@ -2505,6 +2505,14 @@
         <translation>Исключение из роли</translation>
     </message>
     <message>
+        <source>Changing the alarm letters</source>
+        <translation>Изменение писем о тревогах</translation>
+    </message>
+    <message>
+        <source>Sending a test letter</source>
+        <translation>Отправка проверочного письма</translation>
+    </message>
+    <message>
         <source>Length</source>
         <translation>Длина</translation>
     </message>

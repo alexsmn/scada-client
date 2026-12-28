@@ -18,9 +18,10 @@ namespace {
 
 // The method names the Server writes, untranslated, at the head of a method
 // audit (the `method_name` choices in the security module's user_management,
-// role_set and security io managers), each with the English source of its
-// action name. The Russian is in app/qt/client_ru.ts.
-constexpr std::array<std::pair<std::u16string_view, std::string_view>, 9>
+// role_set and security io managers, and the historian's alarm e-mail), each
+// with the English source of its action name. The Russian is in
+// app/qt/client_ru.ts.
+constexpr std::array<std::pair<std::u16string_view, std::string_view>, 11>
     kAuditedMethods = {{
         {u"AddUser", "Adding a user"},
         {u"ModifyUser", "Modifying a user"},
@@ -31,6 +32,8 @@ constexpr std::array<std::pair<std::u16string_view, std::string_view>, 9>
         {u"RemoveRole", "Removing a role"},
         {u"AddIdentity", "Adding to a role"},
         {u"RemoveIdentity", "Removing from a role"},
+        {u"SetAlarmEmail", "Changing the alarm letters"},
+        {u"SendTestEmail", "Sending a test letter"},
     }};
 
 // What MakeMethodAuditEvent puts between the call and a bad status.
