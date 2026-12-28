@@ -1,12 +1,8 @@
 # vcpkg overlay ports
 
 Status: Living reference
-Last verified against code: 2026-11-27 (open62541: the root asks for
-`openssl`; the Designer's manifest names open62541 too); 2026-11-21 (pcre2 overlay added; vcpkg bumped to
-93ad765c7b: qtbase and open62541 re-cut, boost-locale dropped);
-2026-11-15 (open62541 overlay added);
-2026-11-07 (vcpkg bumped to a2f9862da6: qtbase
-re-cut, opentelemetry-cpp dropped; 2026-08-16 for the rest)
+Last verified against code: 2026-12-27 (the vcpkg bump to d7d5eee261: both overlays
+re-cut and compared with upstream by `diff -r`, pcre2 dropped)
 
 <!-- doc-citations: external sdk/ include/boost/ libs/locale/ -->
 <!-- `sdk/...` in this document is opentelemetry-cpp's own tree, named so a
@@ -118,7 +114,7 @@ observed failure, so it was left alone rather than patched speculatively.
 
 ## qtbase
 
-Copied verbatim from vcpkg `93ad765c7b` (qtbase 6.11.3) plus a
+Copied verbatim from vcpkg `d7d5eee261` (qtbase 6.12.1) plus a
 two-line addition
 to `cmake/qt_install_submodule.cmake` — no patch file, because the changed file
 belongs to the port rather than to the upstream source. Same rule as above:
@@ -160,18 +156,16 @@ port directory and does not know this file is only copied into
 `QT_NO_XCODE_MIN_VERSION_CHECK` (or otherwise stops the Xcode-version check from
 being fatal) inside `ports/qtbase/cmake/qt_install_submodule.cmake`, not merely
 in `ports/qtbase/portfile.cmake` — the latter has done so for a long time and is
-not what is missing. Absent as of `f3e10653cc` (checked 2026-08-08) and again
-at `a2f9862da6` (checked 2026-11-07, when the overlay was
-re-cut from that commit), and at `93ad765c7b` (checked 2026-11-21, re-cut again; Qt
-6.11.3's
-[QtPublicAppleHelpers.cmake](https://raw.githubusercontent.com/qt/qtbase/v6.11.3/cmake/QtPublicAppleHelpers.cmake)
-still raises the bare `FATAL_ERROR` under `if(NOT QT_NO_XCODE_MIN_VERSION_CHECK)`). Installing
+not what is missing. Still absent at `d7d5eee261` (checked 2026-12-27, when the
+overlay was re-cut from it), and Qt 6.12.1's
+[QtPublicAppleHelpers.cmake](https://raw.githubusercontent.com/qt/qtbase/v6.12.1/cmake/QtPublicAppleHelpers.cmake)
+still raises the bare `FATAL_ERROR` under `if(NOT QT_NO_XCODE_MIN_VERSION_CHECK)`. Installing
 full Xcode on the affected machine also makes it moot, but the overlay is what
 keeps a Command-Line-Tools-only Mac able to build the client from a clean tree.
 
 ## open62541
 
-Copied verbatim from vcpkg `93ad765c7b` (open62541 1.4.22), plus one feature,
+Copied verbatim from vcpkg `d7d5eee261` (open62541 1.5.11), plus one feature,
 `alarms-conditions`, in `vcpkg.json` and `portfile.cmake`. Nothing else differs
 (`diff -r` against the upstream port shows those two files only). Added
 2026-11-15 (backlog 1055), with the user's approval, as a dependency decision.
@@ -188,8 +182,8 @@ client, core and common repositories carry it.
 
 **The root also asks for `openssl`** (2026-11-27), the upstream port's own
 feature, which passes `-DUA_ENABLE_ENCRYPTION=OPENSSL`
-([portfile.cmake at `93ad765c7b`](https://raw.githubusercontent.com/microsoft/vcpkg/93ad765c7b66ab9ce97469ec23a90b15c3a14ee5/ports/open62541/portfile.cmake),
-verified 2026-11-27). The fixture's `--encrypted` mode needs it for its
+([portfile.cmake at `d7d5eee261`](https://raw.githubusercontent.com/microsoft/vcpkg/d7d5eee2611cd25a114e65ac4d148738f206be81/ports/open62541/portfile.cmake),
+verified 2026-12-27). The fixture's `--encrypted` mode needs it for its
 Basic256Sha256 endpoint and to generate its certificate
 (`UA_CreateCertificate`). Nothing in the overlay changed for it. Adding it
 changed the root's open62541 package ABI, so **only a root build tree**
@@ -201,7 +195,7 @@ re-installs open62541 at its next configure; the Designer already asked for
 a real Condition. Without it, a foreign server's events carry no ConditionId,
 and the client's Part 9 Acknowledge could only be tested by handing it a
 target. open62541 refuses A&C without events and the full namespace zero
-([CMakeLists.txt at v1.4.21](https://raw.githubusercontent.com/open62541/open62541/v1.4.21/CMakeLists.txt),
+([CMakeLists.txt at v1.5.11](https://raw.githubusercontent.com/open62541/open62541/v1.5.11/CMakeLists.txt),
 the `FATAL_ERROR` "Unable to enable A&C without UA_ENABLE_SUBSCRIPTIONS_EVENTS
 and full namespace 0"), so the feature also brings `subscriptions-events` and
 `-DUA_NAMESPACE_ZERO=FULL`. Upstream marks A&C EXPERIMENTAL and prints a
@@ -212,9 +206,9 @@ OPC Foundation's `UA-Nodeset`, which open62541 carries as the `deps/ua-nodeset`
 git submodule. The release tarball `vcpkg_from_github` fetches does not include
 it, and open62541's configure then tries `git submodule update` and fails. The
 portfile therefore fetches `OPCFoundation/UA-Nodeset` at
-`d1bb6a22125bd7cd986272b1ee98a18a91d76fff`, the commit v1.4.22 pins
-([GitHub contents API at v1.4.22](https://api.github.com/repos/open62541/open62541/contents/deps/ua-nodeset?ref=v1.4.22),
-verified 2026-11-21; v1.4.21 pinned the same commit), and passes it as `UA_NODESET_DIR`, which is a cache
+`257db9ad98ee7ba4b67d3500b54bfc9d744a36af`, the commit v1.5.11 pins
+([GitHub contents API at v1.5.11](https://api.github.com/repos/open62541/open62541/contents/deps/ua-nodeset?ref=v1.5.11),
+verified 2026-12-27), and passes it as `UA_NODESET_DIR`, which is a cache
 variable in open62541's CMake. **On a version bump, re-read that pin**:
 a different open62541 pins a different nodeset commit, and a mismatched
 nodeset fails the namespace-zero generation rather than reporting itself.
@@ -225,46 +219,20 @@ a root configure.
 
 **Drop this overlay when:** the upstream vcpkg port exposes Alarms & Conditions
 as a feature (with the full namespace zero it requires). Request that feature
-from the root manifest instead, and delete this directory. Absent at
-`a2f9862da6` (checked 2026-11-15) and at `93ad765c7b`
-([portfile.cmake](https://raw.githubusercontent.com/microsoft/vcpkg/93ad765c7b66ab9ce97469ec23a90b15c3a14ee5/ports/open62541/portfile.cmake)),
-checked 2026-11-21. A second way out is
+from the root manifest instead, and delete this directory. Absent at `d7d5eee261`
+([portfile.cmake](https://raw.githubusercontent.com/microsoft/vcpkg/d7d5eee2611cd25a114e65ac4d148738f206be81/ports/open62541/portfile.cmake),
+checked 2026-12-27). A second way out is
 for the fixture to stop needing a real Condition, which would also mean
 dropping the end-to-end acknowledge test.
 
-## pcre2
+## pcre2 — dropped 2026-12-27
 
-Upstream's port at vcpkg `93ad765c7b` (pcre2 10.49, `"port-version": 2`) with
-`portfile.cmake` and `vcpkg.json` taken from
-[microsoft/vcpkg#55218](https://github.com/microsoft/vcpkg/pull/55218) at its
-head `6419fa299c`. That PR was open, not merged, on 2026-11-21. The other four
-files are byte-identical to the upstream port, so `diff -r` against it should
-report those two files only. Added 2026-11-21.
-
-**Why.** For the `jit` feature, which `platform-default-features` turns on, the
-upstream portfile reads the `deps/sljit` gitlink from
-`https://api.github.com/repos/PCRE2Project/pcre2/contents/deps/sljit?ref=pcre2-10.49`,
-without credentials. GitHub-hosted runners share their addresses, so that call
-regularly gets the anonymous rate limit's 403. vcpkg treats a 403 as
-non-transient and fails the port. That failed the first Ubuntu CI run on the
-new pin (scada-client run 44952051169, 2026-11-21): `curl operation failed with
-response code 403`, then `building pcre2:x64-linux failed`. The PR's release
-path downloads the official release tarball, which already includes the sljit
-sources, and checks its SHA512 instead.
-
-**Checked 2026-11-21:**
-- The tarball's SHA512 matches the one in the portfile.
-- The tarball contains `pcre2-10.49/deps/sljit/sljit_src/`.
-- `vcpkg install pcre2[jit]` from this overlay at `93ad765c7b` (arm64-osx)
-  configured with `PCRE2_SUPPORT_JIT=ON` and made no API request.
-
-The PR also rewrites the `--head` path as a shallow git clone. That path is
-carried too, unexercised, because we never build `--head`.
-
-**Drop this overlay when** a vcpkg baseline we upgrade to has a pcre2 port that
-no longer calls `api.github.com`, whether through #55218 or another change.
-Check by grepping that port's `portfile.cmake` for `api.github.com`; the port
-version alone does not prove it.
+Carried from 2026-11-21, because the upstream portfile asked the GitHub
+contents API for the sljit commit and GitHub-hosted runners got a 403.
+[microsoft/vcpkg#55218](https://github.com/microsoft/vcpkg/pull/55218), the
+change the overlay was copied from, merged on 2026-11-23, and `d7d5eee261` carries
+it: its pcre2 (10.50) portfile no longer names `api.github.com` (grepped
+2026-12-27). The overlay and its write-up are in `git log -- ports/pcre2`.
 
 ## boost-locale — dropped 2026-11-21
 

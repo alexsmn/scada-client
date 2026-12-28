@@ -2,15 +2,12 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO open62541/open62541
     REF "v${VERSION}"
-    SHA512 2ef439feaa2bb413902cce4e92fdcf874edacfec1972408c4a3fb30c41aee398957a603e8be763b3627c3cee65e82526fa2f12b384b5c1b0a79f5da9031b8320
+    SHA512 37748cb053a9602ccf1a8d6ff98418bb8c461edd2404db842e12366a2ebbea308b92325871388ef3e6d91a1656a8203ebd83cea6e291d2b8d19004bf96a67e0a
     HEAD_REF master
-    PATCHES
-      android.patch
 )
 
 # disable docs
 vcpkg_replace_string("${SOURCE_PATH}/CMakeLists.txt" "add_subdirectory(doc)" "")
-vcpkg_replace_string("${SOURCE_PATH}/CMakeLists.txt" "include(linting_target)" "")
 
 # do not enable LTO by default
 vcpkg_replace_string("${SOURCE_PATH}/CMakeLists.txt" "set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)" "")
@@ -34,12 +31,12 @@ if("alarms-conditions" IN_LIST FEATURES)
     # The full namespace zero is generated from the OPC Foundation's nodeset,
     # which open62541 carries as the deps/ua-nodeset git submodule -- absent
     # from the release tarball, so its configure would try `git submodule
-    # update` and fail. Fetch the commit v1.4.22 pins (as did v1.4.21) instead.
+    # update` and fail. Fetch the commit v1.5.11 pins instead.
     vcpkg_from_github(
         OUT_SOURCE_PATH UA_NODESET_PATH
         REPO OPCFoundation/UA-Nodeset
-        REF d1bb6a22125bd7cd986272b1ee98a18a91d76fff
-        SHA512 4dc3dbe434d686874600776ac690cd026e903ee6e79d54b9f662642457327cc24eaf15668485aacf606896278e93d01df36b833385847d2ef1ab895a19f3b32c
+        REF 257db9ad98ee7ba4b67d3500b54bfc9d744a36af
+        SHA512 b9eaa84e6e6a75ce2737063e0f55d468b6a7b3dcac6971167adb61bf05d685473c0646793f8d861918cd3f9add4f0335e101d1773019c7776dedaac8106f6896
         HEAD_REF latest
     )
     list(APPEND FEATURE_OPTIONS
@@ -76,7 +73,6 @@ vcpkg_cmake_configure(
         ${FEATURE_OPTIONS}
         ${OPEN62541_ENCRYPTION_OPTIONS}
         ${OPEN62541_MULTITHREADING_OPTIONS}
-        "-DOPEN62541_VERSION=v${VERSION}"
         -DUA_ENABLE_DEBUG_SANITIZER=OFF
         -DUA_MSVC_FORCE_STATIC_CRT=OFF
         -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON
