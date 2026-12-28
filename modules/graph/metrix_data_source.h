@@ -11,6 +11,11 @@
 
 #include <memory>
 
+// When the outage that `data_value`, an offline value, tells of was noticed.
+// Its source timestamp is that of the last reading, which was in effect until
+// then: a device may send a value only when it changes.
+scada::Time GetOutageStart(const scada::DataValue& data_value);
+
 class MetrixDataSource : public GraphDataSource {
  public:
   // The executor every coroutine this source spawns runs on. It must be the

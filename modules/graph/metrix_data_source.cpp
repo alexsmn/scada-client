@@ -27,6 +27,10 @@ scada::Time GetLatestTimestamp(const TimedDataSpec& spec) {
 
 }  // namespace
 
+scada::Time GetOutageStart(const scada::DataValue& data_value) {
+  return std::max(data_value.source_timestamp, data_value.server_timestamp);
+}
+
 // MetrixPointEnum
 
 class MetrixPointEnum : public PointEnumerator {
@@ -59,6 +63,16 @@ class MetrixPointEnum : public PointEnumerator {
   bool enum_include_right_bound_;
   bool enum_current_passed_;
 
+  // Fills `point` from `data_value`. An offline value gives two points: the
+  // last reading, and `gap_start_`, up to which the reading was in effect.
+  // `next` is the time of the value after it, if any.
+  void SetPoint(const scada::DataValue& data_value,
+                scada::Time next,
+                GraphPoint& point);
+
+  // Where the gap after the point just returned begins.
+  std::optional<GraphPoint> gap_start_;
+
   // Time of last returned value. Supposed for detection if current value is
   // duplicate of last historical value.
   scada::Time last_value_time_;
@@ -70,6 +84,7 @@ bool MetrixPointEnum::Reset(double x_from,
                             bool include_right_bound) {
   count_ = 0;
   last_value_time_ = scada::Time();
+  gap_start_.reset();
   enum_right_bound_ = x_to;
   enum_include_right_bound_ = include_right_bound;
   enum_current_passed_ = false;
@@ -100,6 +115,29 @@ bool MetrixPointEnum::Reset(double x_from,
   return true;
 }
 
+void MetrixPointEnum::SetPoint(const scada::DataValue& data_value,
+                               scada::Time next,
+                               GraphPoint& point) {
+  const scada::Qualifier qualifier = data_value.qualifier;
+  point.x =
+      scada::base::EncodeDoubleT(data_value.source_timestamp) + shift_seconds_;
+  point.y = data_value.value.get_or(0.0);
+  point.good =
+      !qualifier.bad() && !qualifier.stale() && !qualifier.misconfigured();
+  point.gap = false;
+  if (!qualifier.offline())
+    return;
+
+  const scada::Time gap_start = GetOutageStart(data_value);
+  if (gap_start <= data_value.source_timestamp) {
+    point.gap = true;
+  } else if (gap_start < next) {
+    gap_start_ = point;
+    gap_start_->x = scada::base::EncodeDoubleT(gap_start) + shift_seconds_;
+    gap_start_->gap = true;
+  }
+}
+
 size_t MetrixPointEnum::GetCount() const {
   return count_;
 }
@@ -109,13 +147,17 @@ bool MetrixPointEnum::EnumNext(GraphPoint& point) {
     return false;
 
   const auto& values = timed_data_.values();
-  if (current_position_ != last_position_) {
+  if (gap_start_) {
+    point = *gap_start_;
+    gap_start_.reset();
+
+  } else if (current_position_ != last_position_) {
     const auto& data_value = values[current_position_];
-    // TODO: Duplicate code block.
-    point.x = scada::base::EncodeDoubleT(data_value.source_timestamp) +
-              shift_seconds_;
-    point.y = data_value.value.get_or(0.0);
-    point.good = data_value.qualifier.good();
+    SetPoint(data_value,
+             current_position_ + 1 < values.size()
+                 ? values[current_position_ + 1].source_timestamp
+                 : scada::kMaxTime,
+             point);
     last_value_time_ = data_value.source_timestamp;
     ++current_position_;
 
@@ -126,10 +168,7 @@ bool MetrixPointEnum::EnumNext(GraphPoint& point) {
     if (last_value_time_ >= current.source_timestamp)
       return false;
 
-    // TODO: Duplicate code block.
-    point.x = scada::base::EncodeDoubleT(current.source_timestamp);
-    point.y = current.value.get_or(0.0);
-    point.good = current.qualifier.good();
+    SetPoint(current, scada::kMaxTime, point);
 
   } else
     return false;

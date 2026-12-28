@@ -291,6 +291,9 @@ QString MetrixGraph::Legend::ValueAtCursorText(
       data_source.timed_data().GetValueAt(cursor_time);
   if (!value)
     return EmptyCell();
+  // Within a gap of the line nothing was read.
+  if (value->qualifier.offline() && cursor_time > GetOutageStart(*value))
+    return EmptyCell();
   return FormatDataValue(data_source, *value);
 }
 
