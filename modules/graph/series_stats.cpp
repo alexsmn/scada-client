@@ -12,7 +12,8 @@ SeriesStats ComputeSeriesStats(std::span<const scada::DataValue> values,
     // Inclusive range so a cursor pinned to an endpoint sample still counts it.
     if (sample.source_timestamp < from || sample.source_timestamp > to)
       continue;
-    if (!sample.qualifier.good())
+    // A doubtful sample repeats an earlier value or is no value at all.
+    if (sample.qualifier.general_bad())
       continue;
 
     // Reject non-numeric values (strings, node ids, null); numeric integer

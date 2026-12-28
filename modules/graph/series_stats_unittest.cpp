@@ -1,5 +1,5 @@
-#include "base/time/time_wire_codec.h"
 #include "graph/series_stats.h"
+#include "base/time/time_wire_codec.h"
 
 #include "scada/qualifier.h"
 #include "scada/variant.h"
@@ -77,6 +77,14 @@ TEST(ComputeSeriesStatsTest, ExcludesBadQualitySamples) {
   EXPECT_DOUBLE_EQ(stats.min, 10.0);
   EXPECT_DOUBLE_EQ(stats.max, 20.0);
   EXPECT_DOUBLE_EQ(stats.average, 15.0);
+}
+
+TEST(ComputeSeriesStatsTest, ExcludesOfflineAndStaleSamples) {
+  std::vector<scada::DataValue> values{Good(10.0, 1), Good(50.0, 2),
+                                       Good(90.0, 3)};
+  values[1].qualifier = scada::Qualifier::OFFLINE;
+  values[2].qualifier = scada::Qualifier::STALE;
+  EXPECT_EQ(ComputeSeriesStats(values, At(0), At(100)).count, 1u);
 }
 
 TEST(ComputeSeriesStatsTest, AllBadInRangeIsInvalid) {
