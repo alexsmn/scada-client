@@ -1041,7 +1041,9 @@ TEST_F(ForeignDisplayE2eTest,
   GuiClient client{workdir_ / "client", data_dir, host, /*user=*/"root",
                    TierCertificate()};
   // The session is to the proxy's port, and its NamespaceArray is ours.
-  ExpectTheDisplayMenuShowsTheValue(client, binding, host + "\tscada");
+  // Only a third-party server is behind this proxy, so to the client it is a
+  // foreign server too (scada::model::ClassifyServer).
+  ExpectTheDisplayMenuShowsTheValue(client, binding, host + "\tforeign");
   if (HasFailure())
     proxy->PreserveWorkspace();
   proxy->Terminate();
@@ -1595,9 +1597,10 @@ TEST_F(ForeignDisplayE2eTest, TheClientOnOurServerShowsAnotherServersValueToo) {
            "\nclient log tail:\n" + client.LogTail(6000);
   };
   ASSERT_FALSE(report.empty()) << context();
-  // Signed in to our Server: the proxy's port, a SCADA NamespaceArray.
+  // Signed in to our Server: the proxy's port. It counts as foreign, since only
+  // a third-party server is behind it (scada::model::ClassifyServer).
   EXPECT_THAT(ReportValues(report, "session"),
-              testing::ElementsAre(host + "\tscada"))
+              testing::ElementsAre(host + "\tforeign"))
       << context();
   std::map<std::string, double> values;
   for (const std::string& line : ReportValues(report, "reading")) {
