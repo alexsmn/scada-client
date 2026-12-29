@@ -112,8 +112,9 @@ struct DiagnosticDescriptor {
   std::string_view label;        // English label, translated at render time.
 };
 
-const std::array<DiagnosticDescriptor, 6>& CounterDescriptors() {
-  static const std::array<DiagnosticDescriptor, 6> descriptors{{
+// A counter that the device's type does not have gets no row.
+const std::array<DiagnosticDescriptor, 7>& CounterDescriptors() {
+  static const std::array<DiagnosticDescriptor, 7> descriptors{{
       {scada::devices::id::DeviceType_MessagesIn, "MessagesIn", "Messages RX"},
       {scada::devices::id::DeviceType_MessagesOut, "MessagesOut",
        "Messages TX"},
@@ -123,6 +124,8 @@ const std::array<DiagnosticDescriptor, 6>& CounterDescriptors() {
        "Interrogations"},
       {scada::devices::id::DeviceType_SyncClockCount, "SyncClockCount",
        "Clock syncs"},
+      {scada::devices::id::ModbusDeviceType_PollOverrunCount,
+       "PollOverrunCount", "Polls over period"},
   }};
   return descriptors;
 }

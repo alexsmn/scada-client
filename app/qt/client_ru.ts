@@ -1694,6 +1694,10 @@
         <translation>Синхронизаций часов</translation>
     </message>
     <message>
+        <source>Polls over period</source>
+        <translation>Опросов дольше периода</translation>
+    </message>
+    <message>
         <source>Opens the Control dialog.</source>
         <translation>Открывает окно управления.</translation>
     </message>
