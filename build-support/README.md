@@ -228,7 +228,12 @@ and the cache here compresses 9.3 times (`ccache --show-compression`,
 2026-12-27): the 20 GB cache would hold a ninth of what it holds now, to save at
 most the 0.3 GB of object files in a tier's tree.
 
-Old trees are collected by `tools/build/prune_build_trees.py`.
+Every change under `ports/` or in a product's library list makes a new key, and
+the first build of a key unpacks its libraries in full: on 2026-12-28 the store
+held 21 trees of 94 GB, 76 GB of it shared with nothing.
+`tools/build/prune_build_trees.py` collects trees unused for 30 days; with
+`--by-space`, those unused for 3 days and the longest unused above 40 GB. A
+build that started from a deleted tree has its own clone and is not affected.
 
 ## Presets
 
