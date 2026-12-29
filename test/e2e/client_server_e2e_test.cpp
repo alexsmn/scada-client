@@ -2130,9 +2130,9 @@ TEST_P(ClientServerE2eTest, OperatorUseCases_OpenRegisteredSurfaces) {
 
 TEST_P(ClientServerE2eTest, ProfileSave_PersistsPagesOnServer) {
   // Under SingleTier the profile lands in the one tier's own config DB. Under
-  // Cluster the save is a Call on the user's node, which the proxy routes to
-  // the configuration owner by its UserType namespace claim, so it lands in
-  // scada-config's DB (ServerConfigDatabasePath) -- the topology a
+  // Cluster the save is a Call on the user's node, which the proxy answers
+  // itself and stores through its link to the configuration owner, so it lands
+  // in scada-config's DB (ServerConfigDatabasePath) -- the topology a
   // scada-setup site has. This skipped Cluster from 2026-09-12 as "pending a
   // server-tier gap (remote-config write routing)"; backlog 878 ran it.
   if (UsesExternalServer())
