@@ -3618,12 +3618,55 @@
       "tag": "manual-diagram",
       "referenced_from": [],
       "notes": "English twin of hosted-deployment.svg, referenced from en/index.md and en/server.md. Rendered from docs/diagrams/hosted-deployment-en.puml."
+    },
+    {
+      "file": "web-client-workspace.png",
+      "tag": "manual-browser",
+      "referenced_from": [
+        "client/web.md"
+      ],
+      "notes": "The browser client on its demo data, the whole window: object tree, graph over a table, inspector and events; Russian. Rendered by that client's own screenshot generator, not by this one."
+    },
+    {
+      "file": "web-client-workspace-en.png",
+      "tag": "manual-browser",
+      "referenced_from": [],
+      "notes": "The browser client on its demo data, the whole window: object tree, graph over a table, inspector and events; English. Rendered by that client's own screenshot generator, not by this one."
+    },
+    {
+      "file": "web-client-display.png",
+      "tag": "manual-browser",
+      "referenced_from": [
+        "client/web.md"
+      ],
+      "notes": "The browser client on its demo data, a substation display with live values; Russian. Rendered by that client's own screenshot generator, not by this one."
+    },
+    {
+      "file": "web-client-display-en.png",
+      "tag": "manual-browser",
+      "referenced_from": [],
+      "notes": "The browser client on its demo data, a substation display with live values; English. Rendered by that client's own screenshot generator, not by this one."
+    },
+    {
+      "file": "web-client-events.png",
+      "tag": "manual-browser",
+      "referenced_from": [
+        "client/web.md"
+      ],
+      "notes": "The browser client on its demo data, the event journal; Russian. Rendered by that client's own screenshot generator, not by this one."
+    },
+    {
+      "file": "web-client-events-en.png",
+      "tag": "manual-browser",
+      "referenced_from": [],
+      "notes": "The browser client on its demo data, the event journal; English. Rendered by that client's own screenshot generator, not by this one."
     }
   ],
   "counts": {
     "auto-dialog": 48,
     "auto-menu": 22,
     "auto-view": 118,
+    "manual-browser": 6,
     "manual-designer": 40,
     "manual-diagram": 5,
     "manual-modus": 3,
