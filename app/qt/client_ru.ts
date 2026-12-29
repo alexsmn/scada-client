@@ -2513,6 +2513,14 @@
         <translation>Отправка проверочного письма</translation>
     </message>
     <message>
+        <source>Changing the alarm SMS</source>
+        <translation>Изменение SMS о тревогах</translation>
+    </message>
+    <message>
+        <source>Sending a test SMS</source>
+        <translation>Отправка проверочной SMS</translation>
+    </message>
+    <message>
         <source>Length</source>
         <translation>Длина</translation>
     </message>

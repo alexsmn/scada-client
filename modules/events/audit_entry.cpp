@@ -34,6 +34,8 @@ constexpr std::array<std::pair<std::u16string_view, std::string_view>, 11>
         {u"RemoveIdentity", "Removing from a role"},
         {u"SetAlarmEmail", "Changing the alarm letters"},
         {u"SendTestEmail", "Sending a test letter"},
+        {u"SetAlarmSms", "Changing the alarm SMS"},
+        {u"SendTestSms", "Sending a test SMS"},
     }};
 
 // What MakeMethodAuditEvent puts between the call and a bad status.
