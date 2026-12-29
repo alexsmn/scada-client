@@ -29,7 +29,7 @@ namespace {
 // The display document to render, resolved from the manifest's `display.path`
 // (relative to the fixture directory, next to screenshot_data.json).
 std::filesystem::path FixturePath(const boost::json::value& json) {
-  std::string rel = "fixtures/substation.vds";
+  std::string rel = "fixtures/north-substation.vds";
   if (const auto* display = json.as_object().if_contains("display")) {
     if (const auto* path = display->as_object().if_contains("path"))
       rel = std::string(path->as_string());

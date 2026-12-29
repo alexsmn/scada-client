@@ -135,7 +135,6 @@
   "Разрыв связи с сервером 10.0.1.166": "Connection to server 10.0.1.166 lost",
   "sectionSubtab:Уставки": "sectionSubtab:Limits",
   "sectionSubtab:Каналы": "sectionSubtab:Channels",
-  "fixtures/substation.vds": "fixtures/substation-en.vds",
   "ПС Северная / Выключатель Q1": "North substation / Breaker Q1",
   "ПС Северная / Трансформатор Т1": "North substation / Transformer T1",
   "ПС Северная / Фидер 10 кВ №4": "North substation / 10 kV feeder No. 4",

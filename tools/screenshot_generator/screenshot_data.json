@@ -40,9 +40,9 @@
     "АСУ"
   ],
   "_filesystem_comment": "The file store the Files view (FileSystemView) lists: instance nodes under the FileSystem folder (SCADA.304), directories typed FileDirectoryType (SCADA.305) and files typed FileType (SCADA.306). Ids follow what the server's MakeNodeId produces — a string id in the FILESYSTEM_FILE namespace holding the URL-escaped path, hence the %2F in a nested entry. Without these the view renders nothing at all, which is how files.png shipped. The floor below counts one fewer row than the store holds entries did until 2026-08-29, when the Explorer trees stopped drawing a row for their root: the count starts at the view's root index, so the root row is no longer among the rows counted.",
-  "_display_comment": "VDS/SDE fixture for the reshelled substation display (CaptureDisplay), relative to this file.",
+  "_display_comment": "VDS/SDE fixture for the reshelled substation display (CaptureDisplay), relative to this file: the example North Substation, whose names, values and data sources are invented and English in every language. fixtures/substation.vds stays for the tests that open it.",
   "display": {
-    "path": "fixtures/substation.vds"
+    "path": "fixtures/north-substation.vds"
   },
   "nodes": [
     {
