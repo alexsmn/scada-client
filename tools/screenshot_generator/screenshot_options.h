@@ -19,6 +19,9 @@ struct ScreenshotOptions {
   // default), "light" or "hc". Every capture renders under one — there is no
   // un-themed appearance (see docs/client/ux/ and client/CLAUDE.md).
   std::string theme = "dark";
+  // Language of the interface and the fixture's data: "ru" (the default) or
+  // "en". An English run renders `<name>-en.png` for the English manual.
+  std::string language = "ru";
 };
 
 // Parses `args` (the command line without argv[0]) into an options struct.
@@ -39,3 +42,8 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args);
 void InitScreenshotOptions();
 const ScreenshotOptions& GetScreenshotOptions();
 bool ShouldCaptureScreenshot(std::string_view filename);
+
+// Makes this run render `filenames` only, as `--only` would. For a run whose
+// share of the gallery comes from the image manifest, which this file does not
+// read.
+void LimitScreenshotsTo(std::unordered_set<std::string> filenames);

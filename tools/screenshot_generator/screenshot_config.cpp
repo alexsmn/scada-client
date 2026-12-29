@@ -1,6 +1,7 @@
 #include "screenshot_config.h"
 
 #include "base/boost_json_file.h"
+#include "fixture_translation.h"
 #include "model/node_id_util.h"
 #include "screenshot_options.h"
 
@@ -35,8 +36,12 @@ std::filesystem::path GetImageManifestPath() {
   return {};
 }
 
+// The captures this run owes the manifest, by the name their spec carries. An
+// English run owes only the rows that declare `"language": "en"`, and their
+// `-en` is what `OutputPathFor` adds, so it is taken off here.
 std::unordered_set<std::string> GetManagedImageFilenames() {
   std::unordered_set<std::string> filenames;
+  const std::string& run_language = GetScreenshotOptions().language;
 
   const auto manifest_path = GetImageManifestPath();
   if (manifest_path.empty())
@@ -58,7 +63,21 @@ std::unordered_set<std::string> GetManagedImageFilenames() {
       if (!tag_value.starts_with("auto-"))
         continue;
 
-      filenames.emplace(std::string(file->as_string()));
+      const auto* language = object.if_contains("language");
+      const std::string_view row_language =
+          language ? std::string_view{language->as_string()} : "ru";
+      if (row_language != run_language)
+        continue;
+
+      std::string filename{file->as_string()};
+      if (language) {
+        const std::string suffix = "-" + run_language + ".png";
+        if (!filename.ends_with(suffix))
+          continue;
+        filename.replace(filename.size() - suffix.size(), suffix.size(),
+                         ".png");
+      }
+      filenames.emplace(std::move(filename));
     }
   }
 
@@ -93,7 +112,22 @@ void ScreenshotConfig::Load(const std::filesystem::path& path) {
   auto opt = ReadBoostJsonFromFile(path);
   ASSERT_TRUE(opt.has_value()) << "Failed to read " << path.string();
   json = std::move(*opt);
+  if (const std::string& language = GetScreenshotOptions().language;
+      language != "ru") {
+    const std::filesystem::path table =
+        path.parent_path() / ("screenshot_data." + language + ".json");
+    ASSERT_TRUE(
+        scada::screenshot_generator::GetFixtureTranslation().Load(table))
+        << "Failed to read the fixture's translation " << table.string();
+    scada::screenshot_generator::GetFixtureTranslation().TranslateJson(json);
+  }
   const auto managed_images = GetManagedImageFilenames();
+  // The captures named in C++ rather than in the fixture ask only about
+  // `--only`, so an English run states its share of the gallery there.
+  if (GetScreenshotOptions().language != "ru" &&
+      GetScreenshotOptions().only_filenames.empty()) {
+    LimitScreenshotsTo(managed_images);
+  }
 
   if (const auto* node_id =
           json.as_object().if_contains("dialog_analog_node_id")) {

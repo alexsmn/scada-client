@@ -76,6 +76,15 @@ TEST(ScreenshotOptionsTest, StillParsesEveryKnownOption) {
             (std::unordered_set<std::string>{"a.png", "b.png"}));
 }
 
+TEST(ScreenshotOptionsTest, RendersRussianUnlessToldOtherwise) {
+  EXPECT_EQ(Parse({"--out=/tmp/x"}).language, "ru");
+  EXPECT_EQ(Parse({"--out=/tmp/x", "--lang=en"}).language, "en");
+}
+
+TEST(ScreenshotOptionsTest, RejectsALanguageWithoutAFixture) {
+  EXPECT_THROW(Parse({"--out=/tmp/x", "--lang=de"}), std::runtime_error);
+}
+
 TEST(ScreenshotOptionsTest, StillRequiresAnOutputDirectory) {
   EXPECT_THROW(Parse({"--theme=dark"}), std::exception);
 }

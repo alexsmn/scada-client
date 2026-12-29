@@ -10,6 +10,7 @@
 
 #include "dialog_kinds.h"
 
+#include "fixture_translation.h"
 #include "null_task_manager.h"
 #include "screenshot_config.h"
 #include "screenshot_wait.h"
@@ -221,11 +222,11 @@ bool CaptureEventStatisticsDialog(const DialogCaptureContext& context) {
                          .pending = i < pending});
     }
   };
-  add(breaker, u"ПС Северная / Выключатель Q1", 900, 3, 1);
-  add(breaker, u"ПС Северная / Выключатель Q1", 1, 9, 0);
-  add(transformer, u"ПС Северная / Трансформатор Т1", 700, 5, 2);
-  add(transformer, u"ПС Северная / Трансформатор Т1", 1, 2, 0);
-  add(feeder, u"ПС Северная / Фидер 10 кВ №4", 1, 6, 0);
+  add(breaker, FixtureText(u"ПС Северная / Выключатель Q1"), 900, 3, 1);
+  add(breaker, FixtureText(u"ПС Северная / Выключатель Q1"), 1, 9, 0);
+  add(transformer, FixtureText(u"ПС Северная / Трансформатор Т1"), 700, 5, 2);
+  add(transformer, FixtureText(u"ПС Северная / Трансформатор Т1"), 1, 2, 0);
+  add(feeder, FixtureText(u"ПС Северная / Фидер 10 кВ №4"), 1, 6, 0);
 
   // Eagerly shown and self-deleting on close; the generic grab rejects it.
   MakeEventStatisticsDialog(events::ComputeEventStatistics(samples),

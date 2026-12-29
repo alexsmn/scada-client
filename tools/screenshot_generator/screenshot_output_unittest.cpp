@@ -52,4 +52,15 @@ TEST(ScreenshotOutputTest, AnEmptyThemeIsTheDefault) {
   EXPECT_EQ(ThemedOutputPath(kDir, "devices.png", ""), kDir / "devices.png");
 }
 
+// The English figure is a sibling of the Russian one, and its theme still comes
+// last: `-light` is what the provenance check takes a light render from.
+TEST(ScreenshotOutputTest, AnotherLanguageRendersBesideItBeforeTheTheme) {
+  EXPECT_EQ(ThemedOutputPath(kDir, "devices.png", "dark", "ru"),
+            kDir / "devices.png");
+  EXPECT_EQ(ThemedOutputPath(kDir, "devices.png", "dark", "en"),
+            kDir / "devices-en.png");
+  EXPECT_EQ(ThemedOutputPath(kDir, "devices.png", "light", "en"),
+            kDir / "devices-en-light.png");
+}
+
 }  // namespace

@@ -35,6 +35,21 @@
       }
     },
     {
+      "file": "favorites-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "favorites.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "b71991569a39a820bc30a06a3e18d7076fc7f7f41831c02168b3dcd6e9646f64",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "MODBUS_func.png",
       "tag": "manual-diagram",
       "referenced_from": [
@@ -76,6 +91,21 @@
       }
     },
     {
+      "file": "client-login-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "client-login.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "05b1361f2e2e7cb248f903be98ffbebebf998d7dd0846939a631a73bd685b079",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "workbench-login.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -109,6 +139,21 @@
       }
     },
     {
+      "file": "workbench-login-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "workbench-login.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "c8b7ef9af0fdd0d9277c7fe0109c2a1808989e66bd7f41282d12df1da0fc3590",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "command-palette.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -139,6 +184,21 @@
         "dirty": true,
         "sha256": "9da35f6310db2953f5b4941f0c6cbb828a58261dfed27742804acb18a03f3e18",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "command-palette-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "command-palette.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "5cb58e98b98cae28431e6ac6480657712b45eaf465e78080ca05c79c95cd19e0",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -176,6 +236,21 @@
       }
     },
     {
+      "file": "about-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "about.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "f73b9e2980c4884f276f24aabe45f2317276aeed26d70dfe4864d8b45b382b59",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "event-statistics.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -207,6 +282,21 @@
         "dirty": false,
         "sha256": "92249b3e3ff4a5591acfd107b2c70e9106ebe100917328b006242f7393236418",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "event-statistics-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "event-statistics.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "1fb0e6d125e26831cae73ba18e52317f63a7fd09220bf8332721a8aa9a0f9832",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -244,6 +334,21 @@
       }
     },
     {
+      "file": "change-password-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "change-password.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "5b5db8ad82a4e01380fdafe818f8400651debe84c1743cd08153c0b78e1e635a",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "time-range.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -275,6 +380,21 @@
         "dirty": false,
         "sha256": "f97358e15277b04dad018d86e4cbc2a95944e0acbbd317e2fcaae439dd4f9a2d",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "time-range-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "time-range.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "bc3065b0d29b98082d3b740468711dd649711ec39f9e203adbc721dae82d1353",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -344,6 +464,21 @@
       }
     },
     {
+      "file": "message-box-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "message-box.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "f1019b49360f8a9e1acf8626fec891fc6081352fe31ebb53aa1293f2b3550875",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "client-retransmission.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -375,6 +510,21 @@
         "dirty": false,
         "sha256": "dd099218495ba74d12e573097a34ebd0222bc64e3728438c89bbfe76b7224fec",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "client-retransmission-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "client-retransmission.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "981eae64f93769e409e1831b0eac8f452667d33a112282f5fde5ebb59811e49b",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -423,6 +573,21 @@
       }
     },
     {
+      "file": "workbench-activity-rail-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "workbench-activity-rail.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "718e7e7dceb444c0439375ea1532bef8aec3667af2eb27a6f0fec5157c4a9b23",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "settings.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -454,6 +619,21 @@
         "last_rendered": "3792b635f"
       },
       "parity_key": "settings"
+    },
+    {
+      "file": "settings-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "settings.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "a13d9103c9a1a758e099d1de9036bfe675d013ea18d0229c8b269203405aa150",
+        "last_rendered": "e0b5f0068"
+      }
     },
     {
       "file": "workbench-window.png",
@@ -488,6 +668,21 @@
       }
     },
     {
+      "file": "workbench-window-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "workbench-window.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "92b8bead2e7189b3464e29af888afb4bef1fd71ae988a449ecd997639b36b626",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "workbench-overview.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -516,6 +711,21 @@
         "dirty": true,
         "sha256": "3c6492fbf48ed1ead8678a5e42f214405fc81b3b982bfbc1f0df94313d058a69",
         "last_rendered": "87b71fa32"
+      }
+    },
+    {
+      "file": "workbench-overview-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "workbench-overview.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "76a9ea3d466dc48f66f74d642a236786b046d7d9b2c93cedb324ccecabf7ab6e",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -603,6 +813,21 @@
       }
     },
     {
+      "file": "devices-create-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "devices-create.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "3fea04abde6fceb4c2086c26f17a31c070d38e4d6af804c18032b9c1f3ffe8e4",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "devices-off.png",
       "tag": "obsolete",
       "referenced_from": [],
@@ -671,6 +896,21 @@
       }
     },
     {
+      "file": "substation-display-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "substation-display.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "b87d9e2825a0ce55dafa163a3b44852c3a915dbfd8d2ee384e4b60713ea66baa",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "events-cur.jpg",
       "tag": "obsolete",
       "referenced_from": [],
@@ -725,6 +965,21 @@
       }
     },
     {
+      "file": "graph-cursor-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "graph-cursor.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "79e26ed12f9609015eb8a3f60cbb7f3a9c620baf978e22f421b7fad04ece2fcb",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "series-inspector.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -756,6 +1011,21 @@
         "dirty": false,
         "sha256": "e204649ca7dd9c2ac16c0861ccba1657bf8739e5ba00ba11ae13e32409513d24",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "series-inspector-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "series-inspector.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "5f1eba8db410aa1ded5cd448da88258ab90d8d0773532ff7b4b34f4b75f1c933",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -792,6 +1062,21 @@
       }
     },
     {
+      "file": "inspector-panel-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "inspector-panel.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "86181c1229c6aff80fc8e4f3ea603fdf1559b9af2d96012c75f7f13bd5110d29",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "inspector-faceplate.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -825,6 +1110,21 @@
       }
     },
     {
+      "file": "inspector-faceplate-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "inspector-faceplate.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "70c4f5ea27891d4ca1896b0d15f92dced9960f7808068e58a4c97f0ab43a16f0",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "inspector-event.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -855,6 +1155,21 @@
         "dirty": false,
         "sha256": "a894155365412bacadb1c0c34a39d6ae71f1f6740cc254b5f4aa25f4383f2640",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "inspector-event-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "inspector-event.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "bdb85179f181ee3e95f8bc3be25b40597b68061e511a98008da78bb06cd7ba4c",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -924,6 +1239,21 @@
       }
     },
     {
+      "file": "device-metrics-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "device-metrics.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "e078f6c4444b4a9d67f22f7beb133fe6420a8c8305c126b2525aa2cfa3735e8f",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "device-watch.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -955,6 +1285,21 @@
         "dirty": false,
         "sha256": "12d5efbff4c6672b62167d895612089afb797d9e603844b093cfe3d3d899dec6",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "device-watch-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "device-watch.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "1cfc3b776afbb094b33cf342ded8d9a3098be30194a2ea971e7423918e22d140",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -992,6 +1337,21 @@
       }
     },
     {
+      "file": "administration-explorer-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "administration-explorer.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "58ef78dd2e434790720b9dba6d205fe2692abbe7e80771da0a3b7f54370cae2a",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "roles.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1023,6 +1383,21 @@
         "dirty": false,
         "sha256": "68cbdc7bbcdf95496f8e01b46329728811938c611303e5b4206f98f1b2a495d6",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "roles-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "roles.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "2be3ede1f2608fb00e7b49f5fd10f9c4a281a25851870dc384ea4554039371f4",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1060,6 +1435,21 @@
       }
     },
     {
+      "file": "account-roles-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "account-roles.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "708f14006b399fd2393d860e7c595b573cba6b8125ad5fe43a0d8cf557c0c265",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "password-policy.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1091,6 +1481,21 @@
         "dirty": false,
         "sha256": "887ead473f04ca27a2f823d9c18857345a6004b90748b385eb27965085a91a74",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "password-policy-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "password-policy.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "b18210a90fdf3da5262115f773b9c6d30f44035385c1fd6cbcb65b6eb4e7d52e",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1128,6 +1533,21 @@
       }
     },
     {
+      "file": "audit-log-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "audit-log.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "b728e0f52570c0ec96cac5e41451589d3d0f37f157aa78df8c155bf4702b8431",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "users-rbac.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1159,6 +1579,21 @@
         "dirty": false,
         "sha256": "4c37e76731022739eac6f93e2a373e160ff090ffdc5eb70e25292954ab4ba4e7",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "users-rbac-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "users-rbac.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "aea87b2207fd06d942f6f4f43cda3c99c0160877fa60dc29897705efd89a32cb",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1195,6 +1630,21 @@
       }
     },
     {
+      "file": "transmission-rule-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "transmission-rule.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "4d5e10fbf9dec4ba1b9c53319ca7381eeb43de48c0ee6723792a010a77d3dde4",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "bulk-create.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1225,6 +1675,21 @@
         "dirty": false,
         "sha256": "7b204939dd1275af37c72e519cfc63c616af6f25456693a5eef2359678e98806",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "bulk-create-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "bulk-create.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "2612a0c3820d4258be0de465348bc358fa1fedeaa495ed30c1c3b4a12cb47bb5",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1291,6 +1756,21 @@
         "dirty": false,
         "sha256": "1b325bac8014854bc760ee977a2fb2fc53e4bd75f36796579652d2fc7703707c",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "config-address-map-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "config-address-map.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6d104038c624c90276c1317a270ccb578beae265f11eb629ac0cf8c53f0cdd52",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1361,6 +1841,21 @@
       }
     },
     {
+      "file": "hardware-tree-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "hardware-tree.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "66d5e905d4a0cfc6ef052f14af5d39a1f43c52e3aa7e853b141d926df1e838e8",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "object-tree.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1392,6 +1887,21 @@
         "dirty": true,
         "sha256": "5c05aafa7c2db608a92ba6ffa667822480f922051dd72aae12eca231acd5c504",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "object-tree-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "object-tree.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "569dcf26166712ba1f15f2b6ddd805434d0c75a747a720eaa644e5cfae0576e1",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1429,6 +1939,21 @@
       }
     },
     {
+      "file": "admin-simulation-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "admin-simulation.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "badcb793555b5936678734b2b215a9733e570b2d8d357c4cec6fadc9843953ba",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "admin-formats.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1460,6 +1985,21 @@
         "dirty": false,
         "sha256": "d154f46e4c4c246acc531d4426acc876bda7f63fcfad6a1b98056d43c31bed15",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "admin-formats-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "admin-formats.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "b0613af884dd2b8c35dd87f9bedc7c33057c612304aded839beb964b9f6cbb1b",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1497,6 +2037,21 @@
       }
     },
     {
+      "file": "admin-historical-dbs-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "admin-historical-dbs.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6310b1c8089ed8e1fcf48d2fe82d69530304b80695278663fc83c623e0152cc9",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "reports.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1528,6 +2083,21 @@
         "dirty": false,
         "sha256": "e571cb4f3f796c1bafc528d58c1d82e4cdfee8ce14497a1b7a78c77314d3dfc6",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "reports-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "reports.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "5ee64e20ccd40b333147e64c6214f364afe53bb54d370fdbac67e2a72d93938e",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1565,6 +2135,21 @@
       }
     },
     {
+      "file": "report-result-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "report-result.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6863c5e6a264411b815faf883362d1d3930cb5c948cc469914aff55b999fdf97",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "sheet.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1599,6 +2184,21 @@
       }
     },
     {
+      "file": "sheet-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "sheet.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "dc2ad03a3f7009835e7ede386c8262c532d3117e0ce3e7f9eb1d845bef87cdd3",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "devices.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1630,6 +2230,21 @@
         "dirty": false,
         "sha256": "74de3a7e0f05c4bef811e6ef0118152c65dcd5ebdfe6fac75078a30da79bc1e8",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "devices-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "devices.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "fe3389e31c2e184a9968af3e67ca6094f6610c61432dc6629245b8ef30eb9642",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1668,6 +2283,21 @@
       }
     },
     {
+      "file": "files-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "files.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "4d4b18b0c60ee793290d8cac472f3f3a4900a260fdbf72e0605a3f88b32e4d73",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "data.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1699,6 +2329,21 @@
         "dirty": false,
         "sha256": "23e2a2e3d84e8ed090e31755e61a280763bd42415b4fab15dfa721c329ed46e6",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "data-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "data.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "12a07123ada441467d8551a5b6d8ee27d7f077e22c32da1882d4a5ff8cab1698",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1736,6 +2381,21 @@
       }
     },
     {
+      "file": "summary-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "summary.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "d2bbf69eb2d390f859ade4d8570a517220df18528f58bcd3227c09968d9f2adf",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "events.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1767,6 +2427,21 @@
         "dirty": true,
         "sha256": "9fb14a8b6eba362f696f2f47d8cebb5c6cc8cac2a108a8c34ff9bfd562d49bfb",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "events-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "events.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "f4db5e4d4c52cfc384f0c659f36821932cef8e9c7c7242e6f31eb213fcaacb76",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1811,6 +2486,21 @@
       }
     },
     {
+      "file": "events-alarm-surface-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "events-alarm-surface.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "3d9219920d032e3fad36d728b0dbafb3c75b5d003ef76419c6b575cdc48efe98",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "table-workspace.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1841,6 +2531,21 @@
         "dirty": false,
         "sha256": "0c7ec6d15f08c6e6e9aa2429a1215d0e0848078dcbb0918d1699cf5ece13b77f",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "table-workspace-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "table-workspace.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "e73298ed8a66a6be728d0ce7c4605a38ef467054e67fc67aa6a7863710d2fa28",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1878,6 +2583,21 @@
       }
     },
     {
+      "file": "severity-tiles-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "severity-tiles.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "04a1ac72c550daafbbc630d07ee6759841b891c9c4af6e725f2209f72e2ec724",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "command-field.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -1909,6 +2629,21 @@
         "dirty": false,
         "sha256": "9df2074ca4f28e8b794b378e88f73fc2b342191a3d3aa1714053f17bb973315c",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "command-field-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "command-field.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "e23338794d376cc2321eb1baf85555b07b501a55090918fa0e2969529e716335",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -1949,7 +2684,23 @@
       "referenced_from": [
         "dev/devices.md"
       ],
-      "notes": "IEC 60870-5 transport stack diagram."
+      "notes": "IEC 60870-5 transport stack diagram.",
+      "parity_key": "transport"
+    },
+    {
+      "file": "iec-60870-5-transport-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "The IEC 60870 link's Transport window with its Type list open, for the English manual under `--lang en`. The Russian page keeps the hand-made iec-60870-5-transport.png.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "9126cb01808146bca06d3d6e20955e4b31baa95e7c5076b9d1c24431aa127d18",
+        "last_rendered": "e0b5f0068"
+      }
     },
     {
       "file": "iec-61850-model.png",
@@ -1993,6 +2744,21 @@
       }
     },
     {
+      "file": "limits-chart-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "limits-chart.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6e5967fb761bd9520c4e5412395e48563d2d944845eb0eedc77c5536d55359bf",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "limits.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2024,6 +2790,21 @@
         "dirty": false,
         "sha256": "91e39a5685dc36865ac9b1ce3ebbf1fde6f03e407debeadd0ef5998df70cf149",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "limits-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "limits.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "40f83bb4d5cf2ff68f40e966179b45c690acb1ae66e9d98c354dde81af2369a2",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2065,6 +2846,21 @@
       }
     },
     {
+      "file": "menu-copy-object-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-copy-object.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "182b852a69894fb3f1459d6e5d673812124e58ca7b2839ecb6f01d5fe1239636",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "menu-create-object-service.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2095,6 +2891,21 @@
         "dirty": false,
         "sha256": "7c6cc16dcab0ebfe177f1a335e9ef254fc753962cb3cfc2d83ce4cd8a72b0137",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "menu-create-object-service-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-create-object-service.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "098b6531e8303b8e44522a57f026bcb41699be87bf76586e07f28d732da56842",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2136,6 +2947,21 @@
       }
     },
     {
+      "file": "menu-create-object-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-create-object.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "391fb0e3dfa43cb2e472eb1bd8343b78f9d0d55b0bac8e4e0d5d851e0403778c",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "menu-delete-object.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -2164,6 +2990,21 @@
         "dirty": false,
         "sha256": "d7a9f7bb77f2b983aa3f125ec2d9a272b6a374c6f9a0843444b78ae762dd231d",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "menu-delete-object-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-delete-object.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "96c73f5fc2950f45fac0be64f5f8a49dca391401968efd355aac3dde3620bd01",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2209,6 +3050,21 @@
         "dirty": true,
         "sha256": "b1eb5389d6a378bb2b5993b7700db7c4823773c2392469d8f77bfe6de5dc0679",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "menu-excel-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-excel.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6cf29b7ce653f1c3d439957d51f88b0553e15ab271481afc001fde06f2f1477e",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2264,6 +3120,21 @@
       }
     },
     {
+      "file": "menu-parameters-elements-copy-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-parameters-elements-copy.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "ebb6234f5ff8ddad504c155d16589d45938ee13a8cf2afdf434610639b753841",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "menu-parameters-elements.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -2295,6 +3166,21 @@
       }
     },
     {
+      "file": "menu-parameters-elements-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-parameters-elements.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "6a28f877c518875505911b89c20bba58afa311b76a4e93479744c339be006c45",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "menu-parameters.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -2323,6 +3209,21 @@
         "dirty": false,
         "sha256": "039a77d7d3643ef2e683758dbe0aadc118754207ac12233a2dc7184a71c27100",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "menu-parameters-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-parameters.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "87f30c061110a438d65c854c2f73f746b8f4ad6b29948678350b97792ec59456",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2358,6 +3259,21 @@
       }
     },
     {
+      "file": "menu-scheme-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-scheme.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "7c5a9bf7bd4454d6787a0bc9a73c69c4080a14866bae95f9b5b5807719f72ead",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "menu-summary.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -2386,6 +3302,21 @@
         "dirty": false,
         "sha256": "cfaf4aeaa2b76c73e5f3c25108983b2998be11f8864630c0ed2b6ce25f6f06bc",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "menu-summary-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-summary.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "28cfcdc82ef654997cc4f458cd7c2d18aa7b999f57f8c8929d107e0a81c15f94",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2459,6 +3390,21 @@
       }
     },
     {
+      "file": "ti-channel-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-channel.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "4ab32f65296d66425be13920914a1a9001900c17181ab62f529bf72cb1153503",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "ti-delete.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -2487,6 +3433,21 @@
         "dirty": false,
         "sha256": "3bf384ddb63e55f5754e2668adb933c6622b8159be0358822761fbee57feafcc",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "ti-delete-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-delete.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "d51a608a721c89c0e52d2be0642e2f71a935f53129147a33d2ce6e448d7c9836",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2524,6 +3485,21 @@
       }
     },
     {
+      "file": "ti-element-parameters-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-element-parameters.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "208fb1d5c7fa027d93182c5ca997d8ae8f19011b9c80c789803c9c96cdda7756",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "ti-formula.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -2555,6 +3531,21 @@
         "dirty": false,
         "sha256": "599bb581d73adde7bdca7fe63c06023757181feeb3e2cb478c3c5976889b7ff5",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "ti-formula-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-formula.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "11e76f83b384731f33055be7a05374b2cd2ad0082966ebe52b6db4ff07d3e79f",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2625,6 +3616,21 @@
       }
     },
     {
+      "file": "ti-parameters-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-parameters.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "3d8d040bb95e08555610b9a66cff83a8b715370931d645a98c7e93e2e0f8de4b",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "ti-remote-control-confirm.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2690,6 +3696,21 @@
       }
     },
     {
+      "file": "ti-remote-control-disabled-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-remote-control-disabled.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "2b5793ae631079c36c25a7520b81262778b6d456215297cd015c1eb37b905c77",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "ti-remote-control-enabled.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2720,6 +3741,21 @@
         "dirty": false,
         "sha256": "a5f5c3c74f6adf2a29ca0f2bfc7d150637a9d65dfb6050d65ddc0f799e51877a",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "ti-remote-control-enabled-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ti-remote-control-enabled.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "022c6e94e4cd8354f153860ffd53bcbd06ee6418f9d15bb4c7e875485ef82eac",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2754,6 +3790,21 @@
         "dirty": false,
         "sha256": "501588a37c9e7ad00845b656b66e6924f42043ed323e826414c77fc4e580942d",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "ts-channel-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "ts-channel.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "686b2ba6bae971c06cce564fe7825756945a6cdca58a62a0c525c6eb95f5565d",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -2919,6 +3970,21 @@
       }
     },
     {
+      "file": "csv-export-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "csv-export.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "81a3ca0c61714682c1c0f8dd828e3b86eee94decc5864093f5ee1d00c5594214",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "add-favourites.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2953,6 +4019,21 @@
       }
     },
     {
+      "file": "add-favourites-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "add-favourites.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "11ad77996495f6d6a7ecb43be3b8d57811ea0f1d84dba0dbb1ac91de420cf651",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "transport.png",
       "tag": "auto-dialog",
       "theme": "dark",
@@ -2984,6 +4065,21 @@
         "dirty": false,
         "sha256": "1d427afd4c3c362f31553777a7651793c0a84af193d8000165793165667a6b99",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "transport-en.png",
+      "tag": "auto-dialog",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "transport.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "3def08a5f8f95e945bbd65ad59baf98ad585735ab1119104a4ab1ad9888a5644",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -3027,6 +4123,21 @@
       }
     },
     {
+      "file": "users-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "users.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "3bbeb1cdc143bc05317075d828fe5f43de96b6e4f0d811be40c7e8344b33906b",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "debugger.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -3058,6 +4169,21 @@
         "dirty": false,
         "sha256": "ab6d406b16d0631f582fada7ca601d80da79a1f4e955d61b2b77c3d7b65041ec",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "debugger-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "debugger.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "01d5af8309b0c50bc74631e7e68fcd15b8e57cc58dc4b2b7a7c957494874af94",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -3095,6 +4221,21 @@
       }
     },
     {
+      "file": "watch-filter-bar-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "watch-filter-bar.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "965d2d0871520674e4e09ce80f8d3238461ff004847e82cf443ae60e157383e3",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "frame-decode-pane.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -3126,6 +4267,21 @@
         "dirty": false,
         "sha256": "84dc907d3308a74ff5833de5abd63c0e98320538af155e472b7cd01bc61ab36d",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "frame-decode-pane-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "frame-decode-pane.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "008adf2a6fbf50bb4ea37fb62d567e331332b7b34c2262d7b74a921f4b495b31",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -3227,6 +4383,21 @@
       "published": false
     },
     {
+      "file": "portfolio-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "portfolio.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "252832288f6e42f495b4e52a7b3696c72ae61aed852570a1aaf2478882376304",
+        "last_rendered": "e0b5f0068"
+      }
+    },
+    {
       "file": "pages.png",
       "tag": "auto-view",
       "theme": "dark",
@@ -3322,6 +4493,21 @@
         "dirty": false,
         "sha256": "009a02c89e1affd78e4019d3b47e972e52c5b7daa7cc29ddca4a5602a2ae781f",
         "last_rendered": "3792b635f"
+      }
+    },
+    {
+      "file": "breadcrumb-en.png",
+      "tag": "auto-view",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "breadcrumb.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
+      "captured": {
+        "commit": "e0b5f0068",
+        "platform": "macos",
+        "dirty": true,
+        "sha256": "4f8b0ec5ec741590169873210e6c697919750a35236720fc7fcbce34ec3fb440",
+        "last_rendered": "e0b5f0068"
       }
     },
     {
@@ -3663,9 +4849,9 @@
     }
   ],
   "counts": {
-    "auto-dialog": 48,
-    "auto-menu": 22,
-    "auto-view": 118,
+    "auto-dialog": 65,
+    "auto-menu": 33,
+    "auto-view": 169,
     "manual-browser": 6,
     "manual-designer": 40,
     "manual-diagram": 5,
@@ -3674,82 +4860,161 @@
     "obsolete": 22
   },
   "current_generator_owned_subset": [
+    "about-en.png",
     "about.png",
+    "account-roles-en.png",
     "account-roles.png",
+    "add-favourites-en.png",
     "add-favourites.png",
+    "admin-formats-en.png",
     "admin-formats.png",
+    "admin-historical-dbs-en.png",
     "admin-historical-dbs.png",
+    "admin-simulation-en.png",
     "admin-simulation.png",
+    "administration-explorer-en.png",
     "administration-explorer.png",
+    "audit-log-en.png",
     "audit-log.png",
+    "breadcrumb-en.png",
     "breadcrumb.png",
+    "bulk-create-en.png",
     "bulk-create.png",
+    "change-password-en.png",
     "change-password.png",
+    "client-login-en.png",
     "client-login.png",
+    "client-retransmission-en.png",
     "client-retransmission.png",
+    "command-field-en.png",
     "command-field.png",
+    "command-palette-en.png",
     "command-palette.png",
+    "config-address-map-en.png",
     "config-address-map.png",
+    "csv-export-en.png",
     "csv-export.png",
+    "data-en.png",
     "data.png",
+    "debugger-en.png",
     "debugger.png",
+    "device-metrics-en.png",
     "device-metrics.png",
+    "device-watch-en.png",
     "device-watch.png",
+    "devices-create-en.png",
     "devices-create.png",
+    "devices-en.png",
     "devices.png",
+    "event-statistics-en.png",
     "event-statistics.png",
+    "events-alarm-surface-en.png",
     "events-alarm-surface.png",
+    "events-en.png",
     "events.png",
+    "favorites-en.png",
     "favorites.png",
+    "files-en.png",
     "files.png",
+    "frame-decode-pane-en.png",
     "frame-decode-pane.png",
+    "graph-cursor-en.png",
     "graph-cursor.png",
+    "hardware-tree-en.png",
     "hardware-tree.png",
+    "iec-60870-5-transport-en.png",
+    "inspector-event-en.png",
     "inspector-event.png",
+    "inspector-faceplate-en.png",
     "inspector-faceplate.png",
+    "inspector-panel-en.png",
     "inspector-panel.png",
+    "limits-chart-en.png",
     "limits-chart.png",
+    "limits-en.png",
     "limits.png",
+    "menu-copy-object-en.png",
     "menu-copy-object.png",
+    "menu-create-object-en.png",
+    "menu-create-object-service-en.png",
     "menu-create-object-service.png",
     "menu-create-object.png",
+    "menu-delete-object-en.png",
     "menu-delete-object.png",
+    "menu-excel-en.png",
     "menu-excel.png",
+    "menu-parameters-elements-copy-en.png",
+    "menu-parameters-elements-en.png",
     "menu-parameters-elements.png",
+    "menu-parameters-en.png",
     "menu-parameters.png",
+    "menu-scheme-en.png",
     "menu-scheme.png",
+    "menu-summary-en.png",
     "menu-summary.png",
+    "message-box-en.png",
     "message-box.png",
+    "object-tree-en.png",
     "object-tree.png",
+    "password-policy-en.png",
     "password-policy.png",
+    "portfolio-en.png",
     "portfolio.png",
+    "report-result-en.png",
     "report-result.png",
+    "reports-en.png",
     "reports.png",
+    "roles-en.png",
     "roles.png",
+    "series-inspector-en.png",
     "series-inspector.png",
+    "settings-en.png",
     "settings.png",
+    "severity-tiles-en.png",
     "severity-tiles.png",
+    "sheet-en.png",
     "sheet.png",
+    "substation-display-en.png",
     "substation-display.png",
+    "summary-en.png",
     "summary.png",
+    "table-workspace-en.png",
     "table-workspace.png",
+    "ti-channel-en.png",
     "ti-channel.png",
+    "ti-delete-en.png",
     "ti-delete.png",
+    "ti-element-parameters-en.png",
     "ti-element-parameters.png",
+    "ti-formula-en.png",
     "ti-formula.png",
+    "ti-parameters-en.png",
     "ti-parameters.png",
+    "ti-remote-control-disabled-en.png",
     "ti-remote-control-disabled.png",
+    "ti-remote-control-enabled-en.png",
     "ti-remote-control-enabled.png",
+    "time-range-en.png",
     "time-range.png",
+    "transmission-rule-en.png",
     "transmission-rule.png",
+    "transport-en.png",
     "transport.png",
+    "ts-channel-en.png",
     "ts-channel.png",
+    "users-en.png",
+    "users-rbac-en.png",
     "users-rbac.png",
     "users.png",
+    "watch-filter-bar-en.png",
     "watch-filter-bar.png",
+    "workbench-activity-rail-en.png",
     "workbench-activity-rail.png",
+    "workbench-login-en.png",
     "workbench-login.png",
+    "workbench-overview-en.png",
     "workbench-overview.png",
+    "workbench-window-en.png",
     "workbench-window.png"
   ]
 }

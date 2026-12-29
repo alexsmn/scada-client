@@ -202,13 +202,14 @@ TEST_F(ScreenshotGenerator, CaptureSettingsPanel) {
   // through to the host's system locale and the published image read
   // "Язык: English" beside a form of Russian labels.
   bool language_matches_labels = false;
-  const auto russian = QString::fromStdU16String(Translate("Russian"));
+  const auto language = QString::fromStdU16String(Translate(
+      GetScreenshotOptions().language == "en" ? "English" : "Russian"));
   for (const QComboBox* combo : combos) {
-    if (combo->currentText() == russian)
+    if (combo->currentText() == language)
       language_matches_labels = true;
   }
   EXPECT_TRUE(language_matches_labels)
-      << "Language does not read " << russian.toStdString()
+      << "Language does not read " << language.toStdString()
       << " - the capture is showing the host machine's locale, so this image "
          "renders differently depending on who generates it";
 

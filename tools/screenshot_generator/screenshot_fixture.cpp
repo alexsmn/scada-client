@@ -1,10 +1,12 @@
 #include "screenshot_fixture.h"
 #include "common/format.h"
+#include "screenshot_options.h"
 #include "screenshot_style.h"
 
 #include "aui/qt/theme_qt.h"
 #include "base/utf_convert.h"
 #include "favorites/favourites.h"
+#include "fixture_translation.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
 #include "model/node_id_util.h"
@@ -206,7 +208,12 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // The install must happen per-fixture: each TEST_F spins up a fresh
   // QApplication via AppEnvironment, and QTranslator registrations
   // don't survive across QApplication instances.
-  QLocale::setDefault(QLocale{QLocale::Russian, QLocale::Russia});
+  //
+  // An English run (`--lang en`) needs neither catalog: English is what the
+  // sources say.
+  const bool english = GetScreenshotOptions().language == "en";
+  const char* const locale_name = english ? "en_US" : "ru_RU";
+  QLocale::setDefault(QLocale{QString::fromLatin1(locale_name)});
 
   // Record that choice where the client reads it back. `GetSelectedLocaleName`
   // (main_window/main_window_module.cpp) falls back to `QLocale::system()` when
@@ -216,7 +223,7 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // That is how settings-dialog.png shipped reading "Язык: English". Pinning it
   // makes the rendered locale a property of the fixture rather than of the
   // host, which is the same reason the style below is pinned to Fusion.
-  QSettings{}.setValue("LocaleName", "ru_RU");
+  QSettings{}.setValue("LocaleName", QString::fromLatin1(locale_name));
 
   const auto translation_dir =
       QApplication::applicationDirPath() + "/translations";
@@ -233,9 +240,12 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // and `app/qt/CMakeLists.txt`'s staging lookup missed — unlike the
   // `client_ru` outage below, which was Windows-gated, this one shipped mixed
   // -language chrome through the Windows publish channel too.
-  if (qtbase_translator_.load(
-          "qtbase_ru", QLibraryInfo::path(QLibraryInfo::TranslationsPath)) ||
-      qtbase_translator_.load("qtbase_ru", translation_dir)) {
+  if (english) {
+    // Nothing to install.
+  } else if (qtbase_translator_.load(
+                 "qtbase_ru",
+                 QLibraryInfo::path(QLibraryInfo::TranslationsPath)) ||
+             qtbase_translator_.load("qtbase_ru", translation_dir)) {
     QApplication::installTranslator(&qtbase_translator_);
   } else {
     ADD_FAILURE()
@@ -259,7 +269,9 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // that target, so by the time this runs the catalog must be staged — if it is
   // not, the toolchain is broken in a way that silently corrupts every
   // published image.
-  if (translator_.load("client_ru", translation_dir)) {
+  if (english) {
+    // Nothing to install.
+  } else if (translator_.load("client_ru", translation_dir)) {
     QApplication::installTranslator(&translator_);
   } else {
     ADD_FAILURE() << "client_ru.qm not found in "
@@ -281,9 +293,9 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // worst-behaved: the two above at least fail loudly now, while this one had
   // no signal at all until `TranslatedUiTextResolvesToRussian` (task 376).
   InstallCoreUiText();
-  // The gallery is the Russian interface, so its numbers carry the Russian
-  // decimal comma, as the client's InstallDisplayNumberFormat gives it.
-  SetDisplayDecimalSeparator(DecimalSeparatorForLocale("ru_RU"));
+  // Numbers carry the decimal separator of the language, as the client's
+  // InstallDisplayNumberFormat gives it.
+  SetDisplayDecimalSeparator(DecimalSeparatorForLocale(locale_name));
 
   // Pin the capture style (MakeScreenshotStyle): the native macOS style when
   // the generator runs on cocoa — the Mac gallery shows what a Mac operator
@@ -348,6 +360,8 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // The Users grid reads the standard model; project the fixture's accounts
   // onto it so the capture is not an empty grid.
   ProjectFixtureUsersOntoStandardModel(address_space_, FixtureConfig().json);
+  // The type names come from ScadaTestAddressSpace, not from the fixture file.
+  GetFixtureTranslation().TranslateNodes(address_space_);
 
   // Seed history only for nodes that made it into the address space. The
   // fixture's `nodes` array can declare a node its `tree` never parents, and

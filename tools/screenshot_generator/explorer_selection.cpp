@@ -1,5 +1,6 @@
 #include "explorer_selection.h"
 
+#include "fixture_translation.h"
 #include "screenshot_wait.h"
 #include "view_capture.h"
 
@@ -223,8 +224,9 @@ void SelectSignalForInspector(MainWindow& main_window,
   // and it is the signal two of the journal rows are about — so the window
   // shows one story rather than two.
   const std::array<QString, 3> inspected_path = {
-      QStringLiteral("ЭСТРА-ПС"), QStringLiteral("ТИ"),
-      QStringLiteral("Активная мощность")};
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС")),
+      QString::fromStdU16String(FixtureText(u"ТИ")),
+      QString::fromStdU16String(FixtureText(u"Активная мощность"))};
   const QModelIndex inspected =
       FindTreeRowByPath(tree, executor, node_service, inspected_path);
   ASSERT_TRUE(inspected.isValid());

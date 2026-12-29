@@ -68,6 +68,19 @@ class OwedCapturesTest(unittest.TestCase):
             self.owed(manifest(("settings-dialog.png", "auto-dialog")), {}), {}
         )
 
+    def test_an_english_row_is_owed_only_when_its_capture_is(self) -> None:
+        manifest = {"images": [
+            {"file": f, "tag": "auto-view", "theme": "dark", "language": "en"}
+            for f in ("users-en.png", "gone-en.png")]}
+        data = {"screenshots": [{"filename": "users.png"}]}
+        with tempfile.TemporaryDirectory() as empty:
+            owed = check.owed_captures(manifest, data, Path(empty))
+        self.assertEqual(owed, {"auto-view": ["gone-en.png"]})
+        self.assertEqual(
+            [check.appearance_option(manifest, t)
+             for t in check.gallery_themes(manifest)],
+            ["--theme=dark", "--lang=en"])
+
     def test_unmanaged_tags_are_never_owed(self) -> None:
         # A hand-captured image is not the generator's debt: a person takes it.
         self.write_source("")
@@ -233,6 +246,22 @@ class UncheckedCapturesTest(unittest.TestCase):
         self.assertEqual(
             self.unchecked(manifest(("settings-dialog.png", "auto-dialog")), {}, set()),
             {"produced-unchecked": ["settings-dialog.png"]},
+        )
+
+    # The C++ names one file; the light and the English renders of it are rows of
+    # their own, and one that did not appear used to pass without a word.
+    def test_every_appearance_of_a_hardcoded_row_is_produced_unchecked(
+        self,
+    ) -> None:
+        self.write_source('constexpr const char* kFilename = "menu.png";')
+        images = {"images": [
+            {"file": "menu.png", "tag": "auto-menu", "theme": "dark"},
+            {"file": "menu-en.png", "tag": "auto-menu", "theme": "dark",
+             "language": "en"},
+        ]}
+        self.assertEqual(
+            self.unchecked(images, {}, set()),
+            {"produced-unchecked": ["menu-en.png", "menu.png"]},
         )
 
     # An owed row is already reported as owed; repeating it here would say the

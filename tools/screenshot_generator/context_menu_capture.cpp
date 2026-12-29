@@ -25,6 +25,7 @@
 
 #include "capture_writer.h"
 #include "explorer_selection.h"
+#include "fixture_translation.h"
 #include "publish_guard.h"
 #include "screenshot_config.h"
 #include "screenshot_fixture.h"
@@ -73,6 +74,7 @@ namespace {
 
 using scada::screenshot_generator::FindTreeRowByPath;
 using scada::screenshot_generator::FindTreeWidget;
+using scada::screenshot_generator::FixtureText;
 using scada::screenshot_generator::MaterializeExplorerTree;
 using scada::screenshot_generator::PumpEventLoopFor;
 using scada::screenshot_generator::ScreenshotGenerator;
@@ -547,9 +549,10 @@ TEST_F(ScreenshotGenerator, CaptureObjectMenuProperties) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 3> path = {QStringLiteral("ЭСТРА-ПС"),
-                                       QStringLiteral("ТИ"),
-                                       QStringLiteral("Активная мощность")};
+  const std::array<QString, 3> path = {
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС")),
+      QString::fromStdU16String(FixtureText(u"ТИ")),
+      QString::fromStdU16String(FixtureText(u"Активная мощность"))};
   CaptureTreeContextMenu(
       app_, executor_, kFilename, "Struct", path, "Properties", nullptr,
       [](const ContextMenuRender& render) {
@@ -571,9 +574,10 @@ TEST_F(ScreenshotGenerator, CaptureObjectMenuDelete) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 3> path = {QStringLiteral("ЭСТРА-ПС"),
-                                       QStringLiteral("ТИ"),
-                                       QStringLiteral("Активная мощность")};
+  const std::array<QString, 3> path = {
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС")),
+      QString::fromStdU16String(FixtureText(u"ТИ")),
+      QString::fromStdU16String(FixtureText(u"Активная мощность"))};
   CaptureTreeContextMenu(app_, executor_, kFilename, "Struct", path, "Delete",
                          nullptr, [](const ContextMenuRender& render) {
                            EXPECT_FALSE(render.disabled_rows.isEmpty())
@@ -590,9 +594,10 @@ TEST_F(ScreenshotGenerator, CaptureObjectMenuCopy) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 3> path = {QStringLiteral("ЭСТРА-ПС"),
-                                       QStringLiteral("ТИ"),
-                                       QStringLiteral("Активная мощность")};
+  const std::array<QString, 3> path = {
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС")),
+      QString::fromStdU16String(FixtureText(u"ТИ")),
+      QString::fromStdU16String(FixtureText(u"Активная мощность"))};
   CaptureTreeContextMenu(app_, executor_, kFilename, "Struct", path, "Copy",
                          nullptr, [](const ContextMenuRender& render) {
                            EXPECT_TRUE(render.rows.contains(RowTitle("Copy")))
@@ -608,7 +613,8 @@ TEST_F(ScreenshotGenerator, CaptureObjectMenuElementProperties) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 1> path = {QStringLiteral("ЭСТРА-ПС")};
+  const std::array<QString, 1> path = {
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС"))};
   CaptureTreeContextMenu(
       app_, executor_, kFilename, "Struct", path, "Element Properties", nullptr,
       [](const ContextMenuRender& render) {
@@ -628,7 +634,8 @@ TEST_F(ScreenshotGenerator, CaptureObjectMenuCreate) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 1> path = {QStringLiteral("ЭСТРА-ПС")};
+  const std::array<QString, 1> path = {
+      QString::fromStdU16String(FixtureText(u"ЭСТРА-ПС"))};
   CaptureTreeContextMenu(app_, executor_, kFilename, "Struct", path, "Create",
                          "Create", [](const ContextMenuRender& render) {
                            // The submenu IS the subject of this image, so an
@@ -675,8 +682,8 @@ TEST_F(ScreenshotGenerator, CaptureHardwareMenuCreate) {
         // the type nodes' display names, so they are matched as written.
         for (const QString& title :
              {RowTitle("IEC 60870-101 Link"), RowTitle("IEC 60870-104 Link"),
-              QStringLiteral("Устройство МЭК-61850"),
-              QStringLiteral("Направление MODBUS")}) {
+              QString::fromStdU16String(FixtureText(u"Устройство МЭК-61850")),
+              QString::fromStdU16String(FixtureText(u"Направление MODBUS"))}) {
           EXPECT_TRUE(render.submenu_rows.contains(title))
               << "the hardware Create submenu has no " << title.toStdString()
               << " row: "
@@ -693,7 +700,8 @@ TEST_F(ScreenshotGenerator, CaptureGridMenuCopy) {
   if (!ShouldCaptureScreenshot(kFilename))
     GTEST_SKIP() << kFilename << " not requested";
 
-  const std::array<QString, 1> group = {QStringLiteral("ЭНИП-2 + ЭНМВ-1")};
+  const std::array<QString, 1> group = {
+      QString::fromStdU16String(FixtureText(u"ЭНИП-2 + ЭНМВ-1"))};
   CaptureGridContextMenu(
       app_, executor_, kFilename, group, 2, "Copy",
       [](const ContextMenuRender& render) {

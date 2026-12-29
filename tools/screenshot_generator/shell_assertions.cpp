@@ -37,6 +37,7 @@
 #include "scada/standard_node_ids.h"
 #include "scada/status.h"
 #include "scada/variant.h"
+#include "screenshot_options.h"
 #include "screenshot_wait.h"
 #include "services/device_state_notifier.h"
 #include "user_access/role_membership.h"
@@ -283,6 +284,9 @@ TEST_F(ScreenshotGenerator, ContextBarKeepsItsContentOffTheWindowEdge) {
 // tree's sources, and the fallback this guards against is by definition the
 // ASCII source text.
 TEST_F(ScreenshotGenerator, TranslatedUiTextResolvesToRussian) {
+  if (GetScreenshotOptions().language != "ru")
+    GTEST_SKIP() << "--lang " << GetScreenshotOptions().language
+                 << " installs no Russian catalog.";
   const auto is_translated = [](std::u16string_view text) {
     return !text.empty() && std::any_of(text.begin(), text.end(),
                                         [](char16_t c) { return c > 0x7f; });

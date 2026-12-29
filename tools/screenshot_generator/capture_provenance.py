@@ -269,7 +269,10 @@ def theme_pairs(manifest: dict) -> tuple[list[tuple[dict, dict]], list[str]]:
     the mistake that took `devices-create.png` -- a separate capture -- for a
     themed variant of `devices.png` (root CLAUDE.md; `render_gallery.py` pairs
     the same way). Rows that declare no theme are never paired and never
-    orphans: they are the owed captures nothing renders yet.
+    orphans: they are the owed captures nothing renders yet. Neither are rows
+    that declare a `language`: an English capture is a figure of the English
+    manual, rendered in the manual's one appearance, and its Russian original is
+    what the light sibling stands beside.
 
     Returns (pairs, findings). A finding is a themed row with no sibling in the
     other appearance -- the publish-time gap task 785 named: three dialog
@@ -281,7 +284,7 @@ def theme_pairs(manifest: dict) -> tuple[list[tuple[dict, dict]], list[str]]:
     findings = []
     for name, row in sorted(rows.items()):
         theme = row.get("theme")
-        if not theme:
+        if not theme or row.get("language"):
             continue
         if theme == "light":
             base = name.removesuffix("-light.png") + ".png"

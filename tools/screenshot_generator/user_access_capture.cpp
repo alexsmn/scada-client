@@ -1,5 +1,6 @@
 #include "user_access_capture.h"
 
+#include "fixture_translation.h"
 #include "publish_guard.h"
 #include "screenshot_config.h"
 #include "screenshot_wait.h"
@@ -96,7 +97,8 @@ void SaveAccountRolesScreenshot(const ScreenshotSpec& spec,
   // The fixture administrator, as in the users-rbac capture: it holds Operator
   // and ConfigureAdmin, so the dialog shows both a checked and an unchecked
   // state.
-  const std::u16string account = u"Администратор";
+  const std::u16string account =
+      scada::screenshot_generator::FixtureText(u"Администратор");
   const auto roles = scada::screenshot_generator::WaitForAwaitable(
       executor, ReadRoleMemberships(executor, node_service, attribute_service));
   if (!roles) {

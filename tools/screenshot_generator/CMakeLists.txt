@@ -21,6 +21,8 @@ add_executable(client_screenshot_generator
   "crash_trace.h"
   "explorer_selection.cpp"
   "explorer_selection.h"
+  "fixture_translation.cpp"
+  "fixture_translation.h"
   "menu_capture.cpp"
   "settings_panel_capture.cpp"
   "standalone_captures.cpp"
@@ -263,7 +265,8 @@ if(Python3_FOUND)
       "--image-manifest=${CMAKE_CURRENT_SOURCE_DIR}/../../screenshots/image_manifest.json"
       "--out=${CMAKE_CURRENT_BINARY_DIR}/screenshot_check"
   )
-  set_tests_properties(client_screenshot_check PROPERTIES TIMEOUT 300)
+  # Three runs of the generator: dark, light and English.
+  set_tests_properties(client_screenshot_check PROPERTIES TIMEOUT 450)
 
   # The owed-set query the check above reports with — which manifest-managed
   # rows no capture in this generator produces. Its own tests, because the
@@ -420,6 +423,11 @@ add_custom_target(regenerate_client_screenshots
   COMMAND ${SCREENSHOT_CAPTURE_LAUNCHER} $<TARGET_FILE:client_screenshot_generator>
     "--out=${SCREENSHOT_DOCS_DIR}"
     "--image-manifest=${SCREENSHOT_IMAGE_MANIFEST}"
+  # The figures of the English manual: only the rows that declare a language.
+  COMMAND ${SCREENSHOT_CAPTURE_LAUNCHER} $<TARGET_FILE:client_screenshot_generator>
+    "--out=${SCREENSHOT_DOCS_DIR}"
+    "--image-manifest=${SCREENSHOT_IMAGE_MANIFEST}"
+    "--lang=en"
   ${screenshot_provenance_stamp}
   ${screenshot_theme_pairs_report}
   COMMENT "Rendering screenshots into client/screenshots/"

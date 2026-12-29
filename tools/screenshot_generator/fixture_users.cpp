@@ -14,6 +14,7 @@
 #include "address_space/generic_node_factory.h"
 #include "base/utf_convert.h"
 #include "common/node_state.h"
+#include "fixture_translation.h"
 #include "model/node_id_util.h"
 #include "model/security_node_ids.h"
 #include "scada/access_rights.h"
@@ -245,6 +246,7 @@ void ProjectFixtureUsersOntoStandardModel(AddressSpaceImpl& address_space,
               scada::PasswordOptions::kRequiresDigitCharacters))});
   add_policy_property(
       scada::id::UserManagement_PasswordRestrictions, "PasswordRestrictions",
-      scada::Variant{scada::LocalizedText{
-          u"Пароль не должен совпадать с именем пользователя."}});
+      scada::Variant{
+          scada::LocalizedText{scada::screenshot_generator::FixtureText(
+              u"Пароль не должен совпадать с именем пользователя.")}});
 }

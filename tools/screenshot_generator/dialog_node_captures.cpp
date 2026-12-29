@@ -9,6 +9,7 @@
 #include "dialog_kinds.h"
 
 #include "dialog_pump.h"
+#include "fixture_translation.h"
 #include "null_task_manager.h"
 #include "screenshot_config.h"
 
@@ -203,7 +204,7 @@ bool CaptureCreateServiceItemDialog(const DialogCaptureContext& context) {
   // `Online` — so the image documented "mirror the device's components" with a
   // one-row list. Choosing the device here keeps what the image teaches
   // independent of how the fixture's names happen to collate.
-  if (!SelectDeviceInDialogCombo(context.spec, u"КП-01 МЭК-60870"))
+  if (!SelectDeviceInDialogCombo(context.spec, FixtureText(u"КП-01 МЭК-60870")))
     return false;
   if (!ReportIfDialogListEmpty(context.spec))
     return false;

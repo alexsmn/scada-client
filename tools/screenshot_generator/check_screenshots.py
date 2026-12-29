@@ -84,6 +84,11 @@ def duplicate_renders(paths: list[Path]) -> list[list[Path]]:
     return [group for group in by_digest.values() if len(group) > 1]
 
 
+def appearance_names(names: set[str], themes: list[str]) -> set[str]:
+    """`names` as each of the gallery's appearances spells them."""
+    return {themed_name(name, theme) for name in names for theme in themes}
+
+
 def hardcoded_capture_filenames(source_dir: Path) -> set[str]:
     """PNG names written straight into the generator's C++ sources.
 
@@ -160,7 +165,8 @@ def skipped_captures(data: dict, skipped: dict[str, str]) -> dict[str, str]:
 
 
 def themed_name(filename: str, theme: str) -> str:
-    """The gallery filename a spec renders to under `theme`.
+    """The gallery filename a spec renders to under `theme`, or in the language
+    `theme` names (see `gallery_themes`).
 
     The Python twin of `ThemedOutputPath`. Kept deliberately small, and the
     generator's own unit tests are the ones that pin the rule.
@@ -185,12 +191,24 @@ def gallery_themes(manifest: dict) -> list[str]:
     both of those files genuinely exist. It then counts that row as producible
     and stops reporting it as owed, which is the failure that matters: a
     capture nobody renders silently leaves the owed list.
+
+    A row's `language` counts as one more appearance. The English captures are
+    rendered by a run of their own (`--lang en`) and carry its name as their
+    suffix, exactly as a theme's do.
     """
     themes = {GALLERY_DEFAULT_THEME}
     for entry in manifest["images"]:
         if entry["tag"].startswith("auto-") and entry.get("theme"):
             themes.add(entry["theme"])
+        if entry["tag"].startswith("auto-") and entry.get("language"):
+            themes.add(entry["language"])
     return sorted(themes)
+
+
+def appearance_option(manifest: dict, theme: str) -> str:
+    """The generator's option for one of `gallery_themes`."""
+    languages = {e.get("language") for e in manifest["images"]}
+    return f"--lang={theme}" if theme in languages else f"--theme={theme}"
 
 
 def owed_captures(
@@ -253,7 +271,11 @@ def unchecked_captures(
         for key in ("screenshots", "dialogs")
         for spec in data.get(key, [])
     }
-    hardcoded = hardcoded_capture_filenames(source_dir)
+    themes = gallery_themes(manifest)
+    rendered_by_fixture = appearance_names(rendered_by_fixture, themes)
+    hardcoded = appearance_names(
+        hardcoded_capture_filenames(source_dir), themes
+    )
 
     out: dict[str, list[str]] = {}
     for entry in manifest["images"]:
@@ -373,7 +395,7 @@ def main() -> int:
             f"--out={out_dir}",
             f"--image-manifest={args.image_manifest}",
             f"--data={args.data}",
-            f"--theme={theme}",
+            appearance_option(manifest, theme),
             f"--gtest_output=json:{report_path}",
         ]
 
@@ -496,8 +518,8 @@ def main() -> int:
     # standalone panel captures with no spec at all, and three of them were once
     # rendered by nothing, which no dimension check could ever have said. Rows
     # nothing produces are the owed set, reported rather than failed on.
-    hardcoded_names = hardcoded_capture_filenames(
-        Path(__file__).resolve().parent
+    hardcoded_names = appearance_names(
+        hardcoded_capture_filenames(Path(__file__).resolve().parent), themes
     )
     for filename in sorted((managed & hardcoded_names) - checked_names):
         path = out_dir / filename

@@ -2472,6 +2472,13 @@
       "filename": "transport.png",
       "width": 460,
       "height": 170
+    },
+    {
+      "kind": "transport",
+      "filename": "iec-60870-5-transport.png",
+      "width": 460,
+      "height": 290,
+      "expand_combo": "typeComboBox"
     }
   ],
   "_bulk_create_comment": "The bulk-create wizard's template step for bulk-create.png: dev/data-items.md's worked example (five TI «Ток фидера 1» … «Ток фидера 5»), which the figure sits directly under. Here rather than in bulk_create_capture.cpp because client source may not carry Russian literals.",

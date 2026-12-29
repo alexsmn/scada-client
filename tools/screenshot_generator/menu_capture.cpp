@@ -1,6 +1,7 @@
 // Menu-popup captures (the `auto-menu` manifest tag).
 
 #include "capture_writer.h"
+#include "fixture_translation.h"
 #include "publish_guard.h"
 #include "screenshot_config.h"
 #include "screenshot_fixture.h"
@@ -37,11 +38,13 @@
 #include <fstream>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace {
 
 using scada::screenshot_generator::FindTreeWidget;
 using scada::screenshot_generator::FixtureConfig;
+using scada::screenshot_generator::FixtureText;
 using scada::screenshot_generator::ScreenshotGenerator;
 using scada::screenshot_generator::ShowMainWindowForMenuCapture;
 using scada::screenshot_generator::WaitForAwaitable;
@@ -219,14 +222,13 @@ namespace {
 
 // Writes an empty .xsde file per stem into the public folder, and a
 // file-cache.json listing them in that order.
-void WriteSchematicFiles(std::span<const char16_t* const> stems) {
+void WriteSchematicFiles(std::span<const std::u16string> stems) {
   std::filesystem::path public_dir;
   ASSERT_TRUE(scada::base::PathService::Get(::client::DIR_PUBLIC, &public_dir));
   std::filesystem::create_directories(public_dir);
   boost::json::array cache;
-  for (const char16_t* stem : stems) {
-    const std::filesystem::path file =
-        std::filesystem::path{std::u16string{stem} + u".xsde"};
+  for (const std::u16string& stem : stems) {
+    const std::filesystem::path file = std::filesystem::path{stem + u".xsde"};
     std::ofstream{public_dir / file};
     cache.push_back(boost::json::object{
         {"type", "Modus"},
@@ -254,7 +256,10 @@ TEST_F(ScreenshotGenerator, CaptureDisplayMenu) {
       u"Телемеханика ТП-МС",
       u"Сетевые настройки АСДУЭ",
       u"Схема передачи данных АСДУЭ"};
-  WriteSchematicFiles(kSchematics);
+  std::vector<std::u16string> schematics;
+  for (const char16_t* stem : kSchematics)
+    schematics.push_back(FixtureText(stem));
+  WriteSchematicFiles(schematics);
 
   MainWindow::SetHideForTesting(false);
 
@@ -281,8 +286,8 @@ TEST_F(ScreenshotGenerator, CaptureDisplayMenu) {
       rows.push_back(action->text());
   }
   QStringList expected_rows;
-  for (const char16_t* stem : kSchematics)
-    expected_rows.push_back(QString::fromUtf16(stem));
+  for (const std::u16string& stem : schematics)
+    expected_rows.push_back(QString::fromStdU16String(stem));
 
   for (const QString& row : expected_rows) {
     EXPECT_TRUE(rows.contains(row))

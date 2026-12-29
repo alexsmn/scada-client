@@ -27,6 +27,9 @@ std::filesystem::path GetOutputDir();
 // join on the matrix row, not on filenames").
 std::filesystem::path OutputPathFor(std::string_view filename);
 
+// An English run (`--lang en`) adds `-en` before the theme: `devices-en.png` is
+// the figure of the English manual page, beside `devices.png` of the Russian.
+//
 // The naming rule itself, without the process-global options behind
 // `OutputPathFor`. Split out so it can be tested: the options are initialised
 // once from the real command line and have no setter, so a test that went
@@ -34,4 +37,5 @@ std::filesystem::path OutputPathFor(std::string_view filename);
 // to have been started with.
 std::filesystem::path ThemedOutputPath(const std::filesystem::path& dir,
                                        std::string_view filename,
-                                       std::string_view theme);
+                                       std::string_view theme,
+                                       std::string_view language = {});

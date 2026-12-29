@@ -102,6 +102,7 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
   std::string data_file;
   std::string only;
   std::string theme;
+  std::string language;
 
   po::options_description desc{"Screenshot generator options"};
   desc.add_options()("out", po::value(&output_dir)->required(),
@@ -114,7 +115,9 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
       "only", po::value(&only),
       "Comma/semicolon/newline-separated filenames to capture")(
       "theme", po::value(&theme),
-      "Design-token appearance to render under: dark|light|hc (default: dark)");
+      "Design-token appearance to render under: dark|light|hc (default: dark)")(
+      "lang", po::value(&language),
+      "Language of the interface and the data: ru|en (default: ru)");
 
   // `allow_unregistered` is what lets `--gtest_*` reach gtest untouched. It is
   // also what silently swallowed a misspelt or non-existent flag, so the
@@ -164,6 +167,12 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
     options.theme = std::move(theme);
   }
 
+  if (vm.count("lang")) {
+    if (language != "ru" && language != "en")
+      throw std::runtime_error("--lang must be ru or en, not " + language);
+    options.language = std::move(language);
+  }
+
   return options;
 }
 
@@ -184,4 +193,9 @@ const ScreenshotOptions& GetScreenshotOptions() {
 bool ShouldCaptureScreenshot(std::string_view filename) {
   const auto& only = GetScreenshotOptions().only_filenames;
   return only.empty() || only.contains(std::string(filename));
+}
+
+void LimitScreenshotsTo(std::unordered_set<std::string> filenames) {
+  InitScreenshotOptions();
+  g_options.only_filenames = std::move(filenames);
 }

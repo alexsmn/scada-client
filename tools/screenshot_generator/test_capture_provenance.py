@@ -535,6 +535,12 @@ class Pairing(unittest.TestCase):
         pairs, orphans = cp.theme_pairs(manifest_with(row("owed.png", None)))
         self.assertEqual((pairs, orphans), ([], []))
 
+    def test_an_english_capture_needs_no_light_sibling(self):
+        # It is a figure of the English manual, which has one appearance.
+        _, orphans = cp.theme_pairs(manifest_with(
+            {**row("a-en.png", "dark"), "language": "en"}))
+        self.assertEqual(orphans, [])
+
     def test_hand_captured_rows_are_ignored(self):
         _, orphans = cp.theme_pairs(manifest_with(
             row("hand.png", "dark", tag="manual-os")))

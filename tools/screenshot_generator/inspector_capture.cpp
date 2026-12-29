@@ -1,5 +1,6 @@
 #include "inspector_capture.h"
 
+#include "fixture_translation.h"
 #include "screenshot_config.h"
 #include "widget_capture.h"
 
@@ -14,6 +15,8 @@
 #include <QString>
 
 namespace {
+
+using scada::screenshot_generator::FixtureText;
 
 QString Tr(std::string_view text) {
   return QString::fromStdU16String(Translate(text));
@@ -30,12 +33,13 @@ void SaveInspectorEventScreenshot(const ScreenshotSpec& spec) {
       InspectorPanelContext{.is_acknowledge_enabled = [] { return true; },
                             .is_go_to_source_enabled = [] { return true; }}};
   panel.ShowEvent(InspectorEventView{
-      .source = QStringLiteral("КП-03 МЭК-61850"),
+      .source = QString::fromStdU16String(FixtureText(u"КП-03 МЭК-61850")),
       .node_id_text = QStringLiteral("TS.105"),
-      .message = QStringLiteral("КП-03: обрыв связи"),
+      .message = QString::fromStdU16String(FixtureText(u"КП-03: обрыв связи")),
       .severity = scada::kSeverityCritical,
       .time_text = QStringLiteral("16.04.2026 14:17:00"),
-      .acknowledged_text = QStringLiteral("— ожидает —"),
+      .acknowledged_text =
+          QString::fromStdU16String(FixtureText(u"— ожидает —")),
       .acknowledgeable = true,
       .source_available = true,
       // The lifecycle of a pending alarm that took a second to arrive.
@@ -59,9 +63,9 @@ void SaveInspectorScreenshot(const ScreenshotSpec& spec) {
   // disabled affordance.
   InspectorPanel panel{InspectorPanelContext{}};
   panel.ShowElement(InspectorElementView{
-      .title = QStringLiteral("Напряжение Ua"),
+      .title = QString::fromStdU16String(FixtureText(u"Напряжение Ua")),
       .node_id_text = QStringLiteral("TIT.723"),
-      .value_text = QStringLiteral("10,9 кВ"),
+      .value_text = QString::fromStdU16String(FixtureText(u"10,9 кВ")),
       .quality = scada::aui::Quality::kGood,
       // Before the fixture clock's 15:02, with the age the live panel adds.
       .updated_text = QStringLiteral("14:59:20"),
@@ -74,17 +78,17 @@ void SaveInspectorScreenshot(const ScreenshotSpec& spec) {
       // (ShowElement takes them already rendered), so the capture shows the
       // shipped Russian wording rather than the English keys.
       .limits = {{.label = Tr("HiHi"),
-                  .value = QStringLiteral("11,5"),
+                  .value = QString::fromStdU16String(FixtureText(u"11,5")),
                   .band = LimitBand::kHiHi},
                  {.label = Tr("Hi"),
-                  .value = QStringLiteral("10,8"),
+                  .value = QString::fromStdU16String(FixtureText(u"10,8")),
                   .band = LimitBand::kHi,
                   .breached = true},
                  {.label = Tr("Lo"),
-                  .value = QStringLiteral("9,5"),
+                  .value = QString::fromStdU16String(FixtureText(u"9,5")),
                   .band = LimitBand::kLo},
                  {.label = Tr("LoLo"),
-                  .value = QStringLiteral("9,0"),
+                  .value = QString::fromStdU16String(FixtureText(u"9,0")),
                   .band = LimitBand::kLoLo}},
       .controllable = false,
       .control_reason = Tr("The signal has no output channel")});
@@ -98,7 +102,7 @@ void SaveInspectorFaceplateScreenshot(const ScreenshotSpec& spec) {
   // reading its State address would deliver, so the pump draws running.
   InspectorPanel panel{InspectorPanelContext{}};
   panel.ShowElement(InspectorElementView{
-      .title = QStringLiteral("Насос 3"),
+      .title = QString::fromStdU16String(FixtureText(u"Насос 3")),
       .node_id_text = QStringLiteral("PS12.Pump3"),
       .value_text = QStringLiteral("1"),
       .quality = scada::aui::Quality::kGood,
