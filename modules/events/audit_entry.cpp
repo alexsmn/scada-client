@@ -21,7 +21,7 @@ namespace {
 // role_set and security io managers, and the historian's alarm e-mail), each
 // with the English source of its action name. The Russian is in
 // app/qt/client_ru.ts.
-constexpr std::array<std::pair<std::u16string_view, std::string_view>, 11>
+constexpr std::array<std::pair<std::u16string_view, std::string_view>, 13>
     kAuditedMethods = {{
         {u"AddUser", "Adding a user"},
         {u"ModifyUser", "Modifying a user"},
