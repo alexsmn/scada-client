@@ -6,7 +6,8 @@
 
 AliasResolver CreateAliasResolver(AnyExecutor executor,
                                   scada::client scada_client,
-                                  NodeService& node_service) {
+                                  NodeService& node_service,
+                                  scada::SessionService* session_service) {
   // Null logger suppresses AliasService diagnostics unless explicitly enabled.
   auto alias_logger =
       client::HasOption("log-alias-service")
@@ -17,7 +18,8 @@ AliasResolver CreateAliasResolver(AnyExecutor executor,
       AliasServiceContext{.logger_ = alias_logger,
                           .executor_ = std::move(executor),
                           .scada_client_ = std::move(scada_client),
-                          .node_service_ = node_service});
+                          .node_service_ = node_service,
+                          .session_service_ = session_service});
 
   return std::bind_front(&AliasService::Resolve, alias_service);
 }

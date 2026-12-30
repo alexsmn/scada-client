@@ -7,6 +7,7 @@
 #include "common/aliases.h"
 #include "common/tag_address.h"
 #include "scada/client.h"
+#include "scada/status.h"
 
 #include <boost/signals2/connection.hpp>
 #include <chrono>
@@ -18,12 +19,19 @@
 
 class NodeService;
 
+namespace scada {
+class SessionService;
+}
+
 struct AliasServiceContext {
   const std::shared_ptr<BoostLogger> logger_;
   const AnyExecutor executor_;
   const scada::client scada_client_;
   // Reports that the server's aliases have changed.
   NodeService& node_service_;
+  // Reports that the connection is back: a change made while it was down is
+  // reported by nothing else. Null for none.
+  scada::SessionService* const session_service_ = nullptr;
   // How long after a failed read of the aliases to read them again.
   const std::chrono::milliseconds retry_delay_ = std::chrono::seconds{5};
 };
@@ -41,13 +49,16 @@ class AliasService final : private AliasServiceContext {
 
   // Calls back with the node `alias` names, at once if the aliases are here
   // and otherwise when they arrive. The status is bad when it names none, or
-  // several.
+  // several, or when the server refuses to give its aliases.
   void Resolve(std::string_view alias, const AliasResolveCallback& callback);
 
  private:
   void StartLoad();
   Awaitable<void> Load(CancelationRef cancelation);
   void OnLoaded(scada::TagAddressIndex index);
+  void OnLoadFailed(const scada::Status& status);
+  // Answers those who wait, with `status` when it is bad.
+  void AnswerPending(const scada::Status& status);
 
   void ResolveNow(std::string_view alias,
                   const AliasResolveCallback& callback) const;
@@ -62,5 +73,6 @@ class AliasService final : private AliasServiceContext {
       pending_aliases_;
 
   boost::signals2::scoped_connection model_changed_connection_;
+  boost::signals2::scoped_connection session_connection_;
   Cancelation cancelation_;
 };

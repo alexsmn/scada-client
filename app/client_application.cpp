@@ -695,7 +695,8 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
     CreateNodeService(ctx);
   }
   ctx.alias_resolver =
-      CreateAliasResolver(executor_, ctx.scada_client, *node_service_);
+      CreateAliasResolver(executor_, ctx.scada_client, *node_service_,
+                          ctx.audited_scada_services.session_service);
   // The other servers are registered now, before any view or the event module
   // asks for their nodes, and sign in behind.
   StartOtherConnections();
