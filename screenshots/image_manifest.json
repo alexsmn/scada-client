@@ -42,11 +42,11 @@
       "referenced_from": [],
       "notes": "favorites.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "b71991569a39a820bc30a06a3e18d7076fc7f7f41831c02168b3dcd6e9646f64",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "a9265234228277f0a99553d4b52f4a6933db0de8112e0dc0d5ac852625b2c719",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -146,11 +146,11 @@
       "referenced_from": [],
       "notes": "workbench-login.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "c8b7ef9af0fdd0d9277c7fe0109c2a1808989e66bd7f41282d12df1da0fc3590",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "b7edcb743b6245e403cd26d1bc2062e7b1e792f775c9ad7c76733006a0847adf",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -194,11 +194,11 @@
       "referenced_from": [],
       "notes": "command-palette.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "5cb58e98b98cae28431e6ac6480657712b45eaf465e78080ca05c79c95cd19e0",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "e083e464cc33b35392624fe4759c1ffaaa345a1fa849a5ef8cac7dd1a3f19d5a",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -243,11 +243,11 @@
       "referenced_from": [],
       "notes": "about.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "f73b9e2980c4884f276f24aabe45f2317276aeed26d70dfe4864d8b45b382b59",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "6cd8f4d0f48947e3e960502ac5709124164e3d49d52c635067b6a51417aa9106",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -292,11 +292,11 @@
       "referenced_from": [],
       "notes": "event-statistics.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "1fb0e6d125e26831cae73ba18e52317f63a7fd09220bf8332721a8aa9a0f9832",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "f54858a3831752f903998078a572464e35263fa0b877becbe0a35b7d2b878f1d",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -341,11 +341,11 @@
       "referenced_from": [],
       "notes": "change-password.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "5b5db8ad82a4e01380fdafe818f8400651debe84c1743cd08153c0b78e1e635a",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "cd6657671875274521b0ca11ecd69c8cf59a385c177c5460adb89dac35d51b24",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -390,11 +390,11 @@
       "referenced_from": [],
       "notes": "time-range.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "bc3065b0d29b98082d3b740468711dd649711ec39f9e203adbc721dae82d1353",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "95c504d24430fb828638169727e1c08210199e1c1be4623efb2ab6e2150e7788",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -471,11 +471,11 @@
       "referenced_from": [],
       "notes": "message-box.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "f1019b49360f8a9e1acf8626fec891fc6081352fe31ebb53aa1293f2b3550875",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "e9546140ea4f975530400d8367712462cf43231202ceea98cf8571f63a590d08",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -580,11 +580,11 @@
       "referenced_from": [],
       "notes": "workbench-activity-rail.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "718e7e7dceb444c0439375ea1532bef8aec3667af2eb27a6f0fec5157c4a9b23",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "502285068e77e94e8501c69873cc24e5556f50114cd55026734da010ce78ab9c",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -628,11 +628,11 @@
       "referenced_from": [],
       "notes": "settings.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "a13d9103c9a1a758e099d1de9036bfe675d013ea18d0229c8b269203405aa150",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "d3693ae187f34c047c966411302cb145b689699679d23eb59ca68ebd29c415fe",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -675,11 +675,11 @@
       "referenced_from": [],
       "notes": "workbench-window.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "92b8bead2e7189b3464e29af888afb4bef1fd71ae988a449ecd997639b36b626",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "1381fa0620d0acf7fa346fe35d33299257ef9a52147e75201862ba060c12ce29",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -721,11 +721,11 @@
       "referenced_from": [],
       "notes": "workbench-overview.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "76a9ea3d466dc48f66f74d642a236786b046d7d9b2c93cedb324ccecabf7ab6e",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "42b0cbcfd1c917163e458c09b81e8f66dd15f406824c3c64b89290d55162553f",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -903,11 +903,11 @@
       "referenced_from": [],
       "notes": "substation-display.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "340e2cd3c",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "1d9f9036363a999069572a6e11ee80019ae2c5c5c3422eda6e10580d378a60f7",
-        "last_rendered": "340e2cd3c"
+        "dirty": false,
+        "sha256": "09de2ae3157324db1a7d4af98c9fc014c84ae879fd09dfc8e09b713098f89a25",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -2695,11 +2695,11 @@
       "referenced_from": [],
       "notes": "The IEC 60870 link's Transport window with its Type list open, for the English manual under `--lang en`. The Russian page keeps the hand-made iec-60870-5-transport.png.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "9126cb01808146bca06d3d6e20955e4b31baa95e7c5076b9d1c24431aa127d18",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "ac6b534ed93f2fc8012c8c2cf6c300ee3236cf8e96ae732213cbc2afdc75eece",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -2800,11 +2800,11 @@
       "referenced_from": [],
       "notes": "limits.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "40f83bb4d5cf2ff68f40e966179b45c690acb1ae66e9d98c354dde81af2369a2",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "ad48ae3be53d0781036ca54eba202ec2d7fd11d03b18869c47e0ef1a3b383f96",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -2901,11 +2901,11 @@
       "referenced_from": [],
       "notes": "menu-create-object-service.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "098b6531e8303b8e44522a57f026bcb41699be87bf76586e07f28d732da56842",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "c3f7a6053bacd6b3f205a28ab693f9bf53f8260a0b49670f21d79e46378b99f1",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -3703,11 +3703,11 @@
       "referenced_from": [],
       "notes": "ti-remote-control-disabled.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "2b5793ae631079c36c25a7520b81262778b6d456215297cd015c1eb37b905c77",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "5f8fef8d18e965d191c5d8b92682ed06e410c39534e056fd74c3c20e051301d1",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -3751,11 +3751,11 @@
       "referenced_from": [],
       "notes": "ti-remote-control-enabled.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "022c6e94e4cd8354f153860ffd53bcbd06ee6418f9d15bb4c7e875485ef82eac",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "bbda5105e95d22304e4dce25a1c0a2b05ff460e2ead09ad3ad330a7c1d7df547",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -3977,11 +3977,11 @@
       "referenced_from": [],
       "notes": "csv-export.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "81a3ca0c61714682c1c0f8dd828e3b86eee94decc5864093f5ee1d00c5594214",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "52863de11dff47c046b28173a75090ebf06c215d885662001f4c847522e244b3",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -4026,11 +4026,11 @@
       "referenced_from": [],
       "notes": "add-favourites.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "11ad77996495f6d6a7ecb43be3b8d57811ea0f1d84dba0dbb1ac91de420cf651",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "397724502be9ce3dd3c0c8051a8e7d3fc24d73cab3c28dd9d259ee13056e77e9",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -4075,11 +4075,11 @@
       "referenced_from": [],
       "notes": "transport.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "3def08a5f8f95e945bbd65ad59baf98ad585735ab1119104a4ab1ad9888a5644",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "85f75a54ad4727c2e3bf3b6f5a92881b04ad5c4642f6a3814cb066718c9d2ad5",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -4179,11 +4179,11 @@
       "referenced_from": [],
       "notes": "debugger.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "01d5af8309b0c50bc74631e7e68fcd15b8e57cc58dc4b2b7a7c957494874af94",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "0fa8056ba2a0dfa5464539267e8561d2b9497d7e703415267f2a864dd13e786c",
+        "last_rendered": "51e322e60"
       }
     },
     {
@@ -4503,11 +4503,11 @@
       "referenced_from": [],
       "notes": "breadcrumb.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "e0b5f0068",
+        "commit": "51e322e60",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "4f8b0ec5ec741590169873210e6c697919750a35236720fc7fcbce34ec3fb440",
-        "last_rendered": "e0b5f0068"
+        "dirty": false,
+        "sha256": "724b2485c3fb0c517bb0b49ca6184b386017f05aa3fb2751d06af4bbfa85294b",
+        "last_rendered": "51e322e60"
       }
     },
     {
