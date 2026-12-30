@@ -4754,7 +4754,7 @@
       "referenced_from": [
         "dev/designer/view.md"
       ],
-      "notes": "View > Preview on PS-110 with a value typed for four sources, Russian UI. Rendered by the Designer's own screenshot generator (designer_screenshot_generator, recipe `preview`) and copied here by hand; regenerate with `designer_screenshot_generator <dir> --lang ru` for this file and without `--lang` for the -en twin."
+      "notes": "View > Preview on the example North Substation (invented names) with a value typed for four sources, Russian UI. Rendered by the Designer's own screenshot generator (designer_screenshot_generator, recipe `preview`) and copied here by hand; regenerate with `designer_screenshot_generator <dir> --lang ru` for this file and without `--lang` for the -en twin."
     },
     {
       "file": "designer-preview-en.png",
