@@ -604,6 +604,12 @@ unset(_scada_linter)
 # goldens' directory arrives the same way -- and a test binary was never
 # relocatable.
 #
+# Whose default. `scada_qt_offscreen_default.cpp` beside this file goes into
+# every imported target and applies the header's default before main(), so no
+# test can miss it by its choice of entry point. `display_modus_tests` did,
+# linking GoogleTest's own main (2026-12-29). The entry points still apply it
+# themselves; the second call changes nothing.
+#
 # The definition is also the entry points' only trigger: they force the
 # offscreen platform when it is defined and leave the platform alone when it
 # is not. Setting it here, on the target the plugin was just imported into,
@@ -644,6 +650,9 @@ function(scada_qt_import_offscreen_platform_into_tests)
       "configuration is missing at ${_config}")
   endif()
 
+  cmake_path(GET _config PARENT_PATH _kit_dir)
+  set(_default_source "${_kit_dir}/scada_qt_offscreen_default.cpp")
+
   set(_pending "${CMAKE_CURRENT_SOURCE_DIR}")
   set(_imported "")
   while(_pending)
@@ -663,6 +672,9 @@ function(scada_qt_import_offscreen_platform_into_tests)
       qt_import_plugins("${_target}" INCLUDE Qt6::QOffscreenIntegrationPlugin)
       target_compile_definitions("${_target}" PRIVATE
         "SCADA_QT_OFFSCREEN_PLATFORM_CONFIG=\"${_config}\"")
+      # Applies the macOS default before main(), so a test whose main() is not
+      # ours (GTest::gtest_main) gets it too.
+      target_sources("${_target}" PRIVATE "${_default_source}")
       list(APPEND _imported "${_target}")
     endforeach()
   endwhile()
