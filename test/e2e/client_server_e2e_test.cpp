@@ -2964,7 +2964,7 @@ TEST_P(ClientServerE2eTest, ConfigurationChanges_ReachEveryServerCopy) {
 
   constexpr char16_t kAccount[] = u"E2E Operator";
   constexpr char16_t kRenamedAccount[] = u"E2E Engineer";
-  constexpr char16_t kPassword[] = u"E2e-pass-1";
+  constexpr char16_t kPassword[] = u"E2e-operator-pass-1";
 
   WithTransferSession(
       Protocol(), opcua_port_, remote_port_, u"root", [&](auto& admin) {
@@ -3200,7 +3200,7 @@ TEST_P(ClientServerE2eTest, Accounts_DisableEnableAndAProtectedServiceAccount) {
          mask.value_or(0), /*modify_description=*/false, scada::String{}});
   };
   constexpr char16_t kAccount[] = u"E2E Shift";
-  constexpr char16_t kPassword[] = u"E2e-pass-2";
+  constexpr char16_t kPassword[] = u"E2e-operator-pass-2";
   constexpr scada::UInt32 kDisabled = 2;  // Part 18 §5.2.3 Disabled bit
 
   WithTransferSession(
