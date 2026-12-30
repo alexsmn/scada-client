@@ -679,6 +679,12 @@ void ClientServerE2eTest::StartClient(std::vector<std::string> extra_args) {
     // Qt reads QT_QPA_PLATFORM when QApplication is constructed; "offscreen"
     // runs the client without ever mapping a window on screen.
     extra_env.emplace_back("QT_QPA_PLATFORM", "offscreen");
+  } else {
+#if defined(__APPLE__)
+    // This process runs offscreen (scada_qt_offscreen_default.cpp), and the
+    // client would inherit that and show nothing.
+    extra_env.emplace_back("QT_QPA_PLATFORM", "cocoa");
+#endif
   }
 
   // The client must run FROM the build output directory — that is where its
