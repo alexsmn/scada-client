@@ -30,8 +30,12 @@ constexpr char kNoValueText[] = "?";
 
 std::optional<std::string> DisplayAlarmTagObject(std::string_view data_source) {
   constexpr std::string_view kPrefix = "AE:";
-  if (!data_source.starts_with('{'))
+  // One address and nothing after it: a formula is not an alarm tag, whatever
+  // its first operand is.
+  if (!data_source.starts_with('{') ||
+      data_source.find('}') != data_source.size() - 1) {
     return std::nullopt;
+  }
   size_t prefix = 1;
   if (data_source.substr(1).starts_with(R"(\\)")) {
     const size_t host_end = data_source.find('\\', 3);
@@ -222,7 +226,14 @@ void DisplayLiveData::Report(Binding& binding) const {
     return;
   DisplayDataSourceReading reading =
       MakeReading(binding.data_source, binding.spec);
-  callback_(binding.spec.connected() && IsAlarmTag(binding)
-                ? MakeAlarmReading(std::move(reading))
-                : std::move(reading));
+  if (IsAlarmTag(binding)) {
+    if (binding.spec.connected()) {
+      reading = MakeAlarmReading(std::move(reading));
+    } else if (!DisplayAlarmTagObject(binding.data_source)) {
+      // The runtime keeps an alarm it has no reading of from blinking by the
+      // `AE:` in its address, and a short name shows it none.
+      reading.value = 0.0;
+    }
+  }
+  callback_(std::move(reading));
 }

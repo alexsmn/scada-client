@@ -138,6 +138,31 @@ TEST(DisplayLiveDataTest, AShortNameMayStandForAnAlarmServer) {
   EXPECT_EQ(readings[value].text, "?");
 }
 
+// The drawing would otherwise keep the alarm it was saved with, and blink.
+TEST(DisplayLiveDataTest, AShortNamesAlarmNobodyFindsIsOffAndBad) {
+  const std::string alarm = "{[Alarms]PS1.Q1}";
+  const std::string value = "{[Link]PS1.Q1}";
+  FakeTimedDataService service;
+  service.expanded = {{alarm, R"({AE:Demo.IEC104AE.1\PS1.Q1})"},
+                      {value, R"({Demo.IEC104.3\PS1.Q1})"}};
+
+  std::map<std::string, DisplayDataSourceReading> readings;
+  DisplayLiveData live_data{service, std::vector{alarm, value},
+                            [&](const DisplayDataSourceReading& reading) {
+                              readings[reading.data_source] = reading;
+                            }};
+
+  EXPECT_EQ(readings[alarm].value, 0.0);
+  EXPECT_EQ(readings[alarm].text, "?");
+  EXPECT_NE(readings[alarm].quality, 0);
+  EXPECT_EQ(readings[value].value, std::nullopt);
+}
+
+TEST(DisplayLiveDataTest, AFormulaIsNoAlarmTag) {
+  EXPECT_TRUE(DisplayAlarmTagObject("{AE:Phase.A}"));
+  EXPECT_FALSE(DisplayAlarmTagObject("{AE:Phase.A} + {Phase.B}"));
+}
+
 // An open display keeps the object it found, and so what it reads of it.
 TEST(DisplayLiveDataTest, AnEditedShortNameDoesNotChangeAnOpenAlarmTag) {
   const std::string alarm = "{[Alarms]PS1.Q1}";
