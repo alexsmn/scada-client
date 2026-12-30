@@ -11,11 +11,11 @@
       "notes": "Favorites pane: saved windows in two folders, showing all three window-type glyphs — folder, table and chart-spline (Lucide). Seeded from the fixture's `favourites` block, expanded via the spec's `expand` flag and guarded at min_rows 2; it rendered as a blank panel for months because nothing seeded the store and no guard noticed. Not published yet: no manual page embeds it. Re-pointed 2026-09-26 (backlog 39, option (a)): rendered with `frame: \"window\"`, so the capture is the whole main window around the pane — menu bar, context bar with the severity tiles, activity rail, tab strip, status strip — which is what tells a reader WHERE Favourites lives, and is what the bare panel could not say. It replaces menu-favorites.png. **It does not carry the OS title bar** that the hand-captured original had, and no offscreen grab can: `grab()` renders the Qt widget tree, and screenshot_fixture.cpp records that PrintWindow(PW_RENDERFULLCONTENT) was tried for exactly this and abandoned.",
       "published": true,
       "captured": {
-        "commit": "674c1d6ce",
+        "commit": "ccb96e845",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "3344ccb6e4b4157e06c006bbc0ce9342aaf6fa6d6d6b258858bc77b0f6072eac",
-        "last_rendered": "3792b635f"
+        "dirty": false,
+        "sha256": "30814b2d32a5f64f7ba4651eb889a1067ce99c0de46a272acb19c48667e98965",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -27,11 +27,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of favorites.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Carries its base capture's `parity_key`: this is a second appearance of that capture, so it belongs to the same matrix row rather than claiming coverage of its own.",
       "captured": {
-        "commit": "674c1d6ce",
+        "commit": "ccb96e845",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "7dd559528e0b5ff79150f2770c2772955d322dba31c5ff4a9df4394192ef02bb",
-        "last_rendered": "3792b635f"
+        "dirty": false,
+        "sha256": "cdcf1fa0537cc5af854500eb92c9ae72cf14d5ac966490a2d56b453b8aca8ca8",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -42,11 +42,11 @@
       "referenced_from": [],
       "notes": "favorites.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "51e322e60",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "a9265234228277f0a99553d4b52f4a6933db0de8112e0dc0d5ac852625b2c719",
-        "last_rendered": "51e322e60"
+        "sha256": "f01e961ea83dc6a5470d048802716c3f95224b2a869b3a871f735befa571e39a",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -550,11 +550,11 @@
       ],
       "notes": "The activity rail on its own, from CaptureActivityRail under --theme. The manual documents the rail as a surface in its own right and a 1920px window shot cannot show a 48px column legibly, so this is grabbed from the rail widget rather than cropped out of workbench-window.png. The fixture seeds three iconed pages (Overview/Alarms/Trends) so the middle band reads as a group rather than as one button, which is the whole point of the band; the capture asserts all three zones are present, so an image missing one fails rather than being published. Shows the admin session: the Nodes and Administration modes and the Users utility are hidden for everyone else. NOT YET A WINDOWS RENDER (re-rendered on macOS 2026-08-30, originally 2026-08-02): carries macOS fonts and metrics — re-render on Windows before publishing. The 2026-08-30 pass is a real UI change, not a re-render: the rail took VS Code's macOS activity-bar geometry (48px rail and 48px items against the previous 52/44, a 2px full-height active marker against 3px) and its glyphs dropped from 24px to 20px. The pages band was then replaced outright by a horizontal separator above the pages group: the band did not read at the native rail's density (measured 8/255 off the rail as a fill, 15 with rules) and the rule lands at 129 against a 30 rail. The web client keeps the band — see docs/client/ux/shell.md §2.1. The rail is 49px from 2026-08-30, not 48: it gained its own 1px right edge, without which it and the Explorer beside it were the same colour and ran together. Items are 48 wide but 40 tall from the same pass, following VS Code's glyph-to-item ratio rather than its pixel count, since our 20px SVG glyph puts more ink on screen than its 24px codicon. The glyphs were re-centred too — the active marker's left border had been reserved on one side only, putting every glyph 1px off axis. Kept out of current_generator_owned_subset (subset is auto-* only).",
       "captured": {
-        "commit": "0e09cc669",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "502285068e77e94e8501c69873cc24e5556f50114cd55026734da010ce78ab9c",
-        "last_rendered": "3792b635f"
+        "sha256": "807430c1f9bb8d22be20660cef97b422ed05840e5a39ae5c970b7194b7e9d2f6",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -565,11 +565,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-activity-rail.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-activity-rail.png, and this is a second appearance of that capture rather than a second capture.",
       "captured": {
-        "commit": "0e09cc669",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "e0b042e233177971129aa7ff6a67f4278e59e85de4a20c1c9971c6700362fa54",
-        "last_rendered": "3792b635f"
+        "sha256": "7d05575702c8df53ce44fd4cb0cac0de3560dbe580a21f8bc37eb42d53a34420",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -580,11 +580,11 @@
       "referenced_from": [],
       "notes": "workbench-activity-rail.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "51e322e60",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "502285068e77e94e8501c69873cc24e5556f50114cd55026734da010ce78ab9c",
-        "last_rendered": "51e322e60"
+        "sha256": "807430c1f9bb8d22be20660cef97b422ed05840e5a39ae5c970b7194b7e9d2f6",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -645,11 +645,11 @@
       ],
       "notes": "The reshelled operator workbench: CaptureMainWindow under --theme renders the full shell (activity rail, context bar with KPI severity tiles, editor tabs over EventJournal/Summ/Struct, the Inspector fronted in the right dock, status strip) and saves it under this name so the legacy client-window.png is never overwritten by a themed render. Fixture pending alarms light the tiles and the journal chrome. Both STALE notes this row carried until 2026-09-19 are DISCHARGED, and were already wrong when they were read: they described the status strip's ping cell widening (120 -> 180, plus the \"no response\" marker, 0db08d4f8, 2026-08-01) and the context bar losing its identity/connection cluster to the status strip (2026-07-26), and asked for a Windows re-render. The tracked PNG already shows both — the context bar carries only breadcrumb, search and severity tiles, and user/connection/server/endpoint sit in the status strip — because it was re-rendered at 87b6a9b4b (2026-09-12), which has 0db08d4f8 as an ancestor. The request for a WINDOWS re-render is obsolete on its own terms too: either host may render the generated set (decided 2026-09-12), and only the manual-modus family needs Windows. This row is the README's hero image, so a note saying \"do not trust this picture\" is not a cheap thing to leave lying around. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22 and joined current_generator_owned_subset: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten.",
       "captured": {
-        "commit": "3792b635f",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "dce77c3dd3c3a811adb9a9c67c293bdcd3174b721cbafa1f92430e6df342d6de",
-        "last_rendered": "3792b635f"
+        "sha256": "8b8a65bdb54f94997e6d8ae367bf00db29b08d26fe41e27a3d3ab416975d8603",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -660,11 +660,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-window.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-window.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling.",
       "captured": {
-        "commit": "3792b635f",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "56afea46126817909e7e1483d9204038a7cb3b076ed0347bad68cac6289f75a3",
-        "last_rendered": "3792b635f"
+        "sha256": "a1498f24c9af12ce200b5e213dc9feb915f3d830b3f3d5939056b47305866edc",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -675,11 +675,11 @@
       "referenced_from": [],
       "notes": "workbench-window.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "51e322e60",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "1381fa0620d0acf7fa346fe35d33299257ef9a52147e75201862ba060c12ce29",
-        "last_rendered": "51e322e60"
+        "sha256": "681028f80b6a25dd01f33b6ce864b22aee2714a1cf7d0057094920a98e285317",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -691,11 +691,11 @@
       ],
       "notes": "The Overview landing cockpit: a fresh page-less profile under the reshell theme boots through CreateInitialPage into MakeOverviewPage - the Explorer sidebar (tabified with its Favorites and Portfolio sibling panes) beside the trend, which fills the workspace with the actionable-alarm journal as the tab beside it (one tab block since 2026-11-28; it was a 65/35 split, trend over alarms, which repeated the Events pane under it), with the Inspector fronted on the right. Captured via the production seeding path (CaptureOverviewPage), so it guards the reshell initial-page routing too. In current_generator_owned_subset since 2026-09-12: the render was reviewed against the page that embeds it (scada-docs client/workbench.md and the en/ mirror, the «Обзор» section), which is what graduates an image into the published set. Re-rendered 2026-08-29: the Explorer trees stopped drawing a row for their root (ConfigurationTreeView now takes Tree's hidden-root default), because the pane's own dock title already names it — so the tree starts at its content. Re-rendered 2026-09-12: the landing published its whole right-hand third as the Inspector's «select an item» placeholder, because nothing on a freshly seeded page is selected — CaptureOverviewPage now makes the selection the shell's own way, through the Explorer pane the page already docks (SelectSignalForInspector, shared with workbench-window.png), so the card renders its readout, quality badge, limit bands and actions. Either host may render this image and the platform field is what keeps a diff readable (docs/ops/client-screenshots.md); the «pending a Windows re-render» this row used to claim is not owed. Rendered with --only, so no other image in the gallery moved, and provenance was stamped by hand for this row alone: --stamp rewrites every row whose digest differs — see backlog 642. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-22: every journal row had read «Критично 1000» since 2026-11-08, because LegacySeverityProbe took the fixture for a 2.5.7 Server (its test address space lacked DataItemControlType) and rescaled each severity by ten. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "87b71fa32",
+        "commit": "ccb96e845",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "2f8602b6fa1d7dbfdce5de07ba7e51871740cbb867078af02a2f547d0b094084",
-        "last_rendered": "3792b635f"
+        "dirty": false,
+        "sha256": "1164d16bad204bec82418cfc113a39c2ceb3436a006ad957324127ca6c470a65",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -706,11 +706,11 @@
       "referenced_from": [],
       "notes": "Light-theme render of workbench-overview.png, produced by the same capture spec under `--theme light`. Tracked so a theme regression lands as an image diff: the client follows the host OS light/dark preference by default, so this is what half the operators actually see, and until 2026-09-13 the gallery had no baseline for it at all. Deliberately carries no `parity_key` — the capability's coverage claim belongs to workbench-overview.png, and this is a second appearance of that capture rather than a second capture. Re-rendered 2026-09-20, and the cause is `a1ec914aa` rather than anything in this capture: the Explorer's top-level leaves (TC1, TC2, TC8, Ua, Дорасчет Ua среднее) now carry their values and quality dots. That fix let a failed synchronous classification in `ObjectTreeModel::CreateVisibleNode` fall through to the asynchronous path, and the V45 finding in docs/parity/qt-web-parity.json had already named this capture as the one contrast it could not explain and predicted exactly these five rows. Rendered incidentally by a full pass taken for backlog 772; the diff region is the Explorer tree alone and nothing in the device-log change reaches it. Re-rendered 2026-11-15 at a clean tree, incidentally, while backlog 1074 checked whether the Inspector's Control hint reached it (it does not: the selection's control is disabled, so the hint is hidden); this cleared the --check-pairs report that the pair had fallen behind its sibling. Re-rendered 2026-11-23 for backlog 1125: the dominant trend, which plots nothing on a fresh profile, now carries its empty-state hint («На графике нет сигналов / Отметьте сигнал флажком в дереве «Объекты»», GraphEmptyState) where it drew only a time axis. The diff region is the hint alone.",
       "captured": {
-        "commit": "87b71fa32",
+        "commit": "ccb96e845",
         "platform": "macos",
-        "dirty": true,
-        "sha256": "3c6492fbf48ed1ead8678a5e42f214405fc81b3b982bfbc1f0df94313d058a69",
-        "last_rendered": "87b71fa32"
+        "dirty": false,
+        "sha256": "ecc77b4899e71f67cb454df060bad7021b449c325004a111cf059eb606508f66",
+        "last_rendered": "ccb96e845"
       }
     },
     {
@@ -721,11 +721,11 @@
       "referenced_from": [],
       "notes": "workbench-overview.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only.",
       "captured": {
-        "commit": "51e322e60",
+        "commit": "ccb96e845",
         "platform": "macos",
         "dirty": false,
-        "sha256": "42b0cbcfd1c917163e458c09b81e8f66dd15f406824c3c64b89290d55162553f",
-        "last_rendered": "51e322e60"
+        "sha256": "29d9a4935a69ba8b4569ee5637c11bcd76f9a2434fbe2a1b108fb6f2fe4c6ecf",
+        "last_rendered": "ccb96e845"
       }
     },
     {
