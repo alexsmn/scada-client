@@ -92,6 +92,8 @@ size_t RequiredStructSize(uint32_t abi_version) {
       return SCADA_DISPLAY_ABI_4_SIZE;
     case 5:
       return SCADA_DISPLAY_ABI_5_SIZE;
+    case 6:
+      return SCADA_DISPLAY_ABI_6_SIZE;
     default:
       break;
   }
@@ -464,6 +466,65 @@ bool DisplayRuntimeDocument::HasAbi3() const {
 bool DisplayRuntimeDocument::HasAbi5() const {
   return runtime_.api().abi_version >= 5 &&
          runtime_.api().struct_size >= SCADA_DISPLAY_ABI_5_SIZE;
+}
+
+bool DisplayRuntimeDocument::HasAbi6() const {
+  return runtime_.api().abi_version >= 6 &&
+         runtime_.api().struct_size >= SCADA_DISPLAY_ABI_6_SIZE;
+}
+
+void DisplayRuntimeDocument::SetDataSourceDetails(
+    std::string_view data_source,
+    std::optional<std::chrono::milliseconds> timestamp,
+    std::string_view description,
+    std::string_view units) {
+  if (!HasAbi6())
+    return;
+  const std::string data_source_text{data_source};
+  const std::string description_text{description};
+  const std::string units_text{units};
+  ScadaDisplayError abi_error{};
+  runtime_.api().set_data_source_details(
+      document_, data_source_text.c_str(), timestamp.has_value() ? 1 : 0,
+      timestamp.value_or(std::chrono::milliseconds{0}).count(),
+      description_text.c_str(), units_text.c_str(), &abi_error);
+}
+
+std::optional<std::chrono::milliseconds> DisplayRuntimeDocument::BlinkPeriod()
+    const {
+  if (!HasAbi6())
+    return std::nullopt;
+  const int32_t period = runtime_.api().get_blink_period(document_);
+  if (period <= 0)
+    return std::nullopt;
+  return std::chrono::milliseconds{period};
+}
+
+DisplayRect DisplayRuntimeDocument::AdvanceTime(std::chrono::milliseconds now) {
+  if (!HasAbi6())
+    return {};
+  ScadaDisplayRect invalidated{};
+  ScadaDisplayError abi_error{};
+  if (runtime_.api().advance_time(document_, now.count(), &invalidated,
+                                  &abi_error) != 1) {
+    return {};
+  }
+  return ToRect(invalidated);
+}
+
+bool DisplayRuntimeDocument::RenderRegionBgra(uint8_t* pixels,
+                                              int32_t width,
+                                              int32_t height,
+                                              int32_t stride,
+                                              const DisplayRect& region) {
+  if (!HasAbi6())
+    return false;
+  const ScadaDisplayRect abi_region{
+      .x = region.x, .y = region.y, .width = region.w, .height = region.h};
+  ScadaDisplayError abi_error{};
+  return runtime_.api().render_region_bgra(document_, pixels, width, height,
+                                           stride, &abi_region,
+                                           &abi_error) != 0;
 }
 
 bool DisplayRuntimeDocument::CanSetShapeProperty() const {

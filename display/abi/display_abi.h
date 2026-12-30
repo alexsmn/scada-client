@@ -113,7 +113,14 @@ extern "C" {
 // object, and `set_transparent_page`, which draws it without the white page
 // so it sits on the panel's own background. Nothing before
 // `get_shape_hyperlink` moved.
-#define SCADA_DISPLAY_ABI_VERSION 5u
+//
+// ABI 6 appends what Vidicon's formulas ask of a host beside a reading's
+// value, and the clock their blinking is drawn by: `set_data_source_details`,
+// `get_blink_period`, `advance_time`, and `render_region_bgra`, which paints a
+// blink without the rest of the page. Nothing before `set_transparent_page`
+// moved. A host that calls none of them gets a drawing that does not blink,
+// with "?" where a formula shows a time, a description or units.
+#define SCADA_DISPLAY_ABI_VERSION 6u
 
 // ── Plain data ──────────────────────────────────────────────────────────────
 
@@ -451,6 +458,54 @@ typedef struct ScadaDisplayApi {
       ScadaDisplayDocument document,
       int32_t transparent,
       ScadaDisplayError* error);
+
+  // ── ABI 6 ──
+  // Gate every member below on `struct_size >= SCADA_DISPLAY_ABI_6_SIZE`.
+
+  // Says what a VDS document's formulas ask about a data source beside its
+  // value: `timestamp_ms`, when the reading was taken, in milliseconds since
+  // the Unix epoch and read only when `has_timestamp` is non-zero (a formula
+  // shows it in the local time zone); `description`, what the object is
+  // called; and `units`. NULL or empty for a text the host does not have.
+  // Taken in by the next `set_data_source_value` for the source, so call it
+  // first. Returns non-zero on success, a source nothing is bound to included.
+  int32_t(SCADA_DISPLAY_CALL* set_data_source_details)(
+      ScadaDisplayDocument document,
+      const char* data_source,
+      int32_t has_timestamp,
+      int64_t timestamp_ms,
+      const char* description,
+      const char* units,
+      ScadaDisplayError* error);
+
+  // How long the document's blinking stays in each of its two phases, in
+  // milliseconds -- the shortest when they differ -- or 0 when nothing in it
+  // can blink and `advance_time` need not be called.
+  int32_t(SCADA_DISPLAY_CALL* get_blink_period)(ScadaDisplayDocument document);
+
+  // Moves the clock blinking is drawn by to `now_ms`, any steady one; a phase
+  // turns at each multiple of its period. Returns 1 and fills
+  // `invalidated_bounds` when the drawing looks different for it, 0 when it
+  // does not, and a negative value on failure with `error` filled. Until the
+  // first call a blinking shape is drawn as it was saved. A host that must
+  // not blink calls it once with 0, which draws the lit phase.
+  int32_t(SCADA_DISPLAY_CALL* advance_time)(
+      ScadaDisplayDocument document,
+      int64_t now_ms,
+      ScadaDisplayRect* invalidated_bounds,
+      ScadaDisplayError* error);
+
+  // `render_bgra`, but only `region` of the page (page coordinates, widened to
+  // whole pixels), into a buffer that already holds the drawing as it was
+  // rendered before at this size. The rest of the buffer is left alone.
+  int32_t(SCADA_DISPLAY_CALL* render_region_bgra)(
+      ScadaDisplayDocument document,
+      uint8_t* pixels,
+      int32_t width,
+      int32_t height,
+      int32_t stride,
+      const ScadaDisplayRect* region,
+      ScadaDisplayError* error);
 } ScadaDisplayApi;
 
 // How many bytes of the table ABI 1 defined — through `runtime_version`, its
@@ -490,6 +545,12 @@ typedef struct ScadaDisplayApi {
 #define SCADA_DISPLAY_ABI_5_SIZE                     \
   (offsetof(ScadaDisplayApi, set_transparent_page) + \
    sizeof(((const ScadaDisplayApi*)0)->set_transparent_page))
+
+// How many bytes of the table ABI 6 defined — through
+// `render_region_bgra`, its last member. Same rule as ABI 1's.
+#define SCADA_DISPLAY_ABI_6_SIZE                   \
+  (offsetof(ScadaDisplayApi, render_region_bgra) + \
+   sizeof(((const ScadaDisplayApi*)0)->render_region_bgra))
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 

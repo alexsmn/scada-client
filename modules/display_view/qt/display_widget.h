@@ -8,6 +8,7 @@
 #include <QRectF>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 #include <QWidget>
 
 #include <filesystem>
@@ -172,12 +173,24 @@ class DisplayWidget : public QWidget {
   void paintEvent(QPaintEvent* event) override;
   void mousePressEvent(QMouseEvent* event) override;
   void mouseDoubleClickEvent(QMouseEvent* event) override;
+  void showEvent(QShowEvent* event) override;
+  void hideEvent(QHideEvent* event) override;
 
  private:
   void PaintMessage(QPainter& painter, const QString& message) const;
   void PaintSelection(QPainter& painter) const;
   QPointF WidgetToPage(const QPoint& point) const;
   void SetSelection(std::optional<DisplayShapeHit> selection);
+
+  // Has the whole drawing rendered again and painted.
+  void Redraw();
+  // Has one part of the page rendered again and painted.
+  void RedrawRegion(const DisplayRect& region);
+  // Brings `frame_` up to date, rendering all of it when `whole`.
+  bool RenderFrame(bool whole, DisplayError* error);
+  // Draws the blinking shapes of the open document as they are at this moment
+  // and waits for the next turn, while the widget is on screen.
+  void Blink();
 
   std::unique_ptr<DisplayRuntimeDocument> document_;
   std::filesystem::path path_;
@@ -187,6 +200,12 @@ class DisplayWidget : public QWidget {
   // The buffer the runtime paints into, reused across paints so a repaint does
   // not reallocate. Its size is the widget's size in DEVICE pixels.
   QImage frame_;
+  // Nothing in `frame_` can be kept: a reading or the document changed.
+  bool frame_stale_ = true;
+  // The part of the page that changed since `frame_` was rendered.
+  std::optional<DisplayRect> stale_region_;
+  // Fires at the next turn of the document's blinking.
+  QTimer blink_timer_;
 
   std::optional<DisplayShapeHit> selection_;
 

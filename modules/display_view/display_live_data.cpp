@@ -1,5 +1,6 @@
 #include "display_view/display_live_data.h"
 
+#include "model/data_items_node_ids.h"
 #include "timed_data/timed_data_spec.h"
 
 #include "base/utf_convert.h"
@@ -26,10 +27,30 @@ constexpr char kNoValueText[] = "?";
 
 }  // namespace
 
+std::optional<std::string> DisplayAlarmTagObject(std::string_view data_source) {
+  constexpr std::string_view kPrefix = "AE:";
+  if (!data_source.starts_with('{'))
+    return std::nullopt;
+  size_t prefix = 1;
+  if (data_source.substr(1).starts_with(R"(\\)")) {
+    const size_t host_end = data_source.find('\\', 3);
+    if (host_end == std::string_view::npos)
+      return std::nullopt;
+    prefix = host_end + 1;
+  }
+  if (!data_source.substr(prefix).starts_with(kPrefix))
+    return std::nullopt;
+  std::string object{data_source};
+  object.erase(prefix, kPrefix.size());
+  return object;
+}
+
 // One subscription. Heap-allocated so the spec's handlers, which capture it,
 // never see it move.
 struct DisplayLiveData::Binding {
   std::string data_source;
+  // `data_source` is an alarm tag, and `spec` the object it watches.
+  bool alarm_tag = false;
   TimedDataSpec spec;
 };
 
@@ -40,6 +61,9 @@ DisplayLiveData::DisplayLiveData(TimedDataService& timed_data_service,
   for (const std::string& data_source : data_sources) {
     auto binding = std::make_unique<Binding>();
     binding->data_source = data_source;
+    const std::optional<std::string> watched =
+        DisplayAlarmTagObject(data_source);
+    binding->alarm_tag = watched.has_value();
 
     Binding* raw = binding.get();
     const auto report = [this, raw] { Report(*raw); };
@@ -54,7 +78,7 @@ DisplayLiveData::DisplayLiveData(TimedDataService& timed_data_service,
     // A formula the service cannot use reports as not connected rather than
     // stopping the rest of the schematic from binding.
     try {
-      raw->spec.Connect(timed_data_service, data_source);
+      raw->spec.Connect(timed_data_service, watched.value_or(data_source));
     } catch (const std::exception&) {
     }
 
@@ -100,7 +124,9 @@ bool DisplayLiveData::Acknowledge(std::string_view data_source) {
 std::vector<std::string> DisplayLiveData::AlertingDataSources() const {
   std::vector<std::string> result;
   for (const std::unique_ptr<Binding>& binding : bindings_) {
-    if (binding->spec.connected() && binding->spec.alerting())
+    // The drawing's own formulas show an alarm tag's alarm.
+    if (!binding->alarm_tag && binding->spec.connected() &&
+        binding->spec.alerting())
       result.push_back(binding->data_source);
   }
   return result;
@@ -119,6 +145,20 @@ std::vector<scada::NodeId> DisplayLiveData::ResolvedNodes() const {
 }
 
 // static
+DisplayDataSourceReading DisplayLiveData::MakeAlarmReading(
+    DisplayDataSourceReading reading) {
+  // Whether there is an alarm is known whatever the object's own reading is.
+  reading.value = reading.alerting ? 1.0 : 0.0;
+  reading.state = reading.alerting ? "closed" : "open";
+  reading.text = reading.alerting ? "1" : "0";
+  reading.quality = 0;
+  // The drawing's own formulas show this alarm; the frame an unacknowledged
+  // alarm draws belongs to the tag that reads the object.
+  reading.alerting = false;
+  return reading;
+}
+
+// static
 DisplayDataSourceReading DisplayLiveData::MakeReading(
     std::string_view data_source,
     const TimedDataSpec& spec) {
@@ -131,6 +171,16 @@ DisplayDataSourceReading DisplayLiveData::MakeReading(
 
   reading.alerting = spec.alerting();
   const scada::DataValue current = spec.current();
+  reading.description = UtfConvert<char>(spec.GetTitle().text);
+  reading.units = UtfConvert<char>(
+      spec.node()[scada::data_items::id::AnalogItemType_EngineeringUnits]
+          .value()
+          .get_or(scada::LocalizedText{})
+          .text);
+  if (!scada::IsNull(current.source_timestamp)) {
+    reading.timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+        current.source_timestamp.time_since_epoch());
+  }
   if (current.qualifier.general_bad())
     reading.quality = kBadQuality;
   if (current.value.is_null()) {
@@ -147,6 +197,11 @@ DisplayDataSourceReading DisplayLiveData::MakeReading(
 }
 
 void DisplayLiveData::Report(const Binding& binding) const {
-  if (callback_)
-    callback_(MakeReading(binding.data_source, binding.spec));
+  if (!callback_)
+    return;
+  DisplayDataSourceReading reading =
+      MakeReading(binding.data_source, binding.spec);
+  callback_(binding.alarm_tag && binding.spec.connected()
+                ? MakeAlarmReading(std::move(reading))
+                : std::move(reading));
 }

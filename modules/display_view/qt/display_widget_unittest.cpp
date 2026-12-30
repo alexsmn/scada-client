@@ -1,6 +1,7 @@
 #include "display_view/qt/display_widget.h"
 
 #include "aui/test/app_environment.h"
+#include "base/test/scoped_mock_clock_override.h"
 
 #include <gtest/gtest.h>
 
@@ -12,6 +13,7 @@
 #include <QSize>
 #include <QWidget>
 
+#include <chrono>
 #include <filesystem>
 #include <limits>
 #include <string>
@@ -232,12 +234,57 @@ TEST(DisplayWidgetFaceplateTest, ThePumpFollowsTheObjectsReading) {
 
   widget.ShowReading(
       {.data_source = "PS12.Pump3.State", .value = 1.0, .text = "1"});
-  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump),
-            QColor(0, 255, 0));
+  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump), QColor(0, 255, 0));
   widget.ShowReading(
       {.data_source = "PS12.Pump3.State", .value = 0.0, .text = "0"});
-  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump),
-            QColor(255, 0, 0));
+  EXPECT_EQ(widget.grab().toImage().pixelColor(in_the_pump), QColor(255, 0, 0));
+}
+
+// An alarm's symbol blinks: its line is 8 wide in one phase and 1 in the
+// other, so beside the symbol a pixel turns black and white. Without an alarm
+// it stays white.
+TEST(DisplayWidgetBlinkTest, AnUnacknowledgedAlarmBlinksItsSymbol) {
+#ifdef SCADA_DISPLAY_TEST_BLINKING
+  const std::filesystem::path document{SCADA_DISPLAY_TEST_BLINKING};
+#else
+  const std::filesystem::path document;
+#endif
+  if (!DisplayRuntime::Get() || document.empty() ||
+      !std::filesystem::exists(document)) {
+    GTEST_SKIP() << "no display runtime or blinking fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  scada::base::ScopedMockClockOverride clock;
+  // To the start of a lit phase.
+  constexpr std::chrono::milliseconds kPeriod{500};
+  clock.Advance(kPeriod * 2 - clock.Now().time_since_epoch() % (kPeriod * 2));
+  const auto turn = [&](DisplayWidget& widget) {
+    clock.Advance(kPeriod);
+    // A widget coming on screen draws the phase it is then; its own timer
+    // would do so at the turn.
+    widget.hide();
+    widget.show();
+  };
+
+  DisplayWidget widget;
+  widget.resize(100, 100);
+  ASSERT_TRUE(widget.Open(document, DisplayDocumentKind::kVds));
+  widget.show();
+  const auto beside = [&] {
+    return widget.grab().toImage().pixelColor(82, 50);
+  };
+  EXPECT_EQ(beside(), QColor{Qt::white});
+  turn(widget);
+  EXPECT_EQ(beside(), QColor{Qt::white});
+
+  widget.ShowReading(
+      {.data_source = "{AE:Phase.A}", .value = 1.0, .text = "1"});
+  EXPECT_EQ(beside(), QColor{Qt::white});
+  turn(widget);
+  EXPECT_EQ(beside(), QColor{Qt::black});
+  turn(widget);
+  EXPECT_EQ(beside(), QColor{Qt::white});
 }
 
 }  // namespace

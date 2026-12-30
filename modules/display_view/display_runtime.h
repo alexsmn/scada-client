@@ -2,6 +2,7 @@
 
 #include "display/abi/display_abi.h"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -238,10 +239,39 @@ class DisplayRuntimeDocument {
   // white, with a runtime older than ABI 5.
   bool SetTransparentPage(bool transparent);
 
+  // ABI 6. With a runtime serving an older ABI nothing blinks, and a Vidicon
+  // text field shows the reading's own text.
+
+  // Says when `data_source`'s reading was taken, what its object is called and
+  // its units, which a Vidicon schematic's formulas ask for. Takes effect with
+  // the next SetDataSourceValue for it.
+  void SetDataSourceDetails(std::string_view data_source,
+                            std::optional<std::chrono::milliseconds> timestamp,
+                            std::string_view description,
+                            std::string_view units);
+
+  // How long the document's blinking stays in each of its two phases, or
+  // nullopt when nothing in it can blink.
+  std::optional<std::chrono::milliseconds> BlinkPeriod() const;
+
+  // Moves the clock blinking is drawn by and returns the region that looks
+  // different for it, empty when nothing does.
+  DisplayRect AdvanceTime(std::chrono::milliseconds now);
+
+  // RenderBgra, but only `region` of the page, into a buffer that already
+  // holds the drawing at this size. False on failure, and with an older
+  // runtime.
+  bool RenderRegionBgra(uint8_t* pixels,
+                        int32_t width,
+                        int32_t height,
+                        int32_t stride,
+                        const DisplayRect& region);
+
  private:
   bool HasAbi2() const;
   bool HasAbi3() const;
   bool HasAbi5() const;
+  bool HasAbi6() const;
 
   DisplayRuntimeDocument(const DisplayRuntime& runtime,
                          ScadaDisplayDocument document);

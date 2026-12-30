@@ -16,6 +16,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -75,6 +76,61 @@ TEST(DisplayLiveDataTest, AValueIsSentAsANumberAndText) {
   EXPECT_FALSE(reading.text.empty());
   EXPECT_NE(reading.text, "?");
   EXPECT_EQ(reading.quality, 0);
+}
+
+// What a Vidicon schematic's formulas ask about a tag beside its value.
+TEST(DisplayLiveDataTest, AReadingSaysWhenItWasTakenAndOfWhat) {
+  testing::NiceMock<MockTimedDataService> service;
+  TimedDataSpec spec;
+  spec.Connect(service, "TIT_U");
+  scada::DataValue value;
+  value.value = 12.5;
+  value.source_timestamp =
+      scada::Time{std::chrono::milliseconds{1'798'376'709'250}};
+  ON_CALL(*service.default_timed_data_, GetDataValue())
+      .WillByDefault(Return(value));
+  ON_CALL(*service.default_timed_data_, GetTitle())
+      .WillByDefault(Return(scada::LocalizedText{u"Phase A current"}));
+
+  DisplayDataSourceReading reading =
+      DisplayLiveData::MakeReading("TIT_U", spec);
+  EXPECT_EQ(reading.timestamp, std::chrono::milliseconds{1'798'376'709'250});
+  EXPECT_EQ(reading.description, "Phase A current");
+  // The mock is no analog item, so it has no units, and none are made up.
+  EXPECT_EQ(reading.units, "");
+
+  value.source_timestamp = scada::kNullTime;
+  ON_CALL(*service.default_timed_data_, GetDataValue())
+      .WillByDefault(Return(value));
+  reading = DisplayLiveData::MakeReading("TIT_U", spec);
+  EXPECT_FALSE(reading.timestamp.has_value());
+}
+
+TEST(DisplayLiveDataTest, AnAlarmTagNamesTheObjectItWatches) {
+  EXPECT_EQ(DisplayAlarmTagObject("{AE:Phase.A}"), "{Phase.A}");
+  EXPECT_EQ(DisplayAlarmTagObject(R"({\\host\AE:Phase.A})"),
+            R"({\\host\Phase.A})");
+  for (const char* other : {"", "{", "{Phase.A}", "AE:Phase.A", "{Phase.AE:}",
+                            R"({\\host)", R"({\\host\Phase.A})"}) {
+    EXPECT_FALSE(DisplayAlarmTagObject(other).has_value()) << other;
+  }
+}
+
+// Its own reading may be bad or missing; whether it alarms is still known.
+TEST(DisplayLiveDataTest, AnAlarmTagReadsOneWhileTheAlarmIsUnacknowledged) {
+  DisplayDataSourceReading object{.data_source = "{AE:Phase.A}",
+                                  .value = 12.5,
+                                  .text = "12.5?",
+                                  .quality = -1,
+                                  .alerting = true};
+  DisplayDataSourceReading reading = DisplayLiveData::MakeAlarmReading(object);
+  EXPECT_EQ(reading.data_source, "{AE:Phase.A}");
+  EXPECT_EQ(reading.value, 1.0);
+  EXPECT_EQ(reading.quality, 0);
+  EXPECT_FALSE(reading.alerting);
+
+  object.alerting = false;
+  EXPECT_EQ(DisplayLiveData::MakeAlarmReading(object).value, 0.0);
 }
 
 // A schematic bound to a third-party server's node by namespace URI, as the

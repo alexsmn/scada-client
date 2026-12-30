@@ -2,12 +2,14 @@
 
 #include "aui/qt/theme_qt.h"
 #include "aui/translation.h"
+#include "scada/date_time.h"
 
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -94,6 +96,10 @@ QString DisplayShapeLabel(const DisplayShapeHit& hit) {
 
 DisplayWidget::DisplayWidget(QWidget* parent) : QWidget{parent} {
   setFocusPolicy(Qt::ClickFocus);
+  blink_timer_.setSingleShot(true);
+  // A coarse timer may be 5% late, which shows beside another drawing.
+  blink_timer_.setTimerType(Qt::PreciseTimer);
+  connect(&blink_timer_, &QTimer::timeout, this, [this] { Blink(); });
 }
 
 DisplayWidget::~DisplayWidget() = default;
@@ -105,6 +111,8 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
   error_message_.clear();
   document_.reset();
   readings_.clear();
+  blink_timer_.stop();
+  stale_region_.reset();
   // A selection is a position in the OLD document and means nothing in the
   // new one, so it goes before the load rather than being left to paint over
   // whatever lands at those coordinates.
@@ -149,7 +157,9 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
   const DisplayStatePalette palette = ThemeStatePalette();
   document_->SetStatePalette(&palette);
   updateGeometry();
-  update();
+  Redraw();
+  if (isVisible())
+    Blink();
   return true;
 }
 
@@ -179,7 +189,7 @@ int DisplayWidget::SetFaceplateParameter(std::string_view label,
   if (set > 0) {
     readings_.clear();
     SetSelection(std::nullopt);
-    update();
+    Redraw();
   }
   return set;
 }
@@ -195,17 +205,19 @@ void DisplayWidget::SetDataSourceReading(std::string_view data_source,
   // rather than blanking the element.
   if (!text.empty())
     document_->SetDataSourceText(data_source, text);
-  // The runtime reports the whole page; one update() covers it.
-  update();
+  // The runtime reports the whole page; one redraw covers it.
+  Redraw();
 }
 
 void DisplayWidget::ShowReading(const DisplayDataSourceReading& reading) {
   if (!document_)
     return;
+  document_->SetDataSourceDetails(reading.data_source, reading.timestamp,
+                                  reading.description, reading.units);
   document_->SetDataSourceValue(reading.data_source, reading.value,
                                 reading.text, reading.quality);
   readings_.insert_or_assign(reading.data_source, reading);
-  update();
+  Redraw();
 }
 
 std::optional<DisplayDataSourceReading> DisplayWidget::LastReading(
@@ -224,8 +236,7 @@ void DisplayWidget::SetAlarmMarked(std::string_view data_source, bool marked) {
   std::optional<uint32_t> colour;
   if (marked)
     colour = PackRgb(scada::aui::ActiveThemeTokens().severity_critical);
-  document_->SetDataSourceAlarm(data_source, colour);
-  update();
+  RedrawRegion(document_->SetDataSourceAlarm(data_source, colour));
 }
 
 std::string DisplayWidget::SelectionHyperlink() const {
@@ -257,7 +268,7 @@ void DisplayWidget::set_transparent_page(bool transparent_page) {
   transparent_page_ = transparent_page;
   if (document_)
     document_->SetTransparentPage(transparent_page);
-  update();
+  Redraw();
 }
 
 bool DisplayWidget::hasHeightForWidth() const {
@@ -299,7 +310,9 @@ void DisplayWidget::paintEvent(QPaintEvent*) {
   const QSize device_size{
       std::max(1, static_cast<int>(std::lround(width() * ratio))),
       std::max(1, static_cast<int>(std::lround(height() * ratio)))};
+  bool whole = frame_stale_;
   if (frame_.size() != device_size) {
+    whole = true;
     frame_ = QImage{device_size, QImage::Format_ARGB32_Premultiplied};
     if (frame_.isNull()) {
       PaintMessage(painter, Tr("Not enough memory to draw this display."));
@@ -308,9 +321,7 @@ void DisplayWidget::paintEvent(QPaintEvent*) {
   }
 
   DisplayError error;
-  if (!document_->RenderBgra(frame_.bits(), frame_.width(), frame_.height(),
-                             static_cast<int32_t>(frame_.bytesPerLine()),
-                             &error)) {
+  if (!RenderFrame(whole, &error)) {
     PaintMessage(painter, QStringLiteral("%1: %2").arg(
                               Tr("Cannot render document"),
                               QString::fromStdString(error.message)));
@@ -322,6 +333,73 @@ void DisplayWidget::paintEvent(QPaintEvent*) {
   // After the document, never before: the halo says which of the drawn shapes
   // is selected, so the drawing has to be underneath it.
   PaintSelection(painter);
+}
+
+void DisplayWidget::Redraw() {
+  frame_stale_ = true;
+  update();
+}
+
+void DisplayWidget::RedrawRegion(const DisplayRect& region) {
+  if (region.w <= 0 || region.h <= 0)
+    return;
+  if (stale_region_) {
+    // Changes nobody painted yet, as while the window is covered, add up.
+    const DisplayRect& old = *stale_region_;
+    const double x = std::min(old.x, region.x);
+    const double y = std::min(old.y, region.y);
+    stale_region_ = {.x = x,
+                     .y = y,
+                     .w = std::max(old.x + old.w, region.x + region.w) - x,
+                     .h = std::max(old.y + old.h, region.y + region.h) - y};
+  } else {
+    stale_region_ = region;
+  }
+  constexpr double kMargin = 1.0;
+  update(DisplayPageRectToWidget(region, document_->PageBounds(), size())
+             .adjusted(-kMargin, -kMargin, kMargin, kMargin)
+             .toAlignedRect());
+}
+
+bool DisplayWidget::RenderFrame(bool whole, DisplayError* error) {
+  const auto stride = static_cast<int32_t>(frame_.bytesPerLine());
+  if (!whole &&
+      (!stale_region_ ||
+       document_->RenderRegionBgra(frame_.bits(), frame_.width(),
+                                   frame_.height(), stride, *stale_region_))) {
+    stale_region_.reset();
+    return true;
+  }
+  // Kept stale on failure, so the next paint tries again.
+  frame_stale_ = !document_->RenderBgra(frame_.bits(), frame_.width(),
+                                        frame_.height(), stride, error);
+  stale_region_.reset();
+  return !frame_stale_;
+}
+
+void DisplayWidget::Blink() {
+  const std::optional<std::chrono::milliseconds> period =
+      document_ ? document_->BlinkPeriod() : std::nullopt;
+  if (!period)
+    return;
+  // The clock itself, not a count of ticks, so every drawing on the screen
+  // blinks together (BlinkPhaseAt in base/blinker.h).
+  const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+      scada::Now().time_since_epoch());
+  if (const DisplayRect changed = document_->AdvanceTime(now); changed.w > 0) {
+    RedrawRegion(changed);
+  }
+  blink_timer_.start(*period - now % *period);
+}
+
+void DisplayWidget::showEvent(QShowEvent* event) {
+  QWidget::showEvent(event);
+  Blink();
+}
+
+void DisplayWidget::hideEvent(QHideEvent* event) {
+  QWidget::hideEvent(event);
+  blink_timer_.stop();
 }
 
 void DisplayWidget::mousePressEvent(QMouseEvent* event) {

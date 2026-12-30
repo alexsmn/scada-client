@@ -353,8 +353,11 @@ TEST_F(ModusControllerTest, AnUnacknowledgedAlarmBlinksWithTheBlinker) {
   std::shared_ptr<MockTimedData> alarmed = BindFormula("TS_Q1");
   ON_CALL(*alarmed, IsAlerting()).WillByDefault(Return(true));
   BindFormula("TS_Q2");
+  // An alarm tag's alarm is shown by the drawing's formulas, without a frame.
+  std::shared_ptr<MockTimedData> watched = BindFormula("{TS_Q3}");
+  ON_CALL(*watched, IsAlerting()).WillByDefault(Return(true));
 
-  wrapper_.set_data_sources({"TS_Q1", "TS_Q2"});
+  wrapper_.set_data_sources({"TS_Q1", "TS_Q2", "{AE:TS_Q3}"});
   ModusController controller = MakeController();
   // Kept alive: the controller stops drawing once the window's widgets go.
   std::unique_ptr<UiView> view = controller.Init(WindowDefinition{});

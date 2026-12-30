@@ -2,6 +2,7 @@
 
 #include "scada/node_id.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -32,7 +33,19 @@ struct DisplayDataSourceReading {
   int32_t quality = 0;
   // The object has an unacknowledged alarm — 2.5.7's «НеКвитировано» style.
   bool alerting = false;
+  // When the reading was taken, since the Unix epoch; what its object is
+  // called; and its units. A Vidicon schematic's formulas show them. Nullopt
+  // or empty when not known.
+  std::optional<std::chrono::milliseconds> timestamp;
+  std::string description;
+  std::string units;
 };
+
+// The object a Vidicon schematic's alarm tag watches: `{Phase.A}` for
+// `{AE:Phase.A}`, and with a computer's name `{\\host\Phase.A}` for
+// `{\\host\AE:Phase.A}`. Such a tag reads 1 while that object has an
+// unacknowledged alarm and 0 otherwise. Nullopt for any other data source.
+std::optional<std::string> DisplayAlarmTagObject(std::string_view data_source);
 
 // Keeps a schematic's bound elements live (backlog 915).
 //
@@ -87,6 +100,11 @@ class DisplayLiveData {
   // The latest reading for one data source, as last reported.
   static DisplayDataSourceReading MakeReading(std::string_view data_source,
                                               const TimedDataSpec& spec);
+
+  // The reading of an alarm tag, from `reading` of the object it watches: 1
+  // while that has an unacknowledged alarm, and otherwise 0.
+  static DisplayDataSourceReading MakeAlarmReading(
+      DisplayDataSourceReading reading);
 
  private:
   struct Binding;
