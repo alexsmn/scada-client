@@ -258,10 +258,15 @@ void WriteModel::FetchConditionInputs() {
     if (!input)
       continue;
     const NodeRef node = input->GetNode();
-    if (!node || (node.fetched() && node.children_fetched()) ||
-        !condition_inputs_fetching_.insert(node.node_id()).second) {
+    if (!node || !condition_inputs_fetching_.insert(node.node_id()).second)
       continue;
-    }
+    condition_input_specs_.emplace_back(input).property_change_handler =
+        [this](const PropertySet&) {
+          if (condition_change_handler)
+            condition_change_handler();
+        };
+    if (node.fetched() && node.children_fetched())
+      continue;
     condition_input_fetches_.push_back(
         node.SubscribeNodeFetched([this](const NodeFetchedEvent&) {
           if (condition_change_handler)

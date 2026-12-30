@@ -18,6 +18,8 @@
 #include "scada/attribute_service_mock.h"
 #include "scada/co_result.h"
 #include "scada/method_service_mock.h"
+#include "timed_data/timed_data_observer.h"
+#include "timed_data/timed_data_property.h"
 #include "timed_data/timed_data_service_mock.h"
 
 #include <gmock/gmock.h>
@@ -1276,6 +1278,44 @@ TEST_F(WriteModelConditionTest, AnUnmetConditionSaysWhatItsInputsReadNow) {
       text.starts_with(u"Required: TIT.211 > 70; now: "
                        u"Oil temperature (TIT.211) = 58"))
       << UtfConvert<char>(text);
+}
+
+// How an input reads can change while its value stands still, as when the
+// shared format it names is loaded. The formula's result does not, so the row
+// is redrawn by the input's own word.
+TEST_F(WriteModelConditionTest, TheConditionIsRedrawnWhenAnInputReadsAnew) {
+  const scada::NodeId input_id{9400, 1};
+  node_service_.Add(scada::NodeState{.node_id = input_id,
+                                     .node_class = scada::NodeClass::Variable,
+                                     .type_definition_id = kDataItemTypeId});
+  auto input = std::make_shared<NiceMock<MockTimedData>>();
+  ON_CALL(*input, GetNode()).WillByDefault([this, input_id] {
+    return node_service_.GetNode(input_id);
+  });
+  TimedDataObserver* input_observer = nullptr;
+  ON_CALL(*input, AddObserver(_))
+      .WillByDefault(
+          [&](TimedDataObserver& observer) { input_observer = &observer; });
+  const std::vector<std::shared_ptr<TimedData>> operands{input};
+  ON_CALL(*condition_data_, GetOperands())
+      .WillByDefault(
+          Return(std::span<const std::shared_ptr<TimedData>>{operands}));
+  TimedDataObserver* condition_observer = nullptr;
+  ON_CALL(*condition_data_, AddObserver(_))
+      .WillByDefault(
+          [&](TimedDataObserver& observer) { condition_observer = &observer; });
+  SetCondition(false);
+  auto model = CreateModel();
+  int redraws = 0;
+  model->condition_change_handler = [&] { ++redraws; };
+  model->current_change_handler = [] {};
+  ASSERT_NE(condition_observer, nullptr);
+  condition_observer->OnPropertyChanged(PropertySet(PROPERTY_CURRENT));
+  ASSERT_NE(input_observer, nullptr);
+  redraws = 0;
+
+  input_observer->OnPropertyChanged(PropertySet(PROPERTY_CURRENT));
+  EXPECT_EQ(redraws, 1);
 }
 
 // A condition whose operands are invalid blocks the command too, but for a

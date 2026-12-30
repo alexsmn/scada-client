@@ -139,6 +139,25 @@ TEST_F(LimitModelTest, WriteLimitsClearsEmptiedBands) {
   EXPECT_TRUE(executed);
 }
 
+// Every band shown is written back, so a coarse display format must not round
+// one: opening the dialog and pressing Apply would store the rounded limit.
+TEST_F(LimitModelTest, BandsAreShownInFullWhateverTheDisplayFormat) {
+  const NodeRef item = node_service_.Add(scada::NodeState{
+      .node_id = scada::NodeId{kItemNodeId + 1, 1},
+      .type_definition_id = scada::data_items::id::AnalogItemType,
+      .properties = {{scada::data_items::id::AnalogItemType_DisplayFormat,
+                      scada::String{"0"}},
+                     {scada::data_items::id::AnalogItemType_LimitLo, -0.125},
+                     {scada::data_items::id::AnalogItemType_LimitHi, 10.25}}});
+  const LimitModel model{LimitDialogContext{
+      .executor_ = executor_, .node_ = item, .task_manager_ = task_manager_}};
+
+  const LimitModel::Limits limits = model.GetLimits();
+  EXPECT_EQ(limits.lo, u"-0.125");
+  EXPECT_EQ(limits.hi, u"10.25");
+  EXPECT_EQ(limits.lolo, u"");
+}
+
 // The bands are shown in the interface's number format, so «10,8» from the
 // Russian interface is read back as the same value.
 TEST_F(LimitModelTest, ADecimalCommaIsReadAsADecimalPoint) {

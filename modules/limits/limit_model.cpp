@@ -7,9 +7,12 @@
 #include "base/format.h"
 #include "common/format.h"
 #include "model/data_items_node_ids.h"
-#include "node_service/node_format.h"
 #include "scada/co_result.h"
 #include "services/task_manager.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
 
 LimitModel::LimitModel(LimitDialogContext&& context)
     : LimitDialogContext{std::move(context)} {}
@@ -22,14 +25,37 @@ std::u16string LimitModel::GetSourceTitle() const {
   return ToString16(node_.display_name());
 }
 
+namespace {
+
+// A band in full, in the interface's number format. The item's display format
+// is for reading: every band shown is written back on Apply, so one rounded by
+// the format would be stored rounded.
+std::u16string FormatBand(const scada::Variant& band) {
+  double value = 0;
+  if (band.is_null() || !band.get(value))
+    return {};
+  // Room for the longest double without an exponent.
+  std::array<char, 400> buffer;
+  const auto [end, error] =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), value,
+                    std::chars_format::fixed);
+  if (error != std::errc{})
+    return {};
+  std::u16string text{buffer.data(), end};
+  std::ranges::replace(text, u'.',
+                       static_cast<char16_t>(DisplayDecimalSeparator()));
+  return text;
+}
+
+}  // namespace
+
 LimitModel::Limits LimitModel::GetLimits() const {
   auto lo = node_[scada::data_items::id::AnalogItemType_LimitLo].value();
   auto hi = node_[scada::data_items::id::AnalogItemType_LimitHi].value();
   auto lolo = node_[scada::data_items::id::AnalogItemType_LimitLoLo].value();
   auto hihi = node_[scada::data_items::id::AnalogItemType_LimitHiHi].value();
 
-  return {FormatValue(node_, lo, {}, 0), FormatValue(node_, hi, {}, 0),
-          FormatValue(node_, lolo, {}, 0), FormatValue(node_, hihi, {}, 0)};
+  return {FormatBand(lo), FormatBand(hi), FormatBand(lolo), FormatBand(hihi)};
 }
 
 void LimitModel::WriteLimits(const Limits& limits) {

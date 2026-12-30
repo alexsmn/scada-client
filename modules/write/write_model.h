@@ -15,6 +15,7 @@
 
 #include <boost/signals2/connection.hpp>
 
+#include <deque>
 #include <functional>
 #include <optional>
 #include <set>
@@ -248,4 +249,7 @@ class WriteModel : private WriteContext,
   void FetchConditionInputs();
   std::set<scada::NodeId> condition_inputs_fetching_;
   std::vector<boost::signals2::scoped_connection> condition_input_fetches_;
+  // One per input, for a change of how its value reads: the formula reports
+  // only a new result. A deque, as a copied spec loses its handler.
+  std::deque<TimedDataSpec> condition_input_specs_;
 };

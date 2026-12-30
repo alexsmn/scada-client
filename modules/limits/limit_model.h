@@ -34,6 +34,7 @@ class LimitModel : private LimitDialogContext,
 
   std::u16string GetWindowTitle() const;
   std::u16string GetSourceTitle() const;
+  // The bands as stored, not rounded by the item's display format.
   Limits GetLimits() const;
 
   // Posts the operator's edits and returns immediately; the result arrives
