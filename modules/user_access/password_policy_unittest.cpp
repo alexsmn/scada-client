@@ -33,6 +33,17 @@ TEST(PasswordPolicy, EnforcesTheLengthRange) {
       "The password is too long");
 }
 
+// Three characters, six UTF-16 units.
+TEST(PasswordPolicy, CountsCharactersNotUnits) {
+  const PasswordPolicy policy = Policy(5, 5);
+  EXPECT_STREQ(
+      PasswordPolicyViolation(policy, u"\U0001F600\U0001F600\U0001F600"),
+      "The password is too short");
+  EXPECT_EQ(PasswordPolicyViolation(
+                policy, u"\U0001F600\U0001F600\U0001F600\U0001F600!"),
+            nullptr);
+}
+
 TEST(PasswordPolicy, EnforcesTheRequiredCharacterClasses) {
   const PasswordPolicy upper =
       Policy(0, 0, scada::PasswordOptions::kRequiresUpperCaseCharacters);

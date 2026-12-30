@@ -112,12 +112,14 @@ const char* PasswordPolicyViolation(const PasswordPolicy& policy,
                                     const std::u16string& password) {
   // A non-positive bound is "unconstrained", which is what a server with no
   // length policy publishes — not a zero-length requirement.
-  if (policy.min_length > 0 &&
-      static_cast<double>(password.size()) < policy.min_length) {
+  // In characters, as the server counts them: a character outside the Basic
+  // Multilingual Plane is two units, the second of them a low surrogate.
+  const double length = static_cast<double>(std::ranges::count_if(
+      password, [](char16_t c) { return c < 0xDC00 || c > 0xDFFF; }));
+  if (policy.min_length > 0 && length < policy.min_length) {
     return "The password is too short";
   }
-  if (policy.max_length > 0 &&
-      static_cast<double>(password.size()) > policy.max_length) {
+  if (policy.max_length > 0 && length > policy.max_length) {
     return "The password is too long";
   }
   if (Has(policy.options,
