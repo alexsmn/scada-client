@@ -41,7 +41,7 @@ bool FixtureTranslation::Load(const std::filesystem::path& path) {
   return true;
 }
 
-std::string FixtureTranslation::Translate(std::string_view text) const {
+std::string FixtureTranslation::InLanguage(std::string_view text) const {
   const auto i = table_.find(std::string{text});
   if (i != table_.end())
     return i->second;
@@ -50,9 +50,9 @@ std::string FixtureTranslation::Translate(std::string_view text) const {
   return std::string{text};
 }
 
-std::u16string FixtureTranslation::Translate(std::u16string_view text) const {
+std::u16string FixtureTranslation::InLanguage(std::u16string_view text) const {
   return UtfConvert<char16_t>(
-      Translate(UtfConvert<char>(std::u16string{text})));
+      InLanguage(UtfConvert<char>(std::u16string{text})));
 }
 
 void FixtureTranslation::TranslateJson(boost::json::value& value) const {
@@ -60,7 +60,7 @@ void FixtureTranslation::TranslateJson(boost::json::value& value) const {
     return;
   if (auto* text = value.if_string()) {
     if (!std::string_view{*text}.starts_with(kFileNodeIdPrefix))
-      *text = Translate(std::string_view{*text});
+      *text = InLanguage(std::string_view{*text});
   } else if (auto* array = value.if_array()) {
     for (auto& item : *array)
       TranslateJson(item);
@@ -77,20 +77,20 @@ void FixtureTranslation::TranslateNodes(AddressSpaceImpl& address_space) const {
     return;
   for (const auto& [node_id, node] : address_space.node_map()) {
     node->SetDisplayName(
-        scada::LocalizedText{Translate(ToString16(node->GetDisplayName()))});
+        scada::LocalizedText{InLanguage(ToString16(node->GetDisplayName()))});
 
     auto* variable = AsVariable(node);
     if (!variable)
       continue;
     scada::DataValue data_value = variable->GetValue();
     if (const auto* text = data_value.value.get_if<scada::LocalizedText>()) {
-      data_value.value = scada::LocalizedText{Translate(ToString16(*text))};
+      data_value.value = scada::LocalizedText{InLanguage(ToString16(*text))};
     } else if (const auto* texts =
                    data_value.value
                        .get_if<std::vector<scada::LocalizedText>>()) {
       std::vector<scada::LocalizedText> translated;
       for (const scada::LocalizedText& item : *texts)
-        translated.emplace_back(Translate(ToString16(item)));
+        translated.emplace_back(InLanguage(ToString16(item)));
       data_value.value = std::move(translated);
     } else {
       continue;
@@ -105,7 +105,7 @@ FixtureTranslation& GetFixtureTranslation() {
 }
 
 std::u16string FixtureText(std::u16string_view text) {
-  return GetFixtureTranslation().Translate(text);
+  return GetFixtureTranslation().InLanguage(text);
 }
 
 }  // namespace scada::screenshot_generator

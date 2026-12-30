@@ -202,8 +202,9 @@ TEST_F(ScreenshotGenerator, CaptureSettingsPanel) {
   // through to the host's system locale and the published image read
   // "Язык: English" beside a form of Russian labels.
   bool language_matches_labels = false;
-  const auto language = QString::fromStdU16String(Translate(
-      GetScreenshotOptions().language == "en" ? "English" : "Russian"));
+  const auto language = QString::fromStdU16String(
+      GetScreenshotOptions().language == "en" ? Translate("English")
+                                              : Translate("Russian"));
   for (const QComboBox* combo : combos) {
     if (combo->currentText() == language)
       language_matches_labels = true;

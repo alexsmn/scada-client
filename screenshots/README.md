@@ -1,6 +1,6 @@
 # Screen gallery
 
-94 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
+173 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
 
 Each capture is rendered in both appearances. The client follows the host OS light/dark preference by default, so both are what operators actually see. The previews below are the dark render; the light one is linked beside it.
 
@@ -8,117 +8,196 @@ Each capture is rendered in both appearances. The client follows the host OS lig
 
 ## Views
 
-Workspace views and panels — what the operator works in. (59)
+Workspace views and panels — what the operator works in. (110)
 
 | Capture | Preview | |
 |---|---|---|
+| **Account roles en**<br>`account-roles-en.png` | <img src="account-roles-en.png" alt="Account roles en" width="360"> |  |
 | **Account roles**<br>`account-roles.png` | <img src="account-roles.png" alt="Account roles" width="360"> | [Light](account-roles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Admin formats en**<br>`admin-formats-en.png` | <img src="admin-formats-en.png" alt="Admin formats en" width="360"> |  |
 | **Admin formats**<br>`admin-formats.png` | <img src="admin-formats.png" alt="Admin formats" width="360"> | [Light](admin-formats-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Admin historical dbs en**<br>`admin-historical-dbs-en.png` | <img src="admin-historical-dbs-en.png" alt="Admin historical dbs en" width="360"> |  |
 | **Admin historical dbs**<br>`admin-historical-dbs.png` | <img src="admin-historical-dbs.png" alt="Admin historical dbs" width="360"> | [Light](admin-historical-dbs-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Admin simulation en**<br>`admin-simulation-en.png` | <img src="admin-simulation-en.png" alt="Admin simulation en" width="360"> |  |
 | **Admin simulation**<br>`admin-simulation.png` | <img src="admin-simulation.png" alt="Admin simulation" width="360"> | [Light](admin-simulation-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Administration explorer en**<br>`administration-explorer-en.png` | <img src="administration-explorer-en.png" alt="Administration explorer en" width="360"> |  |
 | **Administration explorer**<br>`administration-explorer.png` | <img src="administration-explorer.png" alt="Administration explorer" width="360"> | [Light](administration-explorer-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Audit log en**<br>`audit-log-en.png` | <img src="audit-log-en.png" alt="Audit log en" width="360"> |  |
 | **Audit log**<br>`audit-log.png` | <img src="audit-log.png" alt="Audit log" width="360"> | [Light](audit-log-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Breadcrumb en**<br>`breadcrumb-en.png` | <img src="breadcrumb-en.png" alt="Breadcrumb en" width="360"> |  |
 | **Breadcrumb**<br>`breadcrumb.png` | <img src="breadcrumb.png" alt="Breadcrumb" width="360"> | [Light](breadcrumb-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Bulk create en**<br>`bulk-create-en.png` | <img src="bulk-create-en.png" alt="Bulk create en" width="360"> |  |
 | **Bulk create**<br>`bulk-create.png` | <img src="bulk-create.png" alt="Bulk create" width="360"> | [Light](bulk-create-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Client retransmission en**<br>`client-retransmission-en.png` | <img src="client-retransmission-en.png" alt="Client retransmission en" width="360"> |  |
 | **Client retransmission**<br>`client-retransmission.png` | <img src="client-retransmission.png" alt="Client retransmission" width="360"> | [Light](client-retransmission-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Command field en**<br>`command-field-en.png` | <img src="command-field-en.png" alt="Command field en" width="360"> |  |
 | **Command field**<br>`command-field.png` | <img src="command-field.png" alt="Command field" width="360"> | [Light](command-field-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Config address map en**<br>`config-address-map-en.png` | <img src="config-address-map-en.png" alt="Config address map en" width="360"> |  |
 | **Config address map**<br>`config-address-map.png` | <img src="config-address-map.png" alt="Config address map" width="360"> | [Light](config-address-map-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
 | **Config limits**<br>`config-limits.png` | <img src="config-limits.png" alt="Config limits" width="360"> | [Light](config-limits-light.png) |
 | **Config parameters**<br>`config-parameters.png` | <img src="config-parameters.png" alt="Config parameters" width="360"> | [Light](config-parameters-light.png) |
+| **Data en**<br>`data-en.png` | <img src="data-en.png" alt="Data en" width="360"> |  |
 | **Data**<br>`data.png` | <img src="data.png" alt="Data" width="360"> | [Light](data-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/data/) |
+| **Debugger en**<br>`debugger-en.png` | <img src="debugger-en.png" alt="Debugger en" width="360"> |  |
 | **Debugger**<br>`debugger.png` | <img src="debugger.png" alt="Debugger" width="360"> | [Light](debugger-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/debugger/) |
 | **Device diagnostics**<br>`device-diagnostics.png` | <img src="device-diagnostics.png" alt="Device diagnostics" width="360"> | [Light](device-diagnostics-light.png) |
+| **Device metrics en**<br>`device-metrics-en.png` | <img src="device-metrics-en.png" alt="Device metrics en" width="360"> |  |
 | **Device metrics**<br>`device-metrics.png` | <img src="device-metrics.png" alt="Device metrics" width="360"> | [Light](device-metrics-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Device watch en**<br>`device-watch-en.png` | <img src="device-watch-en.png" alt="Device watch en" width="360"> |  |
 | **Device watch**<br>`device-watch.png` | <img src="device-watch.png" alt="Device watch" width="360"> | [Light](device-watch-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/device-watch/) |
+| **Devices en**<br>`devices-en.png` | <img src="devices-en.png" alt="Devices en" width="360"> |  |
 | **Devices**<br>`devices.png` | <img src="devices.png" alt="Devices" width="360"> | [Light](devices-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Events alarm surface en**<br>`events-alarm-surface-en.png` | <img src="events-alarm-surface-en.png" alt="Events alarm surface en" width="360"> |  |
 | **Events alarm surface**<br>`events-alarm-surface.png` | <img src="events-alarm-surface.png" alt="Events alarm surface" width="360"> | [Light](events-alarm-surface-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/events/) |
+| **Events en**<br>`events-en.png` | <img src="events-en.png" alt="Events en" width="360"> |  |
 | **Events**<br>`events.png` | <img src="events.png" alt="Events" width="360"> | [Light](events-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/events/) |
+| **Favorites en**<br>`favorites-en.png` | <img src="favorites-en.png" alt="Favorites en" width="360"> |  |
 | **Favorites**<br>`favorites.png` | <img src="favorites.png" alt="Favorites" width="360"> | [Light](favorites-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Files en**<br>`files-en.png` | <img src="files-en.png" alt="Files en" width="360"> |  |
 | **Files**<br>`files.png` | <img src="files.png" alt="Files" width="360"> | [Light](files-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Frame decode pane en**<br>`frame-decode-pane-en.png` | <img src="frame-decode-pane-en.png" alt="Frame decode pane en" width="360"> |  |
 | **Frame decode pane**<br>`frame-decode-pane.png` | <img src="frame-decode-pane.png" alt="Frame decode pane" width="360"> | [Light](frame-decode-pane-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/device-watch/) |
+| **Graph cursor en**<br>`graph-cursor-en.png` | <img src="graph-cursor-en.png" alt="Graph cursor en" width="360"> |  |
 | **Graph cursor**<br>`graph-cursor.png` | <img src="graph-cursor.png" alt="Graph cursor" width="360"> | [Light](graph-cursor-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/graph/) |
+| **Hardware tree en**<br>`hardware-tree-en.png` | <img src="hardware-tree-en.png" alt="Hardware tree en" width="360"> |  |
 | **Hardware tree**<br>`hardware-tree.png` | <img src="hardware-tree.png" alt="Hardware tree" width="360"> | [Light](hardware-tree-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Inspector event en**<br>`inspector-event-en.png` | <img src="inspector-event-en.png" alt="Inspector event en" width="360"> |  |
 | **Inspector event**<br>`inspector-event.png` | <img src="inspector-event.png" alt="Inspector event" width="360"> | [Light](inspector-event-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Inspector faceplate en**<br>`inspector-faceplate-en.png` | <img src="inspector-faceplate-en.png" alt="Inspector faceplate en" width="360"> |  |
 | **Inspector faceplate**<br>`inspector-faceplate.png` | <img src="inspector-faceplate.png" alt="Inspector faceplate" width="360"> | [Light](inspector-faceplate-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Inspector panel en**<br>`inspector-panel-en.png` | <img src="inspector-panel-en.png" alt="Inspector panel en" width="360"> |  |
 | **Inspector panel**<br>`inspector-panel.png` | <img src="inspector-panel.png" alt="Inspector panel" width="360"> | [Light](inspector-panel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Limits chart en**<br>`limits-chart-en.png` | <img src="limits-chart-en.png" alt="Limits chart en" width="360"> |  |
 | **Limits chart**<br>`limits-chart.png` | <img src="limits-chart.png" alt="Limits chart" width="360"> | [Light](limits-chart-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/architecture/) |
+| **Object tree en**<br>`object-tree-en.png` | <img src="object-tree-en.png" alt="Object tree en" width="360"> |  |
 | **Object tree**<br>`object-tree.png` | <img src="object-tree.png" alt="Object tree" width="360"> | [Light](object-tree-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Pages**<br>`pages.png` | <img src="pages.png" alt="Pages" width="360"> | [Light](pages-light.png) |
 | **Parameters**<br>`parameters.png` | <img src="parameters.png" alt="Parameters" width="360"> | [Light](parameters-light.png) |
+| **Password policy en**<br>`password-policy-en.png` | <img src="password-policy-en.png" alt="Password policy en" width="360"> |  |
 | **Password policy**<br>`password-policy.png` | <img src="password-policy.png" alt="Password policy" width="360"> | [Light](password-policy-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Portfolio en**<br>`portfolio-en.png` | <img src="portfolio-en.png" alt="Portfolio en" width="360"> |  |
 | **Portfolio**<br>`portfolio.png` | <img src="portfolio.png" alt="Portfolio" width="360"> | [Light](portfolio-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/portfolio/) |
 | **Rail utilities**<br>`rail-utilities.png` | <img src="rail-utilities.png" alt="Rail utilities" width="360"> | [Light](rail-utilities-light.png) |
+| **Report result en**<br>`report-result-en.png` | <img src="report-result-en.png" alt="Report result en" width="360"> |  |
 | **Report result**<br>`report-result.png` | <img src="report-result.png" alt="Report result" width="360"> | [Light](report-result-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/reports/) |
+| **Reports en**<br>`reports-en.png` | <img src="reports-en.png" alt="Reports en" width="360"> |  |
 | **Reports**<br>`reports.png` | <img src="reports.png" alt="Reports" width="360"> | [Light](reports-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/reports/) |
+| **Roles en**<br>`roles-en.png` | <img src="roles-en.png" alt="Roles en" width="360"> |  |
 | **Roles**<br>`roles.png` | <img src="roles.png" alt="Roles" width="360"> | [Light](roles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Series inspector en**<br>`series-inspector-en.png` | <img src="series-inspector-en.png" alt="Series inspector en" width="360"> |  |
 | **Series inspector**<br>`series-inspector.png` | <img src="series-inspector.png" alt="Series inspector" width="360"> | [Light](series-inspector-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/graph/) |
+| **Severity tiles en**<br>`severity-tiles-en.png` | <img src="severity-tiles-en.png" alt="Severity tiles en" width="360"> |  |
 | **Severity tiles**<br>`severity-tiles.png` | <img src="severity-tiles.png" alt="Severity tiles" width="360"> | [Light](severity-tiles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/alarms/) |
+| **Sheet en**<br>`sheet-en.png` | <img src="sheet-en.png" alt="Sheet en" width="360"> |  |
 | **Sheet**<br>`sheet.png` | <img src="sheet.png" alt="Sheet" width="360"> | [Light](sheet-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/sheet/) |
+| **Substation display en**<br>`substation-display-en.png` | <img src="substation-display-en.png" alt="Substation display en" width="360"> |  |
 | **Substation display**<br>`substation-display.png` | <img src="substation-display.png" alt="Substation display" width="360"> | [Light](substation-display-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Summary en**<br>`summary-en.png` | <img src="summary-en.png" alt="Summary en" width="360"> |  |
 | **Summary**<br>`summary.png` | <img src="summary.png" alt="Summary" width="360"> | [Light](summary-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/summary/) |
+| **Table workspace en**<br>`table-workspace-en.png` | <img src="table-workspace-en.png" alt="Table workspace en" width="360"> |  |
 | **Table workspace**<br>`table-workspace.png` | <img src="table-workspace.png" alt="Table workspace" width="360"> | [Light](table-workspace-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Table**<br>`table.png` | <img src="table.png" alt="Table" width="360"> | [Light](table-light.png) |
+| **Ti channel en**<br>`ti-channel-en.png` | <img src="ti-channel-en.png" alt="Ti channel en" width="360"> |  |
 | **Ti channel**<br>`ti-channel.png` | <img src="ti-channel.png" alt="Ti channel" width="360"> | [Light](ti-channel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
+| **Ti element parameters en**<br>`ti-element-parameters-en.png` | <img src="ti-element-parameters-en.png" alt="Ti element parameters en" width="360"> |  |
 | **Ti element parameters**<br>`ti-element-parameters.png` | <img src="ti-element-parameters.png" alt="Ti element parameters" width="360"> | [Light](ti-element-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/development/) |
+| **Ti formula en**<br>`ti-formula-en.png` | <img src="ti-formula-en.png" alt="Ti formula en" width="360"> |  |
 | **Ti formula**<br>`ti-formula.png` | <img src="ti-formula.png" alt="Ti formula" width="360"> | [Light](ti-formula-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/formulas/) |
+| **Ti parameters en**<br>`ti-parameters-en.png` | <img src="ti-parameters-en.png" alt="Ti parameters en" width="360"> |  |
 | **Ti parameters**<br>`ti-parameters.png` | <img src="ti-parameters.png" alt="Ti parameters" width="360"> | [Light](ti-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/development/) |
+| **Transmission rule en**<br>`transmission-rule-en.png` | <img src="transmission-rule-en.png" alt="Transmission rule en" width="360"> |  |
 | **Transmission rule**<br>`transmission-rule.png` | <img src="transmission-rule.png" alt="Transmission rule" width="360"> | [Light](transmission-rule-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Ts channel en**<br>`ts-channel-en.png` | <img src="ts-channel-en.png" alt="Ts channel en" width="360"> |  |
 | **Ts channel**<br>`ts-channel.png` | <img src="ts-channel.png" alt="Ts channel" width="360"> | [Light](ts-channel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
 | **Users admin**<br>`users-admin.png` | <img src="users-admin.png" alt="Users admin" width="360"> | [Light](users-admin-light.png) |
+| **Users en**<br>`users-en.png` | <img src="users-en.png" alt="Users en" width="360"> |  |
+| **Users rbac en**<br>`users-rbac-en.png` | <img src="users-rbac-en.png" alt="Users rbac en" width="360"> |  |
 | **Users rbac**<br>`users-rbac.png` | <img src="users-rbac.png" alt="Users rbac" width="360"> | [Light](users-rbac-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
 | **Users**<br>`users.png` | <img src="users.png" alt="Users" width="360"> | [Light](users-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Watch filter bar en**<br>`watch-filter-bar-en.png` | <img src="watch-filter-bar-en.png" alt="Watch filter bar en" width="360"> |  |
 | **Watch filter bar**<br>`watch-filter-bar.png` | <img src="watch-filter-bar.png" alt="Watch filter bar" width="360"> | [Light](watch-filter-bar-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/device-watch/) |
+| **Workbench activity rail en**<br>`workbench-activity-rail-en.png` | <img src="workbench-activity-rail-en.png" alt="Workbench activity rail en" width="360"> |  |
 | **Workbench activity rail**<br>`workbench-activity-rail.png` | <img src="workbench-activity-rail.png" alt="Workbench activity rail" width="360"> | [Light](workbench-activity-rail-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Workbench overview en**<br>`workbench-overview-en.png` | <img src="workbench-overview-en.png" alt="Workbench overview en" width="360"> |  |
 | **Workbench overview**<br>`workbench-overview.png` | <img src="workbench-overview.png" alt="Workbench overview" width="360"> | [Light](workbench-overview-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Workbench window en**<br>`workbench-window-en.png` | <img src="workbench-window-en.png" alt="Workbench window en" width="360"> |  |
 | **Workbench window**<br>`workbench-window.png` | <img src="workbench-window.png" alt="Workbench window" width="360"> | [Light](workbench-window-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
 
 ## Dialogs
 
-Modal and overlay surfaces. (24)
+Modal and overlay surfaces. (41)
 
 | Capture | Preview | |
 |---|---|---|
+| **About en**<br>`about-en.png` | <img src="about-en.png" alt="About en" width="360"> |  |
 | **About**<br>`about.png` | <img src="about.png" alt="About" width="360"> | [Light](about-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Add favourites en**<br>`add-favourites-en.png` | <img src="add-favourites-en.png" alt="Add favourites en" width="360"> |  |
 | **Add favourites**<br>`add-favourites.png` | <img src="add-favourites.png" alt="Add favourites" width="360"> | [Light](add-favourites-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
+| **Change password en**<br>`change-password-en.png` | <img src="change-password-en.png" alt="Change password en" width="360"> |  |
 | **Change password**<br>`change-password.png` | <img src="change-password.png" alt="Change password" width="360"> | [Light](change-password-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
+| **Client login en**<br>`client-login-en.png` | <img src="client-login-en.png" alt="Client login en" width="360"> |  |
 | **Client login**<br>`client-login.png` | <img src="client-login.png" alt="Client login" width="360"> | [Light](client-login-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/getting-started/) |
+| **Command palette en**<br>`command-palette-en.png` | <img src="command-palette-en.png" alt="Command palette en" width="360"> |  |
 | **Command palette**<br>`command-palette.png` | <img src="command-palette.png" alt="Command palette" width="360"> | [Light](command-palette-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Control select confirm**<br>`control-select-confirm.png` | <img src="control-select-confirm.png" alt="Control select confirm" width="360"> | [Light](control-select-confirm-light.png) |
+| **Csv export en**<br>`csv-export-en.png` | <img src="csv-export-en.png" alt="Csv export en" width="360"> |  |
 | **Csv export**<br>`csv-export.png` | <img src="csv-export.png" alt="Csv export" width="360"> | [Light](csv-export-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/export/) |
+| **Event statistics en**<br>`event-statistics-en.png` | <img src="event-statistics-en.png" alt="Event statistics en" width="360"> |  |
 | **Event statistics**<br>`event-statistics.png` | <img src="event-statistics.png" alt="Event statistics" width="360"> | [Light](event-statistics-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/events/) |
+| **Iec 60870 5 transport en**<br>`iec-60870-5-transport-en.png` | <img src="iec-60870-5-transport-en.png" alt="Iec 60870 5 transport en" width="360"> |  |
+| **Limits en**<br>`limits-en.png` | <img src="limits-en.png" alt="Limits en" width="360"> |  |
 | **Limits**<br>`limits.png` | <img src="limits.png" alt="Limits" width="360"> | [Light](limits-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/architecture/) |
+| **Menu create object service en**<br>`menu-create-object-service-en.png` | <img src="menu-create-object-service-en.png" alt="Menu create object service en" width="360"> |  |
 | **Menu create object service**<br>`menu-create-object-service.png` | <img src="menu-create-object-service.png" alt="Menu create object service" width="360"> | [Light](menu-create-object-service-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Message box en**<br>`message-box-en.png` | <img src="message-box-en.png" alt="Message box en" width="360"> |  |
 | **Message box**<br>`message-box.png` | <img src="message-box.png" alt="Message box" width="360"> | [Light](message-box-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/) |
 | **Multi create**<br>`multi-create.png` | <img src="multi-create.png" alt="Multi create" width="360"> | [Light](multi-create-light.png) |
+| **Settings en**<br>`settings-en.png` | <img src="settings-en.png" alt="Settings en" width="360"> |  |
 | **Settings**<br>`settings.png` | <img src="settings.png" alt="Settings" width="360"> | [Light](settings-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Ti manual control**<br>`ti-manual-control.png` | <img src="ti-manual-control.png" alt="Ti manual control" width="360"> | [Light](ti-manual-control-light.png) |
 | **Ti remote control confirm**<br>`ti-remote-control-confirm.png` | <img src="ti-remote-control-confirm.png" alt="Ti remote control confirm" width="360"> | [Light](ti-remote-control-confirm-light.png) |
+| **Ti remote control disabled en**<br>`ti-remote-control-disabled-en.png` | <img src="ti-remote-control-disabled-en.png" alt="Ti remote control disabled en" width="360"> |  |
 | **Ti remote control disabled**<br>`ti-remote-control-disabled.png` | <img src="ti-remote-control-disabled.png" alt="Ti remote control disabled" width="360"> | [Light](ti-remote-control-disabled-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Ti remote control enabled en**<br>`ti-remote-control-enabled-en.png` | <img src="ti-remote-control-enabled-en.png" alt="Ti remote control enabled en" width="360"> |  |
 | **Ti remote control enabled**<br>`ti-remote-control-enabled.png` | <img src="ti-remote-control-enabled.png" alt="Ti remote control enabled" width="360"> | [Light](ti-remote-control-enabled-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Time range en**<br>`time-range-en.png` | <img src="time-range-en.png" alt="Time range en" width="360"> |  |
 | **Time range**<br>`time-range.png` | <img src="time-range.png" alt="Time range" width="360"> | [Light](time-range-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/graph/) |
+| **Transport en**<br>`transport-en.png` | <img src="transport-en.png" alt="Transport en" width="360"> |  |
 | **Transport**<br>`transport.png` | <img src="transport.png" alt="Transport" width="360"> | [Light](transport-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
 | **Ts manual control**<br>`ts-manual-control.png` | <img src="ts-manual-control.png" alt="Ts manual control" width="360"> | [Light](ts-manual-control-light.png) |
 | **Ts remote control confirm**<br>`ts-remote-control-confirm.png` | <img src="ts-remote-control-confirm.png" alt="Ts remote control confirm" width="360"> | [Light](ts-remote-control-confirm-light.png) |
 | **Ts remote control disabled**<br>`ts-remote-control-disabled.png` | <img src="ts-remote-control-disabled.png" alt="Ts remote control disabled" width="360"> | [Light](ts-remote-control-disabled-light.png) |
 | **Ts remote control enabled**<br>`ts-remote-control-enabled.png` | <img src="ts-remote-control-enabled.png" alt="Ts remote control enabled" width="360"> | [Light](ts-remote-control-enabled-light.png) |
+| **Workbench login en**<br>`workbench-login-en.png` | <img src="workbench-login-en.png" alt="Workbench login en" width="360"> |  |
 | **Workbench login**<br>`workbench-login.png` | <img src="workbench-login.png" alt="Workbench login" width="360"> | [Light](workbench-login-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 
 ## Menus
 
-Menus and context menus, captured open. (11)
+Menus and context menus, captured open. (22)
 
 | Capture | Preview | |
 |---|---|---|
+| **Devices create en**<br>`devices-create-en.png` | <img src="devices-create-en.png" alt="Devices create en" width="360"> |  |
 | **Devices create**<br>`devices-create.png` | <img src="devices-create.png" alt="Devices create" width="360"> | [Light](devices-create-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
+| **Menu copy object en**<br>`menu-copy-object-en.png` | <img src="menu-copy-object-en.png" alt="Menu copy object en" width="360"> |  |
 | **Menu copy object**<br>`menu-copy-object.png` | <img src="menu-copy-object.png" alt="Menu copy object" width="360"> | [Light](menu-copy-object-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Menu create object en**<br>`menu-create-object-en.png` | <img src="menu-create-object-en.png" alt="Menu create object en" width="360"> |  |
 | **Menu create object**<br>`menu-create-object.png` | <img src="menu-create-object.png" alt="Menu create object" width="360"> | [Light](menu-create-object-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Menu delete object en**<br>`menu-delete-object-en.png` | <img src="menu-delete-object-en.png" alt="Menu delete object en" width="360"> |  |
 | **Menu delete object**<br>`menu-delete-object.png` | <img src="menu-delete-object.png" alt="Menu delete object" width="360"> | [Light](menu-delete-object-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Menu excel en**<br>`menu-excel-en.png` | <img src="menu-excel-en.png" alt="Menu excel en" width="360"> |  |
 | **Menu excel**<br>`menu-excel.png` | <img src="menu-excel.png" alt="Menu excel" width="360"> | [Light](menu-excel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/excel/) |
+| **Menu parameters elements copy en**<br>`menu-parameters-elements-copy-en.png` | <img src="menu-parameters-elements-copy-en.png" alt="Menu parameters elements copy en" width="360"> |  |
 | **Menu parameters elements copy**<br>`menu-parameters-elements-copy.png` | <img src="menu-parameters-elements-copy.png" alt="Menu parameters elements copy" width="360"> | [Light](menu-parameters-elements-copy-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu parameters elements en**<br>`menu-parameters-elements-en.png` | <img src="menu-parameters-elements-en.png" alt="Menu parameters elements en" width="360"> |  |
 | **Menu parameters elements**<br>`menu-parameters-elements.png` | <img src="menu-parameters-elements.png" alt="Menu parameters elements" width="360"> | [Light](menu-parameters-elements-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu parameters en**<br>`menu-parameters-en.png` | <img src="menu-parameters-en.png" alt="Menu parameters en" width="360"> |  |
 | **Menu parameters**<br>`menu-parameters.png` | <img src="menu-parameters.png" alt="Menu parameters" width="360"> | [Light](menu-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
+| **Menu scheme en**<br>`menu-scheme-en.png` | <img src="menu-scheme-en.png" alt="Menu scheme en" width="360"> |  |
 | **Menu scheme**<br>`menu-scheme.png` | <img src="menu-scheme.png" alt="Menu scheme" width="360"> | [Light](menu-scheme-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu summary en**<br>`menu-summary-en.png` | <img src="menu-summary-en.png" alt="Menu summary en" width="360"> |  |
 | **Menu summary**<br>`menu-summary.png` | <img src="menu-summary.png" alt="Menu summary" width="360"> | [Light](menu-summary-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/summary/) |
+| **Ti delete en**<br>`ti-delete-en.png` | <img src="ti-delete-en.png" alt="Ti delete en" width="360"> |  |
 | **Ti delete**<br>`ti-delete.png` | <img src="ti-delete.png" alt="Ti delete" width="360"> | [Light](ti-delete-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/development/) |
 
 ## Reading a diff

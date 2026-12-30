@@ -31,8 +31,8 @@ class FixtureTranslation {
   // `text` in the target language, or `text` itself when the table lacks it. A
   // Russian text that a loaded table lacks is named on stderr: it is about to
   // appear in an English capture.
-  std::string Translate(std::string_view text) const;
-  std::u16string Translate(std::u16string_view text) const;
+  std::string InLanguage(std::string_view text) const;
+  std::u16string InLanguage(std::u16string_view text) const;
 
   // Translates every string value of the fixture in place. Object keys, `id`
   // values and node ids stay: they are addresses, and a file's id is its path.
