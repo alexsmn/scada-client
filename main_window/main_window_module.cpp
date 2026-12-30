@@ -389,6 +389,18 @@ void RegisterMainWindowCommandActions(
           .set_disabled_reason_handler([](const GlobalCommandContext&) {
             return Translate(ControlConfirmationAdminOnlyText());
           }));
+  BasicCommand<GlobalCommandContext> inspector_always =
+      MakeProfileOptionCommand(ID_OPT_INSPECTOR_ALWAYS,
+                               Translate("Always Show the Inspector"), profile,
+                               &Profile::inspector_always);
+  // The open windows follow at once.
+  inspector_always.execute_handler =
+      [&profile, toggle = std::move(inspector_always.execute_handler)](
+          const GlobalCommandContext& context) {
+        toggle(context);
+        profile.NotifyChange();
+      };
+  global_commands.AddCommand(std::move(inspector_always));
   global_commands.AddCommand(MakeProfileOptionCommand(
       ID_OPT_SPEECH, Translate("Speech"), profile, &Profile::speech_enabled,
       [&speech_service] { return speech_service.is_ok(); }));
@@ -410,6 +422,10 @@ void RegisterMainWindowCommandActions(
          context.main_window.ShowSettings();
        }});
 
+  ui_command_registry.AddMenuItem({.menu_id = MainMenuId::Settings,
+                                   .order = 100,
+                                   .command_id = ID_OPT_INSPECTOR_ALWAYS,
+                                   .checkable = true});
   ui_command_registry.AddMenuItem({.menu_id = MainMenuId::Settings,
                                    .order = 200,
                                    .command_id = ID_WRITE_CONFIRMATION,

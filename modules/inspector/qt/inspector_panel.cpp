@@ -22,6 +22,7 @@
 #include "services/sparkline.h"
 #include "timed_data/timed_data_spec.h"
 
+#include <QEvent>
 #include <QFont>
 #include <QFrame>
 #include <QGridLayout>
@@ -327,6 +328,7 @@ InspectorPanel::InspectorPanel(InspectorPanelContext context, QWidget* parent)
   content_layout->addWidget(sections_);
   content_layout->addStretch(1);
   scroll->setWidget(content);
+  content->installEventFilter(this);
   root->addWidget(scroll);
   scroll_ = scroll;
 
@@ -367,12 +369,30 @@ void InspectorPanel::SetSectionApplies(int index, bool applies) {
 }
 
 void InspectorPanel::UpdateSectionVisibility() {
-  // Sections describe an element, so they show only under the element card;
-  // an event card or the empty state hides them whatever their panels say.
-  const bool element_shown = stack_ && stack_->currentIndex() == 1;
+  // Sections describe an element, so an event card hides them whatever their
+  // panels say. A device is an element with no value and so no card: its
+  // section stands alone, in place of the empty state.
+  const bool event_shown = stack_->currentIndex() == 2;
   for (const Section& section : sections_list_)
-    section.widget->setVisible(element_shown && section.applies);
+    section.widget->setVisible(!event_shown && section.applies);
+  stack_->setVisible(stack_->currentIndex() != 0 || !HasContent());
   updateGeometry();
+}
+
+bool InspectorPanel::HasContent() const {
+  return stack_->currentIndex() != 0 ||
+         std::ranges::any_of(sections_list_, &Section::applies);
+}
+
+bool InspectorPanel::eventFilter(QObject* watched, QEvent* event) {
+  // The card needs another width: new text, or the fonts it gets when it first
+  // shows. The scroll area keeps that to itself, so without this the dock stays
+  // at the last card's width and cuts this one off.
+  if (event->type() == QEvent::LayoutRequest && scroll_ &&
+      watched == scroll_->widget()) {
+    updateGeometry();
+  }
+  return QWidget::eventFilter(watched, event);
 }
 
 QSize InspectorPanel::minimumSizeHint() const {
@@ -708,8 +728,9 @@ void InspectorPanel::ShowTimeline(
 void InspectorPanel::Clear() {
   spec_.reset();
   multi_specs_.clear();
-  if (stack_)
-    stack_->setCurrentIndex(0);
+  stack_->setCurrentIndex(0);
+  for (Section& section : sections_list_)
+    section.applies = false;
   UpdateSectionVisibility();
   // The series section belongs to a selection, not to the panel: leaving it
   // filled would let the next element card open reporting the previous view's

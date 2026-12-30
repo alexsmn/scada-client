@@ -238,6 +238,8 @@ class InspectorPanel : public QWidget {
   // At least the current card's own minimum width, so a narrow dock never
   // clips it; see the definition.
   QSize minimumSizeHint() const override;
+  // Passes the card's change of width on to the dock.
+  bool eventFilter(QObject* watched, QEvent* event) override;
 
   // Adds a section below the element card: `title` as its heading, then
   // `content`, which the panel takes over. A specialist panel a module
@@ -247,8 +249,10 @@ class InspectorPanel : public QWidget {
   // for SetSectionApplies.
   int AddSection(const QString& title, QWidget* content);
 
-  // Shows section `index` while the element card is shown, or hides it.
-  // Called with what the section's panel answered for the new selection.
+  // Shows section `index`, or hides it. Called after each ShowSelection with
+  // what the section's panel answered for the selection. A section shows under
+  // the element card, or by itself for an element with no value of its own, as
+  // a device; an event card hides it.
   void SetSectionApplies(int index, bool applies);
 
   explicit InspectorPanel(InspectorPanelContext context,
@@ -262,6 +266,9 @@ class InspectorPanel : public QWidget {
 
   // Clears to the empty state.
   void Clear();
+
+  // Whether anything but the empty state is shown.
+  bool HasContent() const;
 
   // Fills the element sections directly. This is the render primitive that
   // ShowSelection drives, and the seam the widget tests exercise.

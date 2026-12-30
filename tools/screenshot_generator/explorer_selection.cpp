@@ -237,7 +237,8 @@ void SelectSignalForInspector(MainWindow& main_window,
       inspected,
       QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 
-  // The card fills in two steps — ShowSelection switches to the element page
+  // The dock comes up a moment after the selection (InspectorVisibility), and
+  // the card fills in two steps — ShowSelection switches to the element page
   // synchronously, and the readout arrives with the value — so wait for the
   // second one. A "—" readout is the failure this guards: it means the panel is
   // on screen holding nothing, which is the state the selection was made to
@@ -247,8 +248,8 @@ void SelectSignalForInspector(MainWindow& main_window,
   auto* value = window.findChild<QLabel*>("inspectorValue");
   ASSERT_NE(value, nullptr);
   const bool filled = WaitUntil([&] {
-    return stack->currentIndex() == 1 && !value->text().isEmpty() &&
-           value->text() != QStringLiteral("—");
+    return stack->currentIndex() == 1 && stack->isVisible() &&
+           !value->text().isEmpty() && value->text() != QStringLiteral("—");
   });
   EXPECT_TRUE(filled) << "Inspector did not fill for the Explorer selection"
                       << " | page=" << stack->currentIndex()

@@ -25,6 +25,8 @@ TEST(SettingsCatalogDefaultsTest, EveryDefaultMatchesItsOwner) {
   EXPECT_EQ(SettingDefaultChecked(ID_EVENT_PLAY_SOUND),
             profile.event_play_sound);
   EXPECT_EQ(SettingDefaultChecked(ID_OPT_SPEECH), profile.speech_enabled);
+  EXPECT_EQ(SettingDefaultChecked(ID_OPT_INSPECTOR_ALWAYS),
+            profile.inspector_always);
   EXPECT_EQ(SettingDefaultChecked(ID_WRITE_CONFIRMATION),
             profile.control_confirmation);
   EXPECT_EQ(SettingDefaultChecked(ID_MODUS_TOPOLOGY), profile.modus.topology);
@@ -40,7 +42,7 @@ TEST(SettingsCatalogDefaultsTest, EveryToggleWithADefaultIsPinned) {
     if (SettingDefaultChecked(command_id))
       ++with_default;
   }
-  EXPECT_EQ(with_default, 9);
+  EXPECT_EQ(with_default, 10);
 }
 
 }  // namespace

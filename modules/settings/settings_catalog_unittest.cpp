@@ -68,6 +68,8 @@ class SettingsMenuFixture : public ::testing::Test {
  protected:
   SettingsMenuFixture() {
     settings_.AddCheckItem(ID_VIEW_STATUS_BAR, u"Status Bar");
+    settings_.AddCheckItem(ID_OPT_INSPECTOR_ALWAYS,
+                           u"Always Show the Inspector");
 
     settings_.AddSeparator(scada::aui::NORMAL_SEPARATOR);
     settings_.AddCheckItem(ID_WRITE_CONFIRMATION, u"Control Confirmation");
@@ -189,7 +191,7 @@ TEST_F(SettingsMenuFixture, RowsAreInScreenOrderNotMenuOrder) {
                 "language", "colour-scheme", "widget-style", "sound-on-events",
                 "speech", "show-events", "hide-events", "flash-window",
                 "control-confirmation", "control-success", "status-bar",
-                "modus-topology", "open-displays-folder"}));
+                "inspector-always", "modus-topology", "open-displays-folder"}));
 }
 
 // A row's title is the command's own, so the surface and the menu cannot say
@@ -280,7 +282,7 @@ TEST_F(SettingsMenuFixture, CategoriesGroupInScreenOrderAndDropEmptyOnes) {
                 SettingCategory::kAppearance, SettingCategory::kEventsAlarms,
                 SettingCategory::kControl, SettingCategory::kWorkspace,
                 SettingCategory::kDisplays}));
-  EXPECT_EQ(sizes, (std::vector<size_t>{3, 5, 2, 1, 2}));
+  EXPECT_EQ(sizes, (std::vector<size_t>{3, 5, 2, 2, 2}));
 
   // A category with nothing left in it is a table-of-contents entry that
   // scrolls nowhere, so it is dropped rather than drawn empty.
@@ -341,7 +343,7 @@ TEST_F(SettingsMenuFixture, ScopeTabsOfferOnlyScopesSomeRowUses) {
 // holds.
 TEST_F(SettingsMenuFixture, ActionsAreCountedApartAndAreNeverAScopeTab) {
   const SettingRowCounts counts = CountSettingRows(Catalog());
-  EXPECT_EQ(counts.settings, 12u);
+  EXPECT_EQ(counts.settings, 13u);
   EXPECT_EQ(counts.actions, 1u);
 
   EXPECT_EQ(std::ranges::count(SettingStorageScopes(), SettingScope::kAction),

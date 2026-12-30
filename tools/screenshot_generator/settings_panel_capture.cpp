@@ -150,6 +150,11 @@ TEST_F(ScreenshotGenerator, CaptureSettingsPanel) {
   // rather than by constructing a panel here.
   auto* main_window = dynamic_cast<MainWindow*>(&main_windows.front());
   ASSERT_NE(main_window, nullptr);
+  // The panel covers the window. Its natural width here is only its minimum,
+  // which since 2026-12-29 leaves out the hidden Inspector and cuts the rows
+  // off, so the window gets the width of settings.png's spec.
+  constexpr int kWindowWidth = 949;
+  qmain->resize(kWindowWidth, qmain->height());
   main_window->ShowSettings();
   for (int i = 0; i < 10; ++i)
     QApplication::processEvents();

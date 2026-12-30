@@ -627,9 +627,9 @@ TEST(MainWindowQtTest, NoRegistryMeansTheInspectorAlone) {
               ElementsAre(QStringLiteral("InspectorDock")));
 }
 
-// Window > Inspector (ID_VIEW_INSPECTOR, Ctrl+I) runs these. Closing the dock
-// from its title bar hides it, and the toggle must read that as closed and
-// bring it back -- until 2026-12-20 nothing on screen could.
+// Window > Inspector (ID_VIEW_INSPECTOR, Ctrl+I) runs these. Nothing is
+// selected here, so the dock is away until the command brings it. When it is
+// there at all is InspectorVisibility's, tested on its own.
 TEST(MainWindowQtTest, TheInspectorTogglesAndReportsItsVisibility) {
   MainWindowQtHarness harness{u"Top"};
   MainWindow& window = harness.main_window();
@@ -637,14 +637,17 @@ TEST(MainWindowQtTest, TheInspectorTogglesAndReportsItsVisibility) {
   ASSERT_NE(dock, nullptr);
 
   EXPECT_TRUE(window.HasInspector());
-  EXPECT_TRUE(window.IsInspectorVisible());
-
-  dock->close();  // what the dock's own close button does
   EXPECT_FALSE(window.IsInspectorVisible());
 
   window.SetInspectorVisible(true);
   EXPECT_TRUE(window.IsInspectorVisible());
   EXPECT_FALSE(dock->isHidden());
+
+  dock->close();  // what the dock's own close button does
+  EXPECT_FALSE(window.IsInspectorVisible());
+
+  window.RevealInspector();
+  EXPECT_TRUE(window.IsInspectorVisible());
 
   window.SetInspectorVisible(false);
   EXPECT_FALSE(window.IsInspectorVisible());

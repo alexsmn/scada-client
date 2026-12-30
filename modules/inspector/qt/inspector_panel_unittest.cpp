@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -468,6 +469,50 @@ TEST_F(InspectorPanelTest, ASectionShowsOnlyUnderTheElementCardWhileItApplies) {
   panel.SetSectionApplies(index, false);
   panel.ShowElement(InspectorElementView{.title = QStringLiteral("Ua")});
   EXPECT_TRUE(section->isHidden());
+}
+
+// The dock around the panel follows what the shown card needs, also when that
+// changes by itself: a limit that loads late, or the fonts of the first show.
+TEST_F(InspectorPanelTest, TheHostHearsThatTheCardGotWider) {
+  QWidget host;
+  auto* layout = new QHBoxLayout{&host};
+  layout->setContentsMargins(0, 0, 0, 0);
+  auto* panel = new InspectorPanel{InspectorPanelContext{}};
+  layout->addWidget(panel);
+  auto* content = new QWidget;
+  const int index = panel->AddSection(QStringLiteral("Diagnostics"), content);
+  panel->SetSectionApplies(index, true);
+  host.show();
+  QCoreApplication::processEvents();
+  ASSERT_LT(panel->width(), 700);
+
+  content->setMinimumWidth(700);
+  for (int i = 0; i < 5; ++i)
+    QCoreApplication::processEvents();
+  EXPECT_GE(panel->width(), 700);
+}
+
+// A device has no value of its own, so there is no element card: its section
+// stands alone. Until 2026-12-29 the panel said that nothing was selected.
+TEST_F(InspectorPanelTest, ASectionStandsAloneForAnElementWithNoValue) {
+  InspectorPanel panel{InspectorPanelContext{}};
+  auto* content = new QLabel{QStringLiteral("device")};
+  const int index = panel.AddSection(QStringLiteral("Diagnostics"), content);
+  const auto* stack =
+      panel.findChild<QWidget*>(QStringLiteral("inspectorStack"));
+  ASSERT_NE(stack, nullptr);
+  EXPECT_FALSE(panel.HasContent());
+  EXPECT_FALSE(stack->isHidden());
+
+  panel.Clear();
+  panel.SetSectionApplies(index, true);
+  EXPECT_TRUE(panel.HasContent());
+  EXPECT_FALSE(content->parentWidget()->isHidden());
+  EXPECT_TRUE(stack->isHidden()) << "the empty state gives way";
+
+  panel.SetSectionApplies(index, false);
+  EXPECT_FALSE(panel.HasContent());
+  EXPECT_FALSE(stack->isHidden());
 }
 
 // The swatch is the panel's one writing field, and it writes through the host

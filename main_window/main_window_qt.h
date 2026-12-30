@@ -23,6 +23,7 @@ class NodeId;
 class ActivityBar;
 class ContextBar;
 class ContextBarDock;
+class InspectorVisibility;
 class RailPagesController;
 class RailUtilitiesController;
 class CommandShortcuts;
@@ -291,6 +292,8 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // The Inspector's host dock, kept so the Device-diagnostics dock can tabify
   // onto it.
   QDockWidget* inspector_dock_ = nullptr;
+  // Shows that dock while something is selected.
+  std::unique_ptr<InspectorVisibility> inspector_visibility_;
 
   // The right dock's specialist panels, contributed by feature modules
   // through the SelectionPanelRegistry. Each is fed every selection change and

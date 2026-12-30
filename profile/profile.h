@@ -28,6 +28,10 @@ struct MainWindowDef {
   State state = State::kNormal;
   int page_id = 0;
   bool status_bar = true;
+  // Off once the operator closed the Inspector, which then stays closed until
+  // they open it again. Whether an open one is on screen is another question;
+  // see InspectorVisibility.
+  bool inspector = true;
   // The activity rail's selected left-pane mode, as a `PaneMode::key`. Empty
   // means "never chosen" — the window infers one from the page it opens.
   // Stored as a string, not an enum, so a value written by another build
@@ -172,6 +176,10 @@ class Profile {
 
   // announce new alarms aloud; saved as `speech` (backlog 1046)
   bool speech_enabled = true;
+
+  // Keep the Inspector on screen with nothing selected; saved as
+  // `inspectorAlways`.
+  bool inspector_always = false;
 
   // Ask before sending a control command. Deliberately NOT saved:
   // `ClientApplication::LoadProfileAsync` builds a fresh Profile at every

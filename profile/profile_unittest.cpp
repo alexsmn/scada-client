@@ -97,6 +97,19 @@ TEST(ProfileTest, SpeechSurvivesARoundTripThroughAFreshProfile) {
   EXPECT_FALSE(after.speech_enabled);
 }
 
+TEST(ProfileTest, TheInspectorsTwoChoicesSurviveARoundTrip) {
+  Profile before;
+  ASSERT_FALSE(before.inspector_always);
+  before.inspector_always = true;
+  ASSERT_TRUE(before.GetMainWindow(1).inspector);
+  before.GetMainWindow(1).inspector = false;
+
+  Profile after;
+  after.Load(before.SaveToValue());
+  EXPECT_TRUE(after.inspector_always);
+  EXPECT_FALSE(after.GetMainWindow(1).inspector);
+}
+
 // A profile saved before the key existed keeps the default (on).
 TEST(ProfileTest, SpeechDefaultsOnWhenTheProfileHasNoKey) {
   Profile profile;

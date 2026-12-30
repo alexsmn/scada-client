@@ -3986,6 +3986,14 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <translation>Показывать строку состояния в этом окне.</translation>
     </message>
     <message>
+        <source>Always Show the Inspector</source>
+        <translation>Всегда показывать инспектор</translation>
+    </message>
+    <message>
+        <source>Keep the Inspector on screen with nothing selected. When off, it appears once a tag, a device or a row in the open window is selected.</source>
+        <translation>Держать инспектор на экране, даже когда ничего не выделено. Если выключено, он появляется, когда выделен тег, устройство или строка в открытом окне.</translation>
+    </message>
+    <message>
         <source>Draw the Modus topology layer over the display.</source>
         <translation>Отображать слой топологии Modus поверх мнемосхемы.</translation>
     </message>

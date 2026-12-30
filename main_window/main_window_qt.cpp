@@ -27,6 +27,7 @@
 #include "main_window/command_shortcuts_qt.h"
 #include "main_window/context_bar_dock_qt.h"
 #include "main_window/context_bar_qt.h"
+#include "main_window/inspector_visibility_qt.h"
 #include "main_window/main_menu/main_menu_model.h"
 #include "main_window/main_window_command_router.h"
 #include "main_window/main_window_manager.h"
@@ -240,6 +241,10 @@ MainWindow::MainWindow(MainWindowContext&& context)
   CreateContextBar();
   CreateInspectorPanel();
   CreateSelectionPanels();
+  // Hides the dock, which until then has to be shown to be given its width.
+  inspector_visibility_ = std::make_unique<InspectorVisibility>(
+      *inspector_dock_, profile_,
+      [this]() -> MainWindowDef& { return GetPrefs(); });
   palette_ =
       std::make_unique<CommandPaletteLauncher>(CommandPaletteLauncherContext{
           .executor_ = executor_,
@@ -291,6 +296,8 @@ MainWindow::MainWindow(MainWindowContext&& context)
   change_profile_connection_ = profile_.AddChangeObserver([this] {
     const MainWindowDef& prefs = GetPrefs();
     statusBar()->setVisible(prefs.status_bar);
+    if (inspector_visibility_)
+      inspector_visibility_->Update();
   });
 }
 
@@ -785,27 +792,18 @@ void MainWindow::CreateSelectionPanels() {
 }
 
 void MainWindow::RevealInspector() {
-  if (!inspector_dock_)
-    return;
   // Shown as well as raised: the operator may have closed the dock, and a
   // reveal that silently does nothing reads as a dead double-click.
-  inspector_dock_->show();
-  inspector_dock_->raise();
+  SetInspectorVisible(true);
 }
 
 bool MainWindow::IsInspectorVisible() const {
-  // Not hidden, rather than visible: a dock tabbed behind another is still
-  // open, and Window > Inspector should read as checked for it.
-  return inspector_dock_ && !inspector_dock_->isHidden();
+  return inspector_visibility_ && inspector_visibility_->IsVisible();
 }
 
 void MainWindow::SetInspectorVisible(bool visible) {
-  if (!inspector_dock_)
-    return;
-  if (visible)
-    RevealInspector();
-  else
-    inspector_dock_->hide();
+  if (inspector_visibility_)
+    inspector_visibility_->SetVisible(visible);
 }
 
 void MainWindow::OpenPage(const Page& page) {
@@ -822,6 +820,10 @@ void MainWindow::OpenPage(const Page& page) {
     // pane set is authoritative.
     BaseMainWindow::OpenPage(page);
   }
+
+  // And whether the Inspector was on screen, for the selection of that time.
+  if (inspector_visibility_)
+    inspector_visibility_->Update();
 
   // The restored dock blob carries the window's corners too, and a page saved
   // before the sidebar ran to the top gives the left one to the bar.
@@ -876,6 +878,8 @@ void MainWindow::OnSelectionChanged() {
     if (inspector_ && selection_panel_sections_[i] >= 0)
       inspector_->SetSectionApplies(selection_panel_sections_[i], applies);
   }
+  if (inspector_visibility_)
+    inspector_visibility_->SetSubject(inspector_->HasContent());
 
   // Resolve the context menu's commands against the new selection now, not
   // first when the operator right-clicks. Resolving is what starts the node

@@ -39,9 +39,9 @@ struct SettingDescriptor {
 
 // The inventory, in screen order.
 //
-// Fifteen rows over five categories, which is the Qt half of the twenty rows
-// `settings-rows.html` draws: six of that sheet's rows are web-only (the two
-// layout sliders, the rail and Explorer switches, the plant name and the
+// Fourteen rows over five categories, which is the Qt half of the twenty-one
+// rows `settings-rows.html` draws: six of that sheet's rows are web-only (the
+// two layout sliders, the rail and Explorer switches, the plant name and the
 // configuration snapshot) and are absent here rather than drawn disabled.
 // Speech is on the sheet and was missing here until backlog 877.
 //
@@ -175,6 +175,17 @@ constexpr std::array kDescriptors = {
         .control = SettingControl::kToggle,
         .description = "Show the status strip in this window.",
         .default_checked = true,
+    },
+    SettingDescriptor{
+        .command_id = ID_OPT_INSPECTOR_ALWAYS,
+        .id = "inspector-always",
+        .category = SettingCategory::kWorkspace,
+        .scope = SettingScope::kProfile,
+        .control = SettingControl::kToggle,
+        .description = "Keep the Inspector on screen with nothing selected. "
+                       "When off, it appears once a tag, a device or a row in "
+                       "the open window is selected.",
+        .default_checked = false,
     },
     SettingDescriptor{
         .command_id = ID_MODUS_TOPOLOGY,

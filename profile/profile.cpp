@@ -34,6 +34,7 @@ void LoadMainWindowDef(MainWindowDef& main_window,
     main_window.state = MainWindowDef::State::kMaximized;
   }
   main_window.status_bar = GetBool(data, "statusBar", true);
+  main_window.inspector = GetBool(data, "inspector", true);
   main_window.page_id = GetInt(data, "page", 0);
   main_window.pane_mode = GetString(data, "paneMode", "");
 }
@@ -174,6 +175,7 @@ void Profile::Load(const boost::json::value& document) {
   event_flash_window = GetBool(data, "flashOnEvents", event_flash_window);
   event_play_sound = GetBool(data, "soundOnEvents", event_play_sound);
   speech_enabled = GetBool(data, "speech", speech_enabled);
+  inspector_always = GetBool(data, "inspectorAlways", inspector_always);
 
   modus.topology = GetBool(data, "topology", modus.topology);
   // A "modus2" key written by an older client is read by nothing now --
@@ -285,6 +287,7 @@ boost::json::value Profile::SerializeToValue() const {
   SetKey(data, "flashOnEvents", event_flash_window);
   SetKey(data, "soundOnEvents", event_play_sound);
   SetKey(data, "speech", speech_enabled);
+  SetKey(data, "inspectorAlways", inspector_always);
 
   SetKey(data, "topology", modus.topology);
 
@@ -302,6 +305,7 @@ boost::json::value Profile::SerializeToValue() const {
         SetKey(wine, "maximized", true);
       }
       SetKey(wine, "statusBar", main_window.status_bar);
+      SetKey(wine, "inspector", main_window.inspector);
       SetKey(wine, "page", main_window.page_id);
       if (!main_window.pane_mode.empty())
         SetKey(wine, "paneMode", main_window.pane_mode);
