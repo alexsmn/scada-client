@@ -393,7 +393,8 @@ class ClientConnection {
         .scada_client_ = scada::client{services}});
     timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
         .executor_ = executor,
-        .alias_resolver_ = CreateAliasResolver(*node_service_),
+        .alias_resolver_ = CreateAliasResolver(
+            executor, scada::client{services}, *node_service_),
         .node_service_ = *node_service_,
         .history_service_ = services_.history_service_,
         .node_event_provider_ = node_event_provider_,
@@ -1169,7 +1170,8 @@ class TwoServerClient {
           .scada_client_ = scada::client{services}});
       timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
           .executor_ = executor,
-          .alias_resolver_ = CreateAliasResolver(*node_service_),
+          .alias_resolver_ = CreateAliasResolver(
+              executor, scada::client{services}, *node_service_),
           .node_service_ = *node_service_,
           .history_service_ =
               std::shared_ptr<scada::HistoryService>{std::shared_ptr<void>{},

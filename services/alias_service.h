@@ -1,40 +1,66 @@
 #pragma once
 
+#include "base/any_executor.h"
+#include "base/awaitable.h"
 #include "base/boost_log.h"
+#include "base/cancelation.h"
 #include "common/aliases.h"
-#include "node_service/node_ref.h"
+#include "common/tag_address.h"
+#include "scada/client.h"
 
 #include <boost/signals2/connection.hpp>
-#include <map>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
-class NodeRef;
 class NodeService;
 
 struct AliasServiceContext {
   const std::shared_ptr<BoostLogger> logger_;
+  const AnyExecutor executor_;
+  const scada::client scada_client_;
+  // Reports that the server's aliases have changed.
   NodeService& node_service_;
+  // How long after a failed read of the aliases to read them again.
+  const std::chrono::milliseconds retry_delay_ = std::chrono::seconds{5};
 };
 
+// The server's aliases, and which node a name or a tag address of a display
+// means among them (`TagAddressIndex`).
+//
+// They are read whole, straight from the server and many to a request: through
+// the node service each alias would be a node with two requests of its own, and
+// of some thousands the first would be forgotten before the last arrived.
 class AliasService final : private AliasServiceContext {
  public:
   explicit AliasService(AliasServiceContext&& context);
   ~AliasService();
 
+  // Calls back with the node `alias` names, at once if the aliases are here
+  // and otherwise when they arrive. The status is bad when it names none, or
+  // several.
   void Resolve(std::string_view alias, const AliasResolveCallback& callback);
 
  private:
-  void OnFetchCompleted();
+  void StartLoad();
+  Awaitable<void> Load(CancelationRef cancelation);
+  void OnLoaded(scada::TagAddressIndex index);
 
-  void OnNodeFetched(const NodeFetchedEvent& event);
+  void ResolveNow(std::string_view alias,
+                  const AliasResolveCallback& callback) const;
 
-  scada::NodeId ResolveNow(const std::string& alias) const;
-
-  NodeRef aliases_;
-
-  bool fetched_ = false;
+  scada::TagAddressIndex index_;
+  // `index_` holds the server's aliases, though maybe not the latest.
+  bool loaded_ = false;
+  bool loading_ = false;
+  // The aliases changed while they were being read.
+  bool stale_ = false;
   std::unordered_map<std::string, std::vector<AliasResolveCallback>>
       pending_aliases_;
 
-  boost::signals2::scoped_connection node_fetched_connection_;
+  boost::signals2::scoped_connection model_changed_connection_;
+  Cancelation cancelation_;
 };

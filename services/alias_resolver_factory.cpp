@@ -4,7 +4,9 @@
 #include "base/program_options.h"
 #include "services/alias_service.h"
 
-AliasResolver CreateAliasResolver(NodeService& node_service) {
+AliasResolver CreateAliasResolver(AnyExecutor executor,
+                                  scada::client scada_client,
+                                  NodeService& node_service) {
   // Null logger suppresses AliasService diagnostics unless explicitly enabled.
   auto alias_logger =
       client::HasOption("log-alias-service")
@@ -12,7 +14,10 @@ AliasResolver CreateAliasResolver(NodeService& node_service) {
           : nullptr;
 
   auto alias_service = std::make_shared<AliasService>(
-      AliasServiceContext{alias_logger, node_service});
+      AliasServiceContext{.logger_ = alias_logger,
+                          .executor_ = std::move(executor),
+                          .scada_client_ = std::move(scada_client),
+                          .node_service_ = node_service});
 
   return std::bind_front(&AliasService::Resolve, alias_service);
 }
