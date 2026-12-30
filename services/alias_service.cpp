@@ -1,6 +1,8 @@
 #include "alias_service.h"
 
 #include "model/data_items_node_ids.h"
+#include "model/namespaces.h"
+#include "model/node_id_util.h"
 #include "node_service/node_service.h"
 #include "scada/session_service.h"
 #include "scada/standard_node_ids.h"
@@ -16,6 +18,11 @@ namespace {
 // so many is asked about fewer.
 constexpr size_t kAliasesPerRequest = 500;
 
+// Whether `node_id` is a row of the table of short names, or a part of one.
+bool IsShortName(const scada::NodeId& node_id) {
+  return node_id.namespace_index() == scada::NamespaceIndexes::SHORT_NAME;
+}
+
 // Whether a read failed because the server could not be asked, and not because
 // it refused.
 bool IsConnectionLoss(const scada::Status& status) {
@@ -23,27 +30,64 @@ bool IsConnectionLoss(const scada::Status& status) {
          status.code() == scada::StatusCode::Bad_Timeout;
 }
 
-// Reads every alias of the server. A server without the folder has none.
-scada::CoStatusOr<scada::TagAddressIndex> ReadAliases(scada::client client) {
+// What `folder_id` organizes. A server without the folder has nothing there.
+scada::CoStatusOr<std::vector<scada::ReferenceDescription>> ReadFolder(
+    scada::client client,
+    scada::NodeId folder_id) {
   std::vector<scada::BrowseDescription> folder;
-  folder.push_back({.node_id = scada::data_items::id::Aliases,
+  folder.push_back({.node_id = std::move(folder_id),
                     .direction = scada::BrowseDirection::Forward,
                     .reference_type_id = scada::id::Organizes});
   auto children = co_await client.browse(std::move(folder));
   if (!children.ok())
     co_return children.status();
-
-  scada::TagAddressIndex index;
   if (children->size() != 1)
     co_return scada::Status{scada::StatusCode::Bad};
   if (!children->front().ok()) {
     const scada::Status status = children->front().status();
     if (status.code() == scada::StatusCode::Bad_WrongNodeId)
-      co_return index;
+      co_return std::vector<scada::ReferenceDescription>{};
     co_return status;
   }
-  const std::vector<scada::ReferenceDescription> aliases =
-      std::move(*children->front());
+  co_return std::move(*children->front());
+}
+
+// Reads the server's short names: a few rows, each a name and an address. A row
+// that cannot be read fails the whole table, as an alias does: without it a tag
+// that exists would read as missing.
+scada::CoStatusOr<scada::ShortNames> ReadShortNames(scada::client client) {
+  auto rows = co_await ReadFolder(client, scada::data_items::id::ShortNames);
+  if (!rows.ok())
+    co_return rows.status();
+  scada::ShortNames short_names;
+  for (const scada::ReferenceDescription& row : *rows) {
+    const scada::StatusOr<scada::DataValue> address =
+        co_await client.node(scada::MakeNestedNodeId(row.node_id, "Address"))
+            .read_value();
+    const scada::Status status =
+        address.ok() ? scada::Status{address->status_code} : address.status();
+    // Deleted since the folder was read.
+    if (status.code() == scada::StatusCode::Bad_WrongNodeId)
+      continue;
+    if (!status)
+      co_return status;
+    short_names.Add(ToString(row.display_name),
+                    address->value.get_or(std::string{}));
+  }
+  co_return short_names;
+}
+
+// Reads every alias of the server.
+scada::CoStatusOr<scada::TagAddressIndex> ReadAliases(scada::client client) {
+  auto short_names = co_await ReadShortNames(client);
+  if (!short_names.ok())
+    co_return short_names.status();
+  auto folder = co_await ReadFolder(client, scada::data_items::id::Aliases);
+  if (!folder.ok())
+    co_return folder.status();
+
+  scada::TagAddressIndex index{std::move(*short_names)};
+  const std::vector<scada::ReferenceDescription> aliases = std::move(*folder);
 
   size_t limit = kAliasesPerRequest;
   size_t end = 0;
@@ -89,6 +133,18 @@ AliasService::AliasService(AliasServiceContext&& context)
   model_changed_connection_ = node_service_.SubscribeModelChanged(
       scada::data_items::id::Aliases,
       [this](const scada::ModelChangeEvent&) { StartLoad(); });
+  short_names_model_changed_connection_ = node_service_.SubscribeModelChanged(
+      [this](const scada::ModelChangeEvent& event) {
+        if (event.node_id == scada::data_items::id::ShortNames ||
+            IsShortName(event.node_id)) {
+          StartLoad();
+        }
+      });
+  short_names_edited_connection_ = node_service_.SubscribeNodeSemanticChanged(
+      [this](const scada::NodeId& node_id) {
+        if (IsShortName(node_id))
+          StartLoad();
+      });
   if (session_service_) {
     session_connection_ = session_service_->SubscribeSessionStateChanged(
         [this](bool connected, const scada::Status&) {
@@ -110,6 +166,10 @@ void AliasService::Resolve(std::string_view alias,
   if (logger_)
     LOG_INFO(*logger_) << std::format("Pending resolution: {}", alias);
   pending_aliases_[std::string{alias}].emplace_back(callback);
+}
+
+std::string AliasService::ExpandShortNames(std::string_view address) const {
+  return index_.short_names().Expand(address);
 }
 
 void AliasService::StartLoad() {

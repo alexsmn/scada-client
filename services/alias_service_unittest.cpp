@@ -3,7 +3,10 @@
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "model/data_items_node_ids.h"
+#include "model/namespaces.h"
+#include "model/node_id_util.h"
 #include "node_service/test/fake_node_service.h"
+#include "scada/attribute_service_mock.h"
 #include "scada/session_service_mock.h"
 #include "scada/standard_node_ids.h"
 #include "scada/view_service_mock.h"
@@ -33,6 +36,12 @@ class AliasServiceTest : public Test {
           requests_.push_back(inputs.size());
           return scada::MakeViewResult<scada::BrowseResult>(Answer(inputs));
         });
+    ON_CALL(*attribute_service_, Read)
+        .WillByDefault([this](scada::ServiceContext,
+                              std::vector<scada::ReadValueId> inputs) {
+          return scada::MakeAttributeResult<scada::DataValue>(
+              ReadAddresses(inputs));
+        });
     ON_CALL(session_service_, SubscribeSessionStateChanged)
         .WillByDefault(
             [this](const scada::SessionService::SessionStateChangedCallback&
@@ -52,6 +61,17 @@ class AliasServiceTest : public Test {
     std::vector<scada::BrowseResult> results(inputs.size());
     for (size_t i = 0; i < inputs.size(); ++i) {
       results[i].status_code = scada::StatusCode::Good;
+      if (inputs[i].node_id == scada::data_items::id::ShortNames) {
+        results[i].status_code = short_names_status_;
+        for (scada::NumericId row = 0; row < short_names_.size(); ++row) {
+          results[i].references.push_back(
+              {.reference_type_id = scada::id::Organizes,
+               .node_id = ShortNameId(row),
+               .display_name =
+                   scada::ToLocalizedText(short_names_[row].first)});
+        }
+        continue;
+      }
       if (inputs[i].node_id == scada::data_items::id::Aliases) {
         results[i].status_code = folder_status_;
         for (const auto& [name, targets] : aliases_) {
@@ -77,15 +97,38 @@ class AliasServiceTest : public Test {
     return results;
   }
 
+  static scada::NodeId ShortNameId(scada::NumericId row) {
+    return {row + 1, scada::NamespaceIndexes::SHORT_NAME};
+  }
+
+  // The Address of each row of the table of short names asked for.
+  std::vector<scada::DataValue> ReadAddresses(
+      const std::vector<scada::ReadValueId>& inputs) const {
+    std::vector<scada::DataValue> values;
+    for (const scada::ReadValueId& input : inputs) {
+      scada::DataValue value =
+          scada::MakeReadError(scada::StatusCode::Bad_WrongNodeId);
+      for (scada::NumericId row = 0; row < short_names_.size(); ++row) {
+        if (input.node_id ==
+            scada::MakeNestedNodeId(ShortNameId(row), "Address")) {
+          value = scada::MakeReadResult(short_names_[row].second);
+        }
+      }
+      values.push_back(std::move(value));
+    }
+    return values;
+  }
+
   AliasService MakeService() {
-    return AliasService{AliasServiceContext{
-        .logger_ = nullptr,
-        .executor_ = executor_,
-        .scada_client_ =
-            scada::client{scada::services{.view_service = view_service_.get()}},
-        .node_service_ = node_service_,
-        .session_service_ = &session_service_,
-        .retry_delay_ = retry_delay_}};
+    return AliasService{
+        AliasServiceContext{.logger_ = nullptr,
+                            .executor_ = executor_,
+                            .scada_client_ = scada::client{scada::services{
+                                .attribute_service = attribute_service_.get(),
+                                .view_service = view_service_.get()}},
+                            .node_service_ = node_service_,
+                            .session_service_ = &session_service_,
+                            .retry_delay_ = retry_delay_}};
   }
 
   // The answer for `name`: a node, a null one for a refusal, or nullopt while
@@ -108,6 +151,12 @@ class AliasServiceTest : public Test {
   NiceMock<scada::MockSessionService> session_service_;
   const std::shared_ptr<NiceMock<scada::MockViewService>> view_service_ =
       std::make_shared<NiceMock<scada::MockViewService>>();
+  const std::shared_ptr<NiceMock<scada::MockAttributeService>>
+      attribute_service_ =
+          std::make_shared<NiceMock<scada::MockAttributeService>>();
+  // The table of short names: name and address.
+  std::vector<std::pair<std::string, std::string>> short_names_;
+  scada::StatusCode short_names_status_ = scada::StatusCode::Good;
   std::map<std::string, std::vector<scada::NodeId>> aliases_;
   scada::StatusCode folder_status_ = scada::StatusCode::Good;
   std::optional<scada::Status> failure_;
@@ -128,6 +177,45 @@ TEST_F(AliasServiceTest, FindsATagByItsWholeAddress) {
   EXPECT_EQ(Resolve(service, R"({Demo.IEC104.3\PS2.Ua})"), scada::NodeId{});
 }
 
+TEST_F(AliasServiceTest, FindsATagByTheProjectsShortName) {
+  aliases_ = {{R"(Demo.IEC104.3\PS1.Ua)", {kNode1}}, {"[Bay]Ub", {kNode2}}};
+  short_names_ = {{"Link", "Demo.IEC104.3"}, {"Bay", R"([Link]\PS1.)"}};
+  AliasService service = MakeService();
+
+  EXPECT_EQ(Resolve(service, "{[Bay]Ua}"), kNode1);
+  EXPECT_EQ(Resolve(service, R"({[link]\PS1.Ua})"), kNode1);
+  EXPECT_EQ(Resolve(service, R"({Demo.IEC104.3\PS1.Ub})"), kNode2);
+  EXPECT_EQ(Resolve(service, "{[South]Ua}"), scada::NodeId{});
+  EXPECT_EQ(service.ExpandShortNames("{[Bay]Ua}"), R"({Demo.IEC104.3\PS1.Ua})");
+}
+
+TEST_F(AliasServiceTest, AServerWithoutShortNamesHasItsAliases) {
+  aliases_ = {{"u35_s1", {kNode1}}};
+  short_names_status_ = scada::StatusCode::Bad_WrongNodeId;
+  AliasService service = MakeService();
+
+  EXPECT_EQ(Resolve(service, "u35_s1"), kNode1);
+}
+
+TEST_F(AliasServiceTest, FollowsAnEditOfAShortName) {
+  aliases_ = {{R"(Demo.IEC104.3\PS1.Ua)", {kNode1}}};
+  short_names_ = {{"Link", ""}};
+  AliasService service = MakeService();
+  EXPECT_EQ(Resolve(service, "{[Link]PS1.Ua}"), scada::NodeId{});
+
+  short_names_ = {{"Link", R"(Demo.IEC104.3\)"}};
+  node_service_.EmitNodeSemanticChanged(ShortNameId(0));
+  executor_.Poll();
+  EXPECT_EQ(Resolve(service, "{[Link]PS1.Ua}"), kNode1);
+
+  short_names_.clear();
+  node_service_.EmitModelChanged(
+      {.node_id = scada::data_items::id::ShortNames,
+       .verb = scada::ModelChangeEvent::ReferenceDeleted});
+  executor_.Poll();
+  EXPECT_EQ(Resolve(service, "{[Link]PS1.Ua}"), scada::NodeId{});
+}
+
 TEST_F(AliasServiceTest, AnAliasOfSeveralNodesNamesNone) {
   aliases_ = {{"u35_s1", {kNode1, kNode2}}};
   AliasService service = MakeService();
@@ -142,7 +230,7 @@ TEST_F(AliasServiceTest, ReadsThousandsOfAliasesInAFewRequests) {
   AliasService service = MakeService();
 
   EXPECT_EQ(Resolve(service, R"({Demo.IEC104.3\PS2499.Ua})"), kNode1);
-  EXPECT_THAT(requests_, ElementsAre(1, 500, 500, 500, 500, 500));
+  EXPECT_THAT(requests_, ElementsAre(1, 1, 500, 500, 500, 500, 500));
 }
 
 TEST_F(AliasServiceTest, AServerWithoutAliasesAnswersAtOnce) {

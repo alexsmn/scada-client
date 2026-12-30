@@ -64,6 +64,7 @@ export import scada.common;
 
 export {
   // alias_resolver_factory.h
+  using ::ClientAliases;
   using ::CreateAliasResolver;
 
   // alias_service.h

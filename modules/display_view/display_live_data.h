@@ -109,9 +109,12 @@ class DisplayLiveData {
  private:
   struct Binding;
 
+  // Whether `binding` is an alarm tag, short names considered.
+  bool IsAlarmTag(Binding& binding) const;
   const Binding* FindBinding(std::string_view data_source) const;
-  void Report(const Binding& binding) const;
+  void Report(Binding& binding) const;
 
+  TimedDataService& timed_data_service_;
   ReadingCallback callback_;
   std::vector<std::unique_ptr<Binding>> bindings_;
 };

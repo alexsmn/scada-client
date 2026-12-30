@@ -4,7 +4,7 @@
 #include "base/program_options.h"
 #include "services/alias_service.h"
 
-AliasResolver CreateAliasResolver(AnyExecutor executor,
+ClientAliases CreateAliasResolver(AnyExecutor executor,
                                   scada::client scada_client,
                                   NodeService& node_service,
                                   scada::SessionService* session_service) {
@@ -21,5 +21,7 @@ AliasResolver CreateAliasResolver(AnyExecutor executor,
                           .node_service_ = node_service,
                           .session_service_ = session_service});
 
-  return std::bind_front(&AliasService::Resolve, alias_service);
+  return {.resolve = std::bind_front(&AliasService::Resolve, alias_service),
+          .expand_short_names =
+              std::bind_front(&AliasService::ExpandShortNames, alias_service)};
 }

@@ -36,8 +36,8 @@ struct AliasServiceContext {
   const std::chrono::milliseconds retry_delay_ = std::chrono::seconds{5};
 };
 
-// The server's aliases, and which node a name or a tag address of a display
-// means among them (`TagAddressIndex`).
+// The server's aliases and short names, and which node a name or a tag address
+// of a display means among them (`TagAddressIndex`).
 //
 // They are read whole, straight from the server and many to a request: through
 // the node service each alias would be a node with two requests of its own, and
@@ -51,6 +51,10 @@ class AliasService final : private AliasServiceContext {
   // and otherwise when they arrive. The status is bad when it names none, or
   // several, or when the server refuses to give its aliases.
   void Resolve(std::string_view alias, const AliasResolveCallback& callback);
+
+  // `address` with the server's short names replaced, or as it is while they
+  // are not here.
+  std::string ExpandShortNames(std::string_view address) const;
 
  private:
   void StartLoad();
@@ -73,6 +77,8 @@ class AliasService final : private AliasServiceContext {
       pending_aliases_;
 
   boost::signals2::scoped_connection model_changed_connection_;
+  boost::signals2::scoped_connection short_names_model_changed_connection_;
+  boost::signals2::scoped_connection short_names_edited_connection_;
   boost::signals2::scoped_connection session_connection_;
   Cancelation cancelation_;
 };

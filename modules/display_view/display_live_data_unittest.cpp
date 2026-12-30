@@ -9,6 +9,7 @@
 #include "scada/attribute_service.h"
 #include "scada/monitored_item_service_mock.h"
 #include "scada/standard_node_ids.h"
+#include "timed_data/timed_data_service_fake.h"
 #include "timed_data/timed_data_service_impl.h"
 #include "timed_data/timed_data_service_mock.h"
 #include "timed_data/timed_data_spec.h"
@@ -17,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -114,6 +116,48 @@ TEST(DisplayLiveDataTest, AnAlarmTagNamesTheObjectItWatches) {
                             R"({\\host)", R"({\\host\Phase.A})"}) {
     EXPECT_FALSE(DisplayAlarmTagObject(other).has_value()) << other;
   }
+}
+
+// Only the server's table of short names tells it from a tag of a value.
+TEST(DisplayLiveDataTest, AShortNameMayStandForAnAlarmServer) {
+  const std::string alarm = "{[Alarms]PS1.Q1}";
+  const std::string value = "{[Link]PS1.Q1}";
+  FakeTimedDataService service;
+  for (const std::string& source : {alarm, value})
+    service.AddTimedData(source);
+  service.expanded = {{alarm, R"({AE:Demo.IEC104AE.1\PS1.Q1})"},
+                      {value, R"({Demo.IEC104.3\PS1.Q1})"}};
+
+  std::map<std::string, DisplayDataSourceReading> readings;
+  DisplayLiveData live_data{service, std::vector{alarm, value},
+                            [&](const DisplayDataSourceReading& reading) {
+                              readings[reading.data_source] = reading;
+                            }};
+
+  EXPECT_EQ(readings[alarm].text, "0");
+  EXPECT_EQ(readings[value].text, "?");
+}
+
+// An open display keeps the object it found, and so what it reads of it.
+TEST(DisplayLiveDataTest, AnEditedShortNameDoesNotChangeAnOpenAlarmTag) {
+  const std::string alarm = "{[Alarms]PS1.Q1}";
+  const scada::NodeId node_id{1, 1};
+  StaticNodeService node_service;
+  node_service.Add({.node_id = node_id,
+                    .node_class = scada::NodeClass::Variable,
+                    .type_definition_id = scada::id::BaseVariableType});
+  FakeTimedDataService service;
+  const std::shared_ptr<FakeTimedData> object = service.AddTimedData(alarm);
+  object->node = node_service.GetNode(node_id);
+  object->alerting = true;
+  service.expanded = {{alarm, R"({ae:Demo.IEC104AE.1\PS1.Q1})"}};
+
+  DisplayLiveData live_data{service, std::vector{alarm},
+                            [](const DisplayDataSourceReading&) {}};
+  EXPECT_THAT(live_data.AlertingDataSources(), testing::IsEmpty());
+
+  service.expanded = {{alarm, R"({Demo.IEC104.3\PS1.Q1})"}};
+  EXPECT_THAT(live_data.AlertingDataSources(), testing::IsEmpty());
 }
 
 // Its own reading may be bad or missing; whether it alarms is still known.

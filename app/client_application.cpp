@@ -176,7 +176,7 @@ struct ClientApplication::PostLoginContext {
   scada::services audited_scada_services;
   scada::client scada_client;
   std::shared_ptr<scada::HistoryService> coroutine_history_service;
-  AliasResolver alias_resolver;
+  ClientAliases aliases;
 };
 
 ClientApplication::ClientApplication(ClientApplicationContext&& context)
@@ -688,15 +688,14 @@ Awaitable<void> ClientApplication::PostLoginAsync() {
       .coroutine_history_service =
           std::static_pointer_cast<scada::HistoryService>(
               routing_data_services_),
-      .alias_resolver = {}};
+      .aliases = {}};
 
   {
     TraceSpan phase_span = post_login_span.StartSpan("CreateNodeService");
     CreateNodeService(ctx);
   }
-  ctx.alias_resolver =
-      CreateAliasResolver(executor_, ctx.scada_client, *node_service_,
-                          ctx.audited_scada_services.session_service);
+  ctx.aliases = CreateAliasResolver(executor_, ctx.scada_client, *node_service_,
+                                    ctx.audited_scada_services.session_service);
   // The other servers are registered now, before any view or the event module
   // asks for their nodes, and sign in behind.
   StartOtherConnections();
@@ -908,7 +907,7 @@ void ClientApplication::CreateEventAndDataServices(
   } else {
     timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
         .executor_ = executor_,
-        .alias_resolver_ = ctx.alias_resolver,
+        .alias_resolver_ = ctx.aliases.resolve,
         .node_service_ = *node_service_,
         .history_service_ = ctx.coroutine_history_service,
         .node_event_provider_ = event_module_->node_event_provider(),
@@ -922,7 +921,8 @@ void ClientApplication::CreateEventAndDataServices(
         .namespace_index_for_server_uri_ =
             [this](std::string_view server_uri, std::string_view uri) {
               return IndexForServerUri(server_uri, uri);
-            }});
+            },
+        .expand_short_names_ = ctx.aliases.expand_short_names});
   }
   shutdown_stack_.Push([this] { timed_data_service_.reset(); });
 }
@@ -1026,7 +1026,7 @@ ClientApplicationModuleContext ClientApplication::BuildModuleContext(
   return ClientApplicationModuleContext{
       .executor_ = executor_,
       .scada_services_ = ctx.audited_scada_services,
-      .alias_resolver_ = ctx.alias_resolver,
+      .alias_resolver_ = ctx.aliases.resolve,
       .controller_registry_ = *controller_registry_,
       .profile_ = *profile_,
       .node_service_ = *node_service_,

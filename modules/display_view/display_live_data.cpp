@@ -1,6 +1,7 @@
 #include "display_view/display_live_data.h"
 
 #include "model/data_items_node_ids.h"
+#include "timed_data/timed_data_service.h"
 #include "timed_data/timed_data_spec.h"
 
 #include "base/utf_convert.h"
@@ -38,8 +39,13 @@ std::optional<std::string> DisplayAlarmTagObject(std::string_view data_source) {
       return std::nullopt;
     prefix = host_end + 1;
   }
-  if (!data_source.substr(prefix).starts_with(kPrefix))
+  // An address typed into the table of short names may have it either way.
+  const std::string_view kind = data_source.substr(prefix, kPrefix.size());
+  if (!std::ranges::equal(kind, kPrefix, {}, [](char c) {
+        return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+      })) {
     return std::nullopt;
+  }
   std::string object{data_source};
   object.erase(prefix, kPrefix.size());
   return object;
@@ -49,21 +55,21 @@ std::optional<std::string> DisplayAlarmTagObject(std::string_view data_source) {
 // never see it move.
 struct DisplayLiveData::Binding {
   std::string data_source;
-  // `data_source` is an alarm tag, and `spec` the object it watches.
-  bool alarm_tag = false;
   TimedDataSpec spec;
+  // Whether it is an alarm tag, once its object is found. The object stays the
+  // one found then, so an edit of the short names must not change this.
+  std::optional<bool> alarm_tag;
 };
 
 DisplayLiveData::DisplayLiveData(TimedDataService& timed_data_service,
                                  std::span<const std::string> data_sources,
                                  ReadingCallback callback)
-    : callback_{std::move(callback)} {
+    : timed_data_service_{timed_data_service}, callback_{std::move(callback)} {
   for (const std::string& data_source : data_sources) {
     auto binding = std::make_unique<Binding>();
     binding->data_source = data_source;
     const std::optional<std::string> watched =
         DisplayAlarmTagObject(data_source);
-    binding->alarm_tag = watched.has_value();
 
     Binding* raw = binding.get();
     const auto report = [this, raw] { Report(*raw); };
@@ -109,6 +115,21 @@ const DisplayLiveData::Binding* DisplayLiveData::FindBinding(
   return nullptr;
 }
 
+bool DisplayLiveData::IsAlarmTag(Binding& binding) const {
+  if (binding.alarm_tag)
+    return *binding.alarm_tag;
+  // A short name may stand for an alarm server, which is known when the server
+  // has been asked, and so not before the object is found.
+  const bool alarm_tag =
+      DisplayAlarmTagObject(binding.data_source).has_value() ||
+      (binding.data_source.contains('[') &&
+       DisplayAlarmTagObject(
+           timed_data_service_.ExpandShortNames(binding.data_source)));
+  if (binding.spec.connected() && !binding.spec.node_id().is_null())
+    binding.alarm_tag = alarm_tag;
+  return alarm_tag;
+}
+
 bool DisplayLiveData::IsAlerting(std::string_view data_source) const {
   const Binding* binding = FindBinding(data_source);
   return binding && binding->spec.connected() && binding->spec.alerting();
@@ -125,8 +146,8 @@ std::vector<std::string> DisplayLiveData::AlertingDataSources() const {
   std::vector<std::string> result;
   for (const std::unique_ptr<Binding>& binding : bindings_) {
     // The drawing's own formulas show an alarm tag's alarm.
-    if (!binding->alarm_tag && binding->spec.connected() &&
-        binding->spec.alerting())
+    if (binding->spec.connected() && binding->spec.alerting() &&
+        !IsAlarmTag(*binding))
       result.push_back(binding->data_source);
   }
   return result;
@@ -196,12 +217,12 @@ DisplayDataSourceReading DisplayLiveData::MakeReading(
   return reading;
 }
 
-void DisplayLiveData::Report(const Binding& binding) const {
+void DisplayLiveData::Report(Binding& binding) const {
   if (!callback_)
     return;
   DisplayDataSourceReading reading =
       MakeReading(binding.data_source, binding.spec);
-  callback_(binding.alarm_tag && binding.spec.connected()
+  callback_(binding.spec.connected() && IsAlarmTag(binding)
                 ? MakeAlarmReading(std::move(reading))
                 : std::move(reading));
 }

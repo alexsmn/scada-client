@@ -391,15 +391,17 @@ class ClientConnection {
         .monitored_item_service_ = *services_.monitored_item_service_,
         .method_service_ = *services_.method_service_,
         .scada_client_ = scada::client{services}});
+    ClientAliases aliases =
+        CreateAliasResolver(executor, scada::client{services}, *node_service_,
+                            services.session_service);
     timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
         .executor_ = executor,
-        .alias_resolver_ =
-            CreateAliasResolver(executor, scada::client{services},
-                                *node_service_, services.session_service),
+        .alias_resolver_ = std::move(aliases.resolve),
         .node_service_ = *node_service_,
         .history_service_ = services_.history_service_,
         .node_event_provider_ = node_event_provider_,
-        .namespace_index_for_uri_ = services_.namespace_index_for_uri_});
+        .namespace_index_for_uri_ = services_.namespace_index_for_uri_,
+        .expand_short_names_ = std::move(aliases.expand_short_names)});
     return status;
   }
 
@@ -1169,11 +1171,12 @@ class TwoServerClient {
           .monitored_item_service_ = *services.monitored_item_service,
           .method_service_ = *services.method_service,
           .scada_client_ = scada::client{services}});
+      ClientAliases aliases =
+          CreateAliasResolver(executor, scada::client{services}, *node_service_,
+                              services.session_service);
       timed_data_service_ = CreateTimedDataService(CoroutineTimedDataContext{
           .executor_ = executor,
-          .alias_resolver_ =
-              CreateAliasResolver(executor, scada::client{services},
-                                  *node_service_, services.session_service),
+          .alias_resolver_ = std::move(aliases.resolve),
           .node_service_ = *node_service_,
           .history_service_ =
               std::shared_ptr<scada::HistoryService>{std::shared_ptr<void>{},
@@ -1187,7 +1190,8 @@ class TwoServerClient {
                                                     std::string_view uri)
               -> std::optional<scada::NamespaceIndex> {
             return table_->GetOrAdd(manager_->ConnectionIdFor(server_uri), uri);
-          }});
+          },
+          .expand_short_names_ = std::move(aliases.expand_short_names)});
     }
     return *timed_data_service_;
   }
