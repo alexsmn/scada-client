@@ -21,8 +21,12 @@ class CommandField;
 // Split out of MainWindow on 2026-10-04 (backlog 722). The bar knows nothing
 // of pages, views or selections: the host computes the breadcrumb and hands it
 // over, and tells the bar when the alarm counts may have moved. The object
-// names `ContextBar` and `contextBar{Left,Centre,Right}Slot` are what the
-// screenshot generator's shell assertions look up, so they must not change.
+// names `workspaceContextBar` and `contextBar{Left,Centre,Right}Slot` are what
+// the screenshot generator's shell assertions look up. The bar must never be
+// named `ContextBar` again: until 2026-12-29 it was a toolbar of the window,
+// profiles saved before that hold a toolbar of that name, and
+// `QMainWindow::restoreState` would take the bar out of its dock
+// (ContextBarDock) and put it back across the window.
 class ContextBar final : public QToolBar {
  public:
   // Opens the command palette, seeded with `initial_text` when the operator
@@ -40,6 +44,10 @@ class ContextBar final : public QToolBar {
 
   // Replaces the breadcrumb's segments.
   void SetBreadcrumb(std::span<const Breadcrumb::Segment> segments);
+
+  // The width the command field and the alarm state need side by side. The
+  // breadcrumb is not in it: that one shortens to what is left.
+  int RequiredWidth() const;
 
   // Re-reads the alarm counts and brings the chips and tiles in line.
   void RefreshAlarmState();

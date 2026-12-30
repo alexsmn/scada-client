@@ -36,7 +36,7 @@ class ContextBarTest : public ::testing::Test {
 TEST_F(ContextBarTest, CarriesTheObjectNamesTheShellAssertionsUse) {
   ContextBar& bar = MakeBar();
 
-  EXPECT_EQ(bar.objectName(), QStringLiteral("ContextBar"));
+  EXPECT_EQ(bar.objectName(), QStringLiteral("workspaceContextBar"));
   EXPECT_NE(bar.findChild<QWidget*>(QStringLiteral("contextBarLeftSlot")),
             nullptr);
   EXPECT_NE(bar.findChild<QWidget*>(QStringLiteral("contextBarCentreSlot")),

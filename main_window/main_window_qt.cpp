@@ -25,6 +25,7 @@
 #include "main_window/breadcrumb_qt.h"
 #include "main_window/command_palette_launcher.h"
 #include "main_window/command_shortcuts_qt.h"
+#include "main_window/context_bar_dock_qt.h"
 #include "main_window/context_bar_qt.h"
 #include "main_window/main_menu/main_menu_model.h"
 #include "main_window/main_window_command_router.h"
@@ -359,7 +360,7 @@ void MainWindow::CreateContextBar() {
   connect(palette_shortcut, &QShortcut::activated, this,
           [this] { ShowCommandPalette(); });
 
-  addToolBar(Qt::TopToolBarArea, context_bar_);
+  context_bar_dock_ = new ContextBarDock{*context_bar_, *this};
 }
 
 namespace {
@@ -821,6 +822,11 @@ void MainWindow::OpenPage(const Page& page) {
     // pane set is authoritative.
     BaseMainWindow::OpenPage(page);
   }
+
+  // The restored dock blob carries the window's corners too, and a page saved
+  // before the sidebar ran to the top gives the left one to the bar.
+  if (context_bar_dock_)
+    context_bar_dock_->UpdatePlacement();
 
   // The restored dock blob carries whichever pane was fronted when the page was
   // last saved, which need not be the mode's subject — a page saved while

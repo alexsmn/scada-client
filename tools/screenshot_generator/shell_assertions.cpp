@@ -233,7 +233,8 @@ TEST_F(ScreenshotGenerator, ContextBarKeepsItsContentOffTheWindowEdge) {
   QMainWindow* qmain = ShowMainWindowForMenuCapture(app_);
   ASSERT_NE(qmain, nullptr);
 
-  auto* context_bar = qmain->findChild<QToolBar*>(QStringLiteral("ContextBar"));
+  auto* context_bar = qmain->findChild<QToolBar*>(
+      QStringLiteral("workspaceContextBar"));
   ASSERT_NE(context_bar, nullptr);
 
   auto* left_slot =

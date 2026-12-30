@@ -262,13 +262,15 @@ void SaveFramedScreenshot(QWidget* framed, const ScreenshotSpec& spec) {
   //
   // So resize in place and grab in place. The size is a request rather than a
   // guarantee — the dock's layout in the main window has the final say — which
-  // is the cost of keeping the frame.
-  framed->setMinimumSize(spec.width, spec.height);
+  // is the cost of keeping the frame. Fixed, not just a minimum: the sidebar
+  // runs the window's whole height and would come out taller than the spec.
+  framed->setFixedSize(spec.width, spec.height);
   framed->resize(spec.width, spec.height);
   QApplication::processEvents();
 
   QPixmap pixmap = GrabWhenSettled(framed);
   framed->setMinimumSize(0, 0);
+  framed->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
 
   auto path = OutputPathFor(spec.filename);
   WriteCapture(pixmap.toImage(), path);

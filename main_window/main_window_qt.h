@@ -22,6 +22,7 @@ class NodeId;
 
 class ActivityBar;
 class ContextBar;
+class ContextBarDock;
 class RailPagesController;
 class RailUtilitiesController;
 class CommandShortcuts;
@@ -250,6 +251,8 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   // Top context bar: breadcrumb, command field and alarm state. See
   // ContextBar.
   ContextBar* context_bar_ = nullptr;
+  // Holds the bar to the right of the sidebar.
+  ContextBarDock* context_bar_dock_ = nullptr;
   // Drives the bar's alarm-state cluster (AlarmStateCluster) from the
   // status-bar model's counts.
   boost::signals2::scoped_connection context_bar_connection_;

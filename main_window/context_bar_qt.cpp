@@ -14,7 +14,7 @@ ContextBar::ContextBar(AlarmStateCluster::CountsProvider alarm_counts,
                        OpenPaletteCallback open_palette,
                        QWidget* parent)
     : QToolBar{parent}, open_palette_{std::move(open_palette)} {
-  setObjectName(QStringLiteral("ContextBar"));
+  setObjectName(QStringLiteral("workspaceContextBar"));
   setMovable(false);
   setFloatable(false);
   setContextMenuPolicy(Qt::PreventContextMenu);
@@ -119,8 +119,10 @@ ContextBar::ContextBar(AlarmStateCluster::CountsProvider alarm_counts,
   // which owns the model they are read from.
   alarm_state_ = new AlarmStateCluster(std::move(alarm_counts), this);
   alarm_state_->setObjectName(QStringLiteral("contextBarRightSlot"));
-  alarm_state_->layout()->setContentsMargins(0, slot_padding, bar_margin_right,
-                                             slot_padding);
+  // Its left margin keeps the field off the first chip: beside an open sidebar
+  // the bar has no slack left between them.
+  alarm_state_->layout()->setContentsMargins(bar_margin_left, slot_padding,
+                                             bar_margin_right, slot_padding);
   alarm_state_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
   addWidget(alarm_state_);
 
@@ -141,6 +143,10 @@ QKeySequence ContextBar::PaletteKey() {
 
 void ContextBar::SetBreadcrumb(std::span<const Breadcrumb::Segment> segments) {
   breadcrumb_->SetSegments(segments);
+}
+
+int ContextBar::RequiredWidth() const {
+  return command_field_->sizeHint().width() + alarm_state_->sizeHint().width();
 }
 
 void ContextBar::RefreshAlarmState() {
