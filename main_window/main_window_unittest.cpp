@@ -43,9 +43,11 @@
 #if defined(UI_QT)
 #include <QAction>
 #include <QDockWidget>
+#include <QEventLoop>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QTimer>
 #include <QWidget>
 #endif
 
@@ -869,6 +871,55 @@ TEST_F(MainWindowTest, OpenView_WindowClosedDuringDownload_OpensNothing) {
   // Unwound, not completed with null: callers report null in a dialog of the
   // window that is gone.
   EXPECT_TRUE(opening->error);
+}
+
+// The Inspector follows the selection after a delay, which can run out when the
+// window is closed already.
+TEST_F(MainWindowTest, AClosedWindowDoesNotReturnToTheProfile) {
+  static constexpr int kClosedWindowId = 222;
+  static constexpr int kOtherWindowId = 223;
+  int show_count = 0;
+  SelectionPanelRegistry selection_panels;
+  selection_panels.Register([&show_count](const SelectionPanelContext&) {
+    return std::make_unique<FakeSelectionPanel>("Panel", show_count,
+                                                /*applies=*/true);
+  });
+  EXPECT_CALL(main_window_factory_, Call(_))
+      .Times(2)
+      .WillRepeatedly([&](int window_id) {
+        MainWindowContext context = MakeMainWindowContext();
+        context.window_id_ = window_id;
+        context.selection_panel_registry_ = &selection_panels;
+        return std::make_unique<MainWindow>(std::move(context));
+      });
+  MainWindow* window = main_window_manager_.OpenMainWindow(kClosedWindowId);
+  MainWindow* other = main_window_manager_.OpenMainWindow(kOtherWindowId);
+  Profile& profile = controller_env_.profile_;
+  ASSERT_THAT(profile.FindMainWindow(kClosedWindowId), NotNull());
+
+  window->close();
+  const std::unique_ptr<MainWindow> closed_window{window};
+  ASSERT_THAT(profile.FindMainWindow(kClosedWindowId), IsNull());
+
+  // The other window's Inspector comes up, so the delay has run out for both.
+  QEventLoop loop;
+  QTimer poll;
+  QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+    if (other->IsInspectorVisible())
+      loop.quit();
+  });
+  poll.start(10);
+  QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+  loop.exec();
+  EXPECT_TRUE(other->IsInspectorVisible());
+  EXPECT_THAT(profile.FindMainWindow(kClosedWindowId), IsNull());
+
+  profile.NotifyChange();
+  EXPECT_THAT(profile.FindMainWindow(kClosedWindowId), IsNull());
+
+  EXPECT_CALL(quit_handler_, Call());
+  other->close();
+  const std::unique_ptr<MainWindow> closed_other{other};
 }
 #endif
 

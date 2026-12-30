@@ -992,6 +992,12 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   prefs.state = isMaximized() ? MainWindowDef::State::kMaximized
                               : MainWindowDef::State::kNormal;
 
+  // The manager lets go of a closed window without deleting it, and removes its
+  // definition from the profile. Anything here that asked for the definition
+  // later would put it back, and the window would open at the next start.
+  change_profile_connection_.disconnect();
+  inspector_visibility_.reset();
+
   // ModusView-s must be destroyed before MainWindow destruction, to avoid an
   // exception of unknown nature.
   BeforeClose();
