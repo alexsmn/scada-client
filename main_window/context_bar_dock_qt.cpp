@@ -72,18 +72,27 @@ void ContextBarDock::ScheduleUpdate() {
 }
 
 bool ContextBarDock::FitsBesideSidebar() const {
-  int left = 0;
-  for (QDockWidget* dock :
-       main_window_.findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly)) {
-    if (dock->isVisible() && !dock->isFloating() &&
-        main_window_.dockWidgetArea(dock) == Qt::LeftDockWidgetArea) {
-      left = std::max(left, dock->geometry().right() + 1);
-    }
-  }
+  // The workspace starts where the sidebar ends, whichever has the corner.
+  const QWidget* workspace = main_window_.centralWidget();
+  const int left = workspace ? workspace->geometry().left() : 0;
   return main_window_.width() - left >= context_bar_.RequiredWidth();
 }
 
+bool ContextBarDock::IsUnderBar(QDockWidget& pane) const {
+  // Of panes tabbed together only the one in front has its real geometry.
+  QList<QDockWidget*> tabs = main_window_.tabifiedDockWidgets(&pane);
+  tabs.push_back(&pane);
+  return std::ranges::any_of(tabs, [this](const QDockWidget* tab) {
+    return tab->geometry().top() > geometry().bottom();
+  });
+}
+
 void ContextBarDock::KeepOnTop() {
+  // Before the window is shown its docks have no geometry to judge by. Showing
+  // it resizes it, and that brings the next update.
+  if (!main_window_.isVisible())
+    return;
+
   const QList<QDockWidget*> tabbed = main_window_.tabifiedDockWidgets(this);
   QList<QDockWidget*> others;
   bool on_top = tabbed.isEmpty();
@@ -94,7 +103,7 @@ void ContextBarDock::KeepOnTop() {
       continue;
     }
     others.push_back(dock);
-    on_top = on_top && dock->geometry().top() > geometry().bottom();
+    on_top = on_top && IsUnderBar(*dock);
   }
   if (on_top)
     return;

@@ -110,7 +110,7 @@ TEST_F(ContextBarDockTest, TheBarSpansTheSidebarWhileThereIsNoRoomBesideIt) {
   };
 
   // Just enough room.
-  const int sidebar_right = sidebar_->geometry().right() + 1;
+  const int sidebar_right = window_.centralWidget()->geometry().left();
   window_.resize(sidebar_right + bar_->RequiredWidth(), 800);
   Settle();
   ExpectBarBesideSidebar();
@@ -180,6 +180,84 @@ TEST_F(ContextBarDockTest, APaneDroppedOntoTheBarGoesUnderIt) {
   ExpectBarBesideSidebar();
   EXPECT_FALSE(pane->isHidden());
   EXPECT_GT(pane->geometry().top(), BarRect().bottom());
+}
+
+// The panes under the bar stay as the operator arranged them.
+TEST_F(ContextBarDockTest, PanesTabbedUnderTheBarStayTabbed) {
+  QDockWidget* first = AddDock(QStringLiteral("First"), Qt::TopDockWidgetArea);
+  Settle();
+  QDockWidget* second =
+      AddDock(QStringLiteral("Second"), Qt::TopDockWidgetArea);
+  Settle();
+  window_.tabifyDockWidget(first, second);
+  Settle();
+  window_.resize(1500, 800);
+  Settle();
+
+  ExpectBarBesideSidebar();
+  EXPECT_EQ(window_.tabifiedDockWidgets(first), QList<QDockWidget*>{second});
+}
+
+// The client restores its page before it shows the window.
+TEST_F(ContextBarDockTest, PanesRestoredBeforeTheWindowIsShownKeepTheirPlaces) {
+  QDockWidget* first = AddDock(QStringLiteral("First"), Qt::TopDockWidgetArea);
+  Settle();
+  QDockWidget* second =
+      AddDock(QStringLiteral("Second"), Qt::TopDockWidgetArea);
+  Settle();
+  window_.splitDockWidget(first, second, Qt::Horizontal);
+  window_.resizeDocks({first}, {250}, Qt::Vertical);
+  Settle();
+  const QRect first_rect = first->geometry();
+  const QRect second_rect = second->geometry();
+  ASSERT_EQ(first_rect.top(), second_rect.top());
+  const QByteArray saved = window_.saveState();
+
+  window_.hide();
+  window_.removeDockWidget(first);
+  window_.removeDockWidget(second);
+  first->setGeometry(0, 0, 100, 30);
+  second->setGeometry(0, 0, 100, 30);
+  ASSERT_TRUE(window_.restoreState(saved));
+  dock_->UpdatePlacement();
+  window_.show();
+  Settle();
+
+  ExpectBarBesideSidebar();
+  EXPECT_EQ(first->geometry(), first_rect);
+  EXPECT_EQ(second->geometry(), second_rect);
+}
+
+// A tab behind another keeps the place it had when it was last in front.
+TEST_F(ContextBarDockTest, AHiddenTabOfTheSidebarDoesNotCountAsItsWidth) {
+  QDockWidget* behind =
+      AddDock(QStringLiteral("Behind"), Qt::LeftDockWidgetArea);
+  window_.tabifyDockWidget(behind, sidebar_);
+  behind->raise();
+  window_.resizeDocks({behind}, {1000}, Qt::Horizontal);
+  Settle();
+  sidebar_->raise();
+  Settle();
+  window_.resizeDocks({sidebar_}, {300}, Qt::Horizontal);
+  Settle();
+
+  ExpectBarBesideSidebar();
+}
+
+TEST_F(ContextBarDockTest, AnAlarmThatNeedsTheRoomMakesTheBarSpanTheSidebar) {
+  window_.resize(
+      window_.centralWidget()->geometry().left() + bar_->RequiredWidth(), 800);
+  Settle();
+  ExpectBarBesideSidebar();
+
+  counts_ = {.critical = 3,
+             .warning = 12,
+             .unacknowledged = 15,
+             .unacknowledged_critical = 3};
+  bar_->RefreshAlarmState();
+  Settle();
+
+  EXPECT_LT(BarRect().left(), sidebar_->geometry().right());
 }
 
 // The window's own menu shows and hides toolbars and panes; the bar is neither.

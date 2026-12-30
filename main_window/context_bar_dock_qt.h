@@ -42,6 +42,9 @@ class ContextBarDock final : public QDockWidget {
   // Whether the bar fits between the left sidebar and the window's right edge.
   bool FitsBesideSidebar() const;
 
+  // Whether `pane`, docked in the top area, lies below the bar.
+  bool IsUnderBar(QDockWidget& pane) const;
+
   // Moves panes the operator dropped beside the bar, or onto it, under it.
   void KeepOnTop();
 
