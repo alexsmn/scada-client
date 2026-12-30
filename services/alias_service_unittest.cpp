@@ -1,5 +1,6 @@
 #include "services/alias_service.h"
 
+#include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "model/data_items_node_ids.h"
 #include "node_service/test/fake_node_service.h"
@@ -271,7 +272,7 @@ TEST_F(AliasServiceTest, AChangeDuringAReadIsNotLost) {
         }
         return answer;
       });
-  executor_.Poll();
+  Drain(executor_);
 
   EXPECT_EQ(Resolve(service, "u2"), kNode2);
 }
