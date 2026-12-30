@@ -84,6 +84,24 @@ def duplicate_renders(paths: list[Path]) -> list[list[Path]]:
     return [group for group in by_digest.values() if len(group) > 1]
 
 
+# Captures with no words in them: their English render is their Russian one.
+WORDLESS = {"workbench-activity-rail.png"}
+
+
+def is_wordless_pair(group: list[Path], languages: set[str]) -> bool:
+    """Whether `group` is one wordless capture rendered in two languages.
+
+    Listed by name, because for any other capture the same picture in both
+    languages means the English run did not translate it.
+    """
+    names = {path.name for path in group}
+    return any(
+        names == {base, themed_name(base, language)}
+        for base in WORDLESS
+        for language in languages
+    )
+
+
 def appearance_names(names: set[str], themes: list[str]) -> set[str]:
     """`names` as each of the gallery's appearances spells them."""
     return {themed_name(name, theme) for name in names for theme in themes}
@@ -499,7 +517,8 @@ def main() -> int:
                 continue
             checked_names.add(filename)
             produced.append(path)
-            width = spec.get("width")
+            # A window grabbed at its natural size is as wide as its labels.
+            width = spec.get(f"width_{theme}", spec.get("width"))
             height = spec.get("height")
             if exact_dims and width and height:
                 actual = png_dimensions(path)
@@ -529,7 +548,10 @@ def main() -> int:
         checked_names.add(filename)
         produced.append(path)
 
+    languages = {e["language"] for e in manifest["images"] if e.get("language")}
     for group in duplicate_renders(produced):
+        if is_wordless_pair(group, languages):
+            continue
         names = ", ".join(sorted(p.name for p in group))
         errors.append(
             f"identical bytes, so one of them renders the other's picture: "

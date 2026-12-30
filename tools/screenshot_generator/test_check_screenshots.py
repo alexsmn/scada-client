@@ -134,6 +134,19 @@ DISPLAY_DATA = {
 }
 
 
+class WordlessPairTest(unittest.TestCase):
+    def pair(self, *names: str) -> bool:
+        return check.is_wordless_pair([Path(n) for n in names], {"en"})
+
+    def test_only_a_listed_capture_may_look_the_same_in_both(self) -> None:
+        self.assertTrue(self.pair(
+            "workbench-activity-rail.png", "workbench-activity-rail-en.png"))
+        self.assertFalse(self.pair("devices.png", "devices-en.png"))
+        self.assertFalse(self.pair(
+            "workbench-activity-rail.png", "workbench-activity-rail-en.png",
+            "devices.png"))
+
+
 class SkippedCapturesTest(unittest.TestCase):
     """A capture the generator skips on purpose is reported, not failed.
 
