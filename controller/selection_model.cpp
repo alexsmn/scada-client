@@ -2,9 +2,23 @@
 
 #include "common/formula_util.h"
 #include "controller/controller.h"
+#include "model/filesystem_node_ids.h"
 #include "model/scada_node_ids.h"
 #include "node_service/node_service.h"
+#include "node_service/node_util.h"
 #include "timed_data/timed_data_property.h"
+
+namespace {
+
+// Whether a selected `node` is a value to show and follow. A file is a Variable
+// too, but its value is its whole content, which selecting it must not
+// download.
+bool HasLiveValue(const NodeRef& node) {
+  return node.node_class() == scada::NodeClass::Variable &&
+         !IsInstanceOf(node, scada::filesystem::id::FileType);
+}
+
+}  // namespace
 
 SelectionModel::SelectionModel(SelectionModelContext&& context)
     : SelectionModelContext{std::move(context)} {
@@ -45,7 +59,7 @@ void SelectionModel::SelectNode(const NodeRef& node) {
   node_selected_ = true;
   SubscribeNode();
 
-  if (node.node_class() == scada::NodeClass::Variable) {
+  if (HasLiveValue(node)) {
     type_ = SPEC;
     timed_data_.Connect(timed_data_service_, node);
   }
@@ -80,7 +94,7 @@ void SelectionModel::SelectEvent(const scada::Event& event,
     SubscribeNode();
     // A Variable source also carries its live value, so the value-shaped
     // surfaces (title, current readout) keep working alongside the event.
-    if (node_.node_class() == scada::NodeClass::Variable)
+    if (HasLiveValue(node_))
       timed_data_.Connect(timed_data_service_, node_);
   }
 

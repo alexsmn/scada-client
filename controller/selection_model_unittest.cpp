@@ -1,5 +1,6 @@
 #include "controller/selection_model.h"
 
+#include "model/filesystem_node_ids.h"
 #include "node_service/test/fake_node_service.h"
 #include "scada/event.h"
 #include "timed_data/timed_data_service_mock.h"
@@ -8,6 +9,8 @@
 #include <gtest/gtest.h>
 
 namespace {
+
+using testing::_;
 
 class SelectionModelTest : public testing::Test {
  protected:
@@ -51,6 +54,30 @@ TEST_F(SelectionModelTest, ReselectingTheSelectedNodeIsANoOp) {
   selection_.SelectNode(node);
 
   EXPECT_EQ(changes_, 1);
+}
+
+// Backlog 134: a file is a Variable whose value is its content, so following it
+// downloaded the whole file on every click.
+TEST_F(SelectionModelTest, SelectingAFileDoesNotReadIt) {
+  constexpr scada::NodeId kFile{2, 1};
+  constexpr scada::NodeId kItem{3, 1};
+  node_service_.Add(
+      scada::NodeState{.node_id = scada::filesystem::id::FileType,
+                       .node_class = scada::NodeClass::VariableType});
+  node_service_.Add(
+      scada::NodeState{.node_id = kFile,
+                       .node_class = scada::NodeClass::Variable,
+                       .type_definition_id = scada::filesystem::id::FileType});
+  node_service_.Add(scada::NodeState{.node_id = kItem,
+                                     .node_class = scada::NodeClass::Variable});
+
+  EXPECT_CALL(timed_data_service_, GetNodeTimedData(_, _)).Times(0);
+  selection_.SelectNode(node_service_.GetNode(kFile));
+  EXPECT_EQ(selection_.node().node_id(), kFile);
+  testing::Mock::VerifyAndClearExpectations(&timed_data_service_);
+
+  EXPECT_CALL(timed_data_service_, GetNodeTimedData(kItem, _));
+  selection_.SelectNode(node_service_.GetNode(kItem));
 }
 
 }  // namespace
