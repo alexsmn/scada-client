@@ -72,6 +72,9 @@ struct RoleMembership {
 // of the map, so without it there is nothing truthful to say about what any
 // Role means, and the surfaces already render an unresolved RoleSet correctly.
 //
+// And nullopt when a Role or a rule could not be read. An account that holds
+// the Role would be shown without it, and nobody would think of revoking it.
+//
 // Only UserName criteria are read: the other IdentityCriteriaType values
 // describe token classes a username/password account never presents (Part 18
 // §4.4.4), so treating them as account names would invent memberships.

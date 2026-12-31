@@ -91,6 +91,28 @@ TEST_F(RoleMembershipTest, ReadsEachRoleAndItsMembers) {
             (std::vector<std::u16string>{u"ivanov", u"petrov"}));
 }
 
+// An account that holds the Role would be shown without it.
+TEST_F(RoleMembershipTest, WhatCouldNotBeReadIsUnknownNotEmpty) {
+  AddRoleSet();
+  const scada::NodeId op =
+      scada::WellKnownRoleId(scada::WellKnownRole::kOperator);
+  const scada::NodeId rule{1, 31};
+  AddRole(op, u"Operator");
+  AddRule(op, 1, "ivanov");
+
+  for (const scada::NodeId& node_id : {kRoleSet, op, rule}) {
+    node_service_.SetStatus(node_id, scada::StatusCode::Bad_Timeout);
+    EXPECT_FALSE(Read().has_value());
+    node_service_.SetStatus(node_id, scada::StatusCode::Good);
+  }
+
+  // Deleted since it was listed, which is known.
+  node_service_.SetStatus(rule, scada::StatusCode::Bad_WrongNodeId);
+  const auto roles = Read();
+  ASSERT_TRUE(roles.has_value());
+  EXPECT_TRUE((*roles)[0].members.empty());
+}
+
 // A Role nobody holds is a real state — an empty Role is how one starts.
 TEST_F(RoleMembershipTest, ARoleWithNoRulesHasNoMembers) {
   AddRoleSet();

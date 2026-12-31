@@ -65,10 +65,21 @@ std::optional<scada::Permission> PublishedGrant(
   return std::nullopt;
 }
 
+// Whether `status` says that the node was deleted since it was listed.
+bool IsGone(const scada::Status& status) {
+  return status.code() == scada::StatusCode::Bad_WrongNodeId;
+}
+
 // The account name a rule grants to, or nullopt when the rule names something
-// other than a user name (or could not be read).
-Awaitable<std::optional<std::u16string>> ReadRuleCriteria(NodeRef rule) {
-  co_await rule.Fetch(NodeFetchStatus::NodeAndChildren);
+// other than a user name or is gone. Bad when it could not be read: the account
+// may hold the Role all the same.
+Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
+    NodeRef rule) {
+  if (scada::Status status = co_await FetchChildrenStatus(rule); !status) {
+    if (IsGone(status))
+      co_return std::nullopt;
+    co_return status;
+  }
   if (!IsInstanceOf(rule, scada::security::id::IdentityMappingRuleType)) {
     co_return std::nullopt;
   }
@@ -84,12 +95,17 @@ Awaitable<std::optional<std::u16string>> ReadRuleCriteria(NodeRef rule) {
   //
   // This is invisible to a StaticNodeService-based test, which resolves the
   // declaration whether or not anything fetched the type.
-  co_await FetchTypeChainStatus(rule.type_definition());
+  if (scada::Status status =
+          co_await FetchTypeChainStatus(rule.type_definition());
+      !status) {
+    co_return status;
+  }
 
   scada::Int32 criteria_type = 0;
   if (NodeRef type_node =
           rule[scada::security::id::IdentityMappingRuleType_CriteriaType]) {
-    co_await type_node.Fetch(NodeFetchStatus::NodeOnly);
+    if (scada::Status status = co_await FetchNodeStatus(type_node); !status)
+      co_return status;
     if (!type_node.value().get(criteria_type)) {
       co_return std::nullopt;
     }
@@ -101,7 +117,10 @@ Awaitable<std::optional<std::u16string>> ReadRuleCriteria(NodeRef rule) {
 
   if (NodeRef criteria_node =
           rule[scada::security::id::IdentityMappingRuleType_Criteria]) {
-    co_await criteria_node.Fetch(NodeFetchStatus::NodeOnly);
+    if (scada::Status status = co_await FetchNodeStatus(criteria_node);
+        !status) {
+      co_return status;
+    }
     scada::String criteria;
     if (criteria_node.value().get(criteria) && !criteria.empty()) {
       co_return UtfConvert<char16_t>(criteria);
@@ -155,11 +174,16 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
   if (!role_set) {
     co_return std::nullopt;
   }
-  co_await role_set.Fetch(NodeFetchStatus::NodeAndChildren);
+  if (scada::Status status = co_await FetchChildrenStatus(role_set); !status)
+    co_return std::nullopt;
 
   std::vector<RoleMembership> roles;
   for (NodeRef& role : role_set.targets(scada::id::HierarchicalReferences)) {
-    co_await role.Fetch(NodeFetchStatus::NodeAndChildren);
+    if (scada::Status status = co_await FetchChildrenStatus(role); !status) {
+      if (IsGone(status))
+        continue;
+      co_return std::nullopt;
+    }
 
     RoleMembership membership{
         .node_id = role.node_id(),
@@ -169,11 +193,14 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
         .process_permissions =
             PublishedGrant(process ? *process : *published, role.node_id())};
     for (NodeRef& rule : role.targets(scada::id::HierarchicalReferences)) {
-      if (auto member = co_await ReadRuleCriteria(rule)) {
-        if (std::ranges::find(membership.members, *member) ==
-            membership.members.end()) {
-          membership.members.push_back(*std::move(member));
-        }
+      const scada::StatusOr<std::optional<std::u16string>> member =
+          co_await ReadRuleCriteria(rule);
+      if (!member.ok())
+        co_return std::nullopt;
+      if (member->has_value() &&
+          std::ranges::find(membership.members, **member) ==
+              membership.members.end()) {
+        membership.members.push_back(**member);
       }
     }
     roles.push_back(std::move(membership));
