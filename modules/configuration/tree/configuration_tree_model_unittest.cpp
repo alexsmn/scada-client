@@ -284,6 +284,47 @@ TEST_F(ConfigurationTreeModelTest, RootFetchesChildrenWhenNotPrefetched) {
             kNodeId1);
 }
 
+// Backlog 1322: a folder whose children were not read looked like an empty one.
+TEST_F(ConfigurationTreeModelTest, ChildrenNotReadAreAskedForAgain) {
+  auto node_service_tree = std::make_unique<NiceMock<MockNodeServiceTree>>();
+  const NodeRef folder = MakeTestNodeRef(kNodeId1);
+  const NodeRef item = MakeTestNodeRef(kNodeId2);
+  node_service_.SetFetchStatus(kNodeId1, NodeFetchStatus::NodeOnly);
+  int fetches = 0;
+  node_service_.SetFetchHandler(
+      kNodeId1, [&](const NodeFetchStatus&) -> Awaitable<void> {
+        node_service_.SetFetchStatus(kNodeId1, NodeFetchStatus::Max);
+        node_service_.SetStatus(kNodeId1, ++fetches < 3
+                                              ? scada::StatusCode::Bad_Timeout
+                                              : scada::StatusCode::Good);
+        co_return;
+      });
+  auto* const tree = node_service_tree.get();
+  InitModel(std::move(node_service_tree));
+  // After InitModel, whose own default would hide these.
+  ON_CALL(*tree, GetChildren(folder))
+      .WillByDefault(Return(std::vector<NodeServiceTree::ChildRef>{
+          {.reference_type_id = scada::id::Organizes, .child_node = item}}));
+  ON_CALL(*tree, GetChildren(root_node_))
+      .WillByDefault(Return(std::vector<NodeServiceTree::ChildRef>{
+          {.reference_type_id = scada::id::Organizes, .child_node = folder}}));
+  observer_->OnNodeChildrenChanged(root_node_.node_id());
+  ASSERT_EQ(model_->GetChildCount(model_->GetRoot()), 1);
+  model_->reread_pause = std::chrono::milliseconds{1};
+
+  auto* const row = static_cast<ConfigurationTreeNode*>(
+      model_->GetChild(model_->GetRoot(), 0));
+  row->FetchMore();
+  while (fetches < 1)
+    Drain(executor_);
+  EXPECT_NE(row->GetText(0).find(Translate("Loading")), std::u16string::npos);
+
+  while (model_->GetChildCount(row) == 0)
+    Drain(executor_);
+  EXPECT_EQ(fetches, 3);
+  EXPECT_EQ(row->GetText(0).find(Translate("Loading")), std::u16string::npos);
+}
+
 TEST_F(ConfigurationTreeModelTest,
        DelayedFetchMoreCallbackAfterModelDestructionIsIgnored) {
   auto node_service_tree = std::make_unique<NiceMock<MockNodeServiceTree>>();

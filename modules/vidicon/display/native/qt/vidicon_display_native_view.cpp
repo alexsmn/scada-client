@@ -409,7 +409,7 @@ Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
   else if (node && !node.fetched())
     node = co_await node.Fetch(NodeFetchStatus::NodeOnly);
   if (node)
-    co_await FetchTypeHierarchy(node);
+    (void)co_await FetchTypeHierarchy(node);
   // By now the window may be closed or left, another object picked in it, or
   // the same asked for again. The command acts on the active view's selection,
   // which must be the object asked for.

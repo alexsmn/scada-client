@@ -181,26 +181,39 @@ Awaitable<void> ObjectTreeModel::CompleteVisibleNodeFetchAsync(
     scada::NodeId node_id,
     scada::NodeId reference_type_id,
     bool forward_reference) {
-  auto fetched_node =
-      co_await FetchNodeOnlyAsync(std::move(executor), std::move(node));
+  NodeRef fetched_node;
+  for (;;) {
+    fetched_node = co_await FetchNodeOnlyAsync(executor, node);
 
-  if (lifetime_token.expired()) {
-    co_return;
-  }
+    if (lifetime_token.expired()) {
+      co_return;
+    }
 
-  // The classification below reads the type chain; make sure it is there.
-  co_await FetchTypeHierarchy(fetched_node);
+    // The classification below reads the type chain; make sure it is there.
+    scada::Status status = fetched_node.status();
+    if (status)
+      status = co_await FetchTypeHierarchy(fetched_node);
 
-  if (lifetime_token.expired()) {
-    co_return;
-  }
+    if (lifetime_token.expired()) {
+      co_return;
+    }
 
-  if (!model.FindTreeNode(node_id, reference_type_id, forward_reference)) {
-    co_return;
-  }
+    if (!model.FindTreeNode(node_id, reference_type_id, forward_reference)) {
+      co_return;
+    }
 
-  if (!model.visible_node_model_.HasNode(tree_node, proxy_visible_node)) {
-    co_return;
+    if (!model.visible_node_model_.HasNode(tree_node, proxy_visible_node)) {
+      co_return;
+    }
+
+    if (status || !MayReadLater(status))
+      break;
+
+    // Without its type the row would show no value for as long as it is there.
+    co_await WaitToReread(executor, model.reread_pause);
+    if (lifetime_token.expired()) {
+      co_return;
+    }
   }
 
   auto visible_node = model.CreateFetchedVisibleNode(fetched_node);

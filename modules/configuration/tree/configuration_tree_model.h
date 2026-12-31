@@ -6,6 +6,7 @@
 #include "base/boost_log.h"
 #include "configuration/tree/configuration_tree_node.h"
 #include "configuration/tree/node_service_tree.h"
+#include "node_service/node_awaitable.h"
 #include "node_service/node_ref.h"
 
 #include <memory>
@@ -22,6 +23,9 @@ class ConfigurationTreeModel
  public:
   explicit ConfigurationTreeModel(ConfigurationTreeModelContext&& context);
   virtual ~ConfigurationTreeModel();
+
+  // How long after a failed read a row is read again.
+  std::chrono::milliseconds reread_pause = kNodeRereadPause;
 
   // Init must be separate from constructor because it calls virtual methods.
   void Init();

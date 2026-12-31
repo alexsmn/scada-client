@@ -80,6 +80,8 @@ std::u16string ConfigurationTreeNode::GetText(int column_id) const {
   // which reaches the model as OnNodeSemanticsChanged and repaints the row.
   if (!node_.fetched() || (children_requested_ && !children_loaded_))
     text += u" [" + Translate("Loading") + u"]";
+  else if (children_loaded_ && !node_.children_status())
+    text += u" [" + ToString16(node_.children_status()) + u"]";
 
   return text;
 }
@@ -111,7 +113,7 @@ void ConfigurationTreeNode::FetchMore() {
 
   children_requested_ = true;
 
-  if (node_.children_fetched()) {
+  if (node_.children_fetched() && node_.children_status()) {
     children_loaded_ = true;
     const auto added_child_count = AddChildren();
     LOG_INFO(model_.logger_)
@@ -149,8 +151,7 @@ Awaitable<void> ConfigurationTreeNode::CompleteFetchMoreAsync(
     scada::NodeId node_id,
     scada::NodeId reference_type_id,
     bool forward_reference) {
-  auto fetched_node =
-      co_await FetchNodeAndChildrenAsync(std::move(executor), std::move(node));
+  auto fetched_node = co_await FetchNodeAndChildrenAsync(executor, node);
 
   if (lifetime_token.expired()) {
     co_return;
@@ -158,6 +159,21 @@ Awaitable<void> ConfigurationTreeNode::CompleteFetchMoreAsync(
 
   auto* tree_node =
       model.FindTreeNode(node_id, reference_type_id, forward_reference);
+
+  // Not read is not empty. The row goes on saying that it is loading, and asks
+  // again: nobody else would.
+  while (tree_node && !fetched_node.children_status() &&
+         MayReadLater(fetched_node.children_status())) {
+    co_await WaitToReread(executor, model.reread_pause);
+    if (lifetime_token.expired())
+      co_return;
+    fetched_node = co_await FetchNodeAndChildrenAsync(executor, node);
+    if (lifetime_token.expired())
+      co_return;
+    tree_node =
+        model.FindTreeNode(node_id, reference_type_id, forward_reference);
+  }
+
   if (!tree_node) {
     LOG_INFO(model.logger_)
         << "Ignore stale children fetched callback"

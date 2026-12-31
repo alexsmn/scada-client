@@ -7,6 +7,7 @@
 #include "aui/models/grid_model.h"
 #include "base/awaitable.h"
 #include "base/cancelation.h"
+#include "node_service/node_awaitable.h"
 #include "node_service/node_ref.h"
 #include "properties/property_context.h"
 
@@ -77,7 +78,7 @@ class NodeTableModel : private PropertyContext,
   std::function<void()> loaded_handler;
 
   // How long after a failed read the table is loaded again.
-  std::chrono::milliseconds reload_pause = std::chrono::seconds{5};
+  std::chrono::milliseconds reload_pause = kNodeRereadPause;
 
  private:
   using PropertyDefs =

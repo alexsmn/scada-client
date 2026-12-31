@@ -148,7 +148,8 @@ class ObjectTreeModelTest : public ::testing::Test {
 // The operator's tree carries no per-row artwork: containers and data items
 // are already told apart by the twisty and the indentation, and the one thing
 // that varies between rows — live quality — rides the status dot instead
-// (docs/client/ux/principles.md §5, docs/product/ui-mockups/screens/operator-shell.html).
+// (docs/client/ux/principles.md §5,
+// docs/product/ui-mockups/screens/operator-shell.html).
 TEST_F(ObjectTreeModelTest, RowsCarryNoIcon) {
   auto* data_group_node = model_->FindFirstTreeNode(kDataGroupId);
   auto* data_item_node = model_->FindFirstTreeNode(kDataItemId);
@@ -297,6 +298,29 @@ TEST_F(ObjectTreeModelAsyncVisibleNodeTest,
     PollExecutor();
 
   EXPECT_EQ(model_->fetched_visible_node_count(), 1);
+  EXPECT_EQ(model_->GetText(child_tree_node_, 1), u"Fetched");
+}
+
+// Backlog 1322: the row got its name back after a timeout, and not its value.
+TEST_F(ObjectTreeModelAsyncVisibleNodeTest, AValueIsShownAfterATimeout) {
+  InitModel();
+  int fetches = 0;
+  model_service_.SetFetchHandler(
+      child_node_.node_id(),
+      [this, &fetches](const NodeFetchStatus&) -> Awaitable<void> {
+        model_service_.SetFetchStatus(child_node_.node_id(),
+                                      NodeFetchStatus::NodeOnly);
+        model_service_.SetStatus(child_node_.node_id(),
+                                 ++fetches < 3 ? scada::StatusCode::Bad_Timeout
+                                               : scada::StatusCode::Good);
+        co_return;
+      });
+  model_->reread_pause = std::chrono::milliseconds{1};
+
+  model_->SetNodeVisible(child_tree_node_, true);
+  while (model_->fetched_visible_node_count() == 0)
+    PollExecutor();
+  EXPECT_EQ(fetches, 3);
   EXPECT_EQ(model_->GetText(child_tree_node_, 1), u"Fetched");
 }
 
