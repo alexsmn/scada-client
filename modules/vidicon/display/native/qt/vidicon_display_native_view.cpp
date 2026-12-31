@@ -216,9 +216,13 @@ void VidiconDisplayNativeView::Save(WindowDefinition& definition) {
 void VidiconDisplayNativeView::ShowMenu(
     const scada::aui::Point& point,
     const std::vector<DisplayAction>& actions) {
-  // The menu runs until it closes, and an item of it may close this view.
+  // The menu runs until it closes, and an item of it, or work done meanwhile,
+  // may close this view.
   VidiconDisplayMenuModel menu{
-      actions, [this](const DisplayAction& action) { RunAction(action); }};
+      actions, [this, alive = cancelation_.ref()](const DisplayAction& action) {
+        if (!alive.canceled())
+          RunAction(action);
+      }};
   controller_delegate_.ShowPopupMenu(&menu.model(), point,
                                      /*right_click=*/true);
 }
