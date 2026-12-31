@@ -1,8 +1,6 @@
 #include "window_definition_builder.h"
 
-#include "aui/translation.h"
 #include "base/any_executor.h"
-#include "base/u16format.h"
 #include "base/utf_convert.h"
 #include "common/formula_util.h"
 #include "controller/controller.h"
@@ -24,15 +22,7 @@ static const WindowInfo& kDefaultWindowInfo = kGraphWindowInfo;
 static const WindowInfo& kDefaultMultiWindowInfo = kTableWindowInfo;
 
 std::u16string MakeTitle(const WindowInfo& window_info, const NodeRef& node) {
-  // WindowInfo::title is an English literal in the source ("Table", "Graph").
-  // This composed title is stored on the WindowDefinition and outranks
-  // OpenedView's translating fallback, so translating here is the only place
-  // that keeps the window-type prefix localized — otherwise a Russian client
-  // shows tabs like "Table: Системная база данных".
-  return u16format(
-      L"{}: {}",
-      Translate(UtfConvert<char>(std::u16string_view{window_info.title})),
-      ToString16(node.display_name()));
+  return MakeWindowTitle(window_info, ToString16(node.display_name()));
 }
 
 }  // namespace

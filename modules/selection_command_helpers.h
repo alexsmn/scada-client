@@ -2,7 +2,6 @@
 
 #include "base/any_executor.h"
 #include "base/awaitable.h"
-#include "base/u16format.h"
 #include "common/formula_util.h"
 #include "controller/command_registry.h"
 #include "controller/selection_model.h"
@@ -21,7 +20,7 @@ inline WindowDefinition MakeSelectionSingleWindowDefinition(
     const NodeRef& node) {
   WindowDefinition window_def{window_info};
   window_def.title =
-      u16format(L"{}: {}", window_info.title, ToString16(node.display_name()));
+      MakeWindowTitle(window_info, ToString16(node.display_name()));
   window_def.AddItem("Item").SetString("path",
                                        MakeNodeIdFormula(node.node_id()));
   return window_def;

@@ -2272,6 +2272,14 @@
         <translation>Новая таблица</translation>
     </message>
     <message>
+        <source>Custom Table</source>
+        <translation>Произвольная таблица</translation>
+    </message>
+    <message>
+        <source>Configuration</source>
+        <translation>Конфигурация</translation>
+    </message>
+    <message>
         <source>New Custom Table</source>
         <translation>Новая произвольная таблица</translation>
     </message>

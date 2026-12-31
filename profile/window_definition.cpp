@@ -3,6 +3,7 @@
 #include "aui/translation.h"
 #include "base/format.h"
 #include "base/struct_writer.h"
+#include "base/u16format.h"
 #include "base/utf_convert.h"
 #include "base/value_util.h"
 #include "controller/window_info.h"
@@ -129,6 +130,16 @@ WindowDefinition& WindowDefinition::operator=(const WindowDefinition& other) {
   items = other.items;
   storage = other.storage;
   return *this;
+}
+
+std::u16string MakeWindowTitle(const WindowInfo& window_info,
+                               std::u16string_view subject) {
+  // The title of a WindowInfo is an English literal, and a title set on a
+  // WindowDefinition is shown as it is, so it is translated here.
+  return u16format(
+      L"{}: {}",
+      Translate(UtfConvert<char>(std::u16string_view{window_info.title})),
+      subject);
 }
 
 std::u16string WindowDefinition::GetTitle(const WindowInfo& window_info) const {

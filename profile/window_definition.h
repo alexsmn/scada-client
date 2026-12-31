@@ -138,6 +138,11 @@ inline std::optional<T> WindowItem::Get() const {
   return FromJson<T>(attributes);
 }
 
+// The title of a window of this kind opened for `subject`, "Table: Pump 1", in
+// the language of the client.
+std::u16string MakeWindowTitle(const WindowInfo& window_info,
+                               std::u16string_view subject);
+
 template <class T>
 inline WindowItem& WindowItem::Set(const T& value) {
   attributes = ToJson(value);
