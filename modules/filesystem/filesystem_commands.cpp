@@ -161,6 +161,9 @@ Awaitable<void> AddFileAsync(NodeRef parent_directory,
                              TaskManager& task_manager,
                              AnyExecutor executor) {
   auto path = co_await dialog_service.SelectOpenFile(AddFileTitle());
+  if (path.empty()) {
+    co_return;
+  }
 
   std::ifstream ifs{path, std::ios::binary};
   std::string contents_string{std::istreambuf_iterator<char>{ifs}, {}};

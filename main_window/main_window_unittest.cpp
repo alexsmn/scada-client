@@ -230,7 +230,7 @@ std::unique_ptr<TestOpenedViewState> MakeOpenedViewWithCommands(
                                  DialogService& dialog_service) {
         return std::make_unique<TestActionController>(*command_ids_ptr);
       }});
-  state->view->Init();
+  EXPECT_TRUE(state->view->Init());
   state->view->commands =
       std::make_unique<TestOpenedViewCommandRouter>(state->view->controller());
 
@@ -422,7 +422,7 @@ void MainWindowTest::ExpectOpenView() {
             .window_def_ = window_def,
             .dialog_service_ = main_window.GetDialogService(),
             .controller_factory_ = controller_factory_.AsStdFunction()});
-        opened_view->Init();
+        EXPECT_TRUE(opened_view->Init());
         return opened_view;
       });
 }
@@ -817,7 +817,7 @@ TEST_F(MainWindowTest, OpenView_AskedByAViewThatClosesAtOnce_StillOpens) {
         delegate = &controller_delegate;
         return std::make_unique<TestActionController>(std::vector<unsigned>{});
       }});
-  closing_view->Init();
+  EXPECT_TRUE(closing_view->Init());
   ASSERT_THAT(delegate, NotNull());
 
   delegate->OpenView(WindowDefinition{ControllerEnvironment::kFakeWindowInfo});
@@ -1110,7 +1110,7 @@ TEST_F(MainWindowTest, OpenedViewShowsTheWorkingStateTheControllerReports) {
         controller = result.get();
         return result;
       }}};
-  view.Init();
+  EXPECT_TRUE(view.Init());
   ASSERT_THAT(controller, NotNull());
 
   const std::u16string loading = u"[" + Translate("Loading") + u"]";
@@ -1170,7 +1170,7 @@ class OpenedViewRequestCloseTest : public Test {
           controller_ = result.get();
           return result;
         }});
-    view->Init();
+    EXPECT_TRUE(view->Init());
     return view;
   }
 
@@ -1285,7 +1285,7 @@ class MainWindowResolvePendingChangesTest : public MainWindowTest {
                 controller->resolve_hook_ = [this] { return answer_(); };
                 return controller;
               }});
-          opened_view->Init();
+          EXPECT_TRUE(opened_view->Init());
           return opened_view;
         });
     WaitAwaitable(controller_env_.executor_,
@@ -1432,7 +1432,7 @@ class MainWindowEventsPaneTest : public MainWindowTest {
                                    DialogService&) {
           return std::make_unique<AlarmJournalController>(delegate, is_journal);
         }});
-    view->Init();
+    EXPECT_TRUE(view->Init());
     return view;
   }
 

@@ -18,12 +18,13 @@ class ModusEventSink
                                  0xFFFF,
                                  0xFFFF> {
  public:
+  // Null when COM cannot create the sink.
   static Microsoft::WRL::ComPtr<ModusEventSink> Create(
       ModusDocument& document) {
     CComObject<ModusEventSink>* event_sink = nullptr;
     if (HRESULT hr = CComObject<ModusEventSink>::CreateInstance(&event_sink);
         FAILED(hr)) {
-      throw std::runtime_error("Cannot create event sink");
+      return nullptr;
     }
 
     event_sink->document_ = &document;

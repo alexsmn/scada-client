@@ -58,6 +58,8 @@ Awaitable<scada::NodeId> FindFileByFoldedName(scada::client client,
 Awaitable<void> WriteFileContents(std::filesystem::path path,
                                   const scada::ByteString& contents) {
   const auto public_path = GetPublicFilePath(path);
+  if (public_path.empty())
+    co_return;
   std::error_code ec;
   std::filesystem::create_directories(public_path.parent_path(), ec);
   // The last good copy stays when the new one cannot be written whole.

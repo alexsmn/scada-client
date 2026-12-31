@@ -30,16 +30,10 @@ void OpenedViewExcelExportCommand::ExecuteCommand(unsigned command_id) {
 
   auto export_data = export_model->GetExportData();
 
-  try {
-    ExcelSheetModel sheet;
-    std::visit([&](auto& data) { ::ExportToExcel(data, sheet); }, export_data);
+  ExcelSheetModel sheet;
+  std::visit([&](auto& data) { ::ExportToExcel(data, sheet); }, export_data);
 
-    Excel excel;
-    excel.NewWorkbook();
-    excel.NewSheet(sheet);
-    excel.SetVisible();
-
-  } catch (HRESULT /*err*/) {
+  if (!ShowInExcel(sheet)) {
     ShowMessageBox(executor_, dialog_service_,
                    Translate("Export failed. Please check that Microsoft Excel "
                              "is installed correctly."),

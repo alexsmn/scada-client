@@ -11,6 +11,7 @@
 #include "main_window/opened_view/opened_view_interface.h"
 #include "profile/window_definition.h"
 
+#include <expected>
 #include <functional>
 #include <memory>
 #include <string>
@@ -48,7 +49,9 @@ class OpenedView final : private OpenedViewContext,
   explicit OpenedView(OpenedViewContext&& context);
   virtual ~OpenedView();
 
-  void Init();
+  // Creates the controller and its widget. The error says why there is no view
+  // to show; the object can only be destroyed then.
+  [[nodiscard]] std::expected<void, std::string> Init();
 
   Controller& controller() {
     scada::base::Check(controller_);

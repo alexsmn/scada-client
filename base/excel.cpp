@@ -130,14 +130,17 @@ bool Excel::IsAvailable() {
   return available;
 }
 
-Excel::Excel() {
+// static
+std::optional<Excel> Excel::Create() {
   CLSID clsid;
-  HRESULT hr = CLSIDFromProgID(L"Excel.Application", &clsid);
-  if (FAILED(hr))
-    throw hr;
-  if (FAILED(hr = ::CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER,
-                                     IID_PPV_ARGS(&excel))))
-    throw hr;
+  if (FAILED(CLSIDFromProgID(L"Excel.Application", &clsid)))
+    return std::nullopt;
+  Excel result;
+  if (FAILED(::CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER,
+                                IID_PPV_ARGS(&result.excel)))) {
+    return std::nullopt;
+  }
+  return result;
 }
 
 void Excel::SetVisible(bool visible) {
@@ -162,7 +165,7 @@ Microsoft::WRL::ComPtr<IDispatch> Excel::GetRange(const wchar_t* name) {
   return GetIndexedProperty(*sheet.Get(), L"Range", parm);
 }
 
-void Excel::NewSheet(const ExcelSheetModel& sheet) {
+bool Excel::NewSheet(const ExcelSheetModel& sheet) {
   // sheet = Application.ActiveSheet
   this->sheet = GetProperty(*excel.Get(), L"ActiveSheet");
 
@@ -174,7 +177,7 @@ void Excel::NewSheet(const ExcelSheetModel& sheet) {
   auto hr =
       AutoWrap(DISPATCH_PROPERTYPUT, NULL, range.Get(), L"Value", {sheet.data});
   if (FAILED(hr))
-    throw hr;
+    return false;
 
   // auto validation = GetProperty(*GetProperty(*GetRange(L"D2"),
   // L"Validation"), L"Add");
@@ -190,6 +193,7 @@ void Excel::NewSheet(const ExcelSheetModel& sheet) {
 
   // Tell Excel to quit (i.e. App.Quit)
   AutoWrap(DISPATCH_METHOD, NULL, pXlApp, L"Quit");*/
+  return true;
 }
 
 #else
@@ -210,18 +214,32 @@ bool Excel::IsAvailable() {
   return false;
 }
 
-Excel::Excel() {
-  throw HRESULT{};
+// static
+std::optional<Excel> Excel::Create() {
+  return std::nullopt;
 }
 
 void Excel::SetVisible(bool) {}
 
 void Excel::NewWorkbook() {}
 
-void Excel::NewSheet(const ExcelSheetModel&) {}
+bool Excel::NewSheet(const ExcelSheetModel&) {
+  return false;
+}
 
 Microsoft::WRL::ComPtr<IDispatch> Excel::GetRange(const wchar_t*) {
   return {};
 }
 
 #endif
+
+bool ShowInExcel(const ExcelSheetModel& sheet) {
+  std::optional<Excel> excel = Excel::Create();
+  if (!excel)
+    return false;
+  excel->NewWorkbook();
+  if (!excel->NewSheet(sheet))
+    return false;
+  excel->SetVisible();
+  return true;
+}

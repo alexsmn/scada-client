@@ -1,6 +1,7 @@
 
 #include "modus/activex/modus_document.h"
 
+#include "base/boost_log.h"
 #include "base/memory_istream.h"
 #include "base/utf_convert.h"
 #include "base/win/scoped_bstr.h"
@@ -24,9 +25,10 @@ ModusDocument::ModusDocument(ModusDocumentContext&& context,
   if (event_sink_) {
     if (HRESULT hr = event_sink_->DispEventAdvise(sde_form_.Get());
         FAILED(hr)) {
-      // TODO: Print `HRESULT`.
-      throw std::runtime_error(
-          std::format("Cannot connect Modus events. Error 0x{:x}", hr));
+      BOOST_LOG_TRIVIAL(error)
+          << std::format("Cannot connect Modus events. Error 0x{:x}", hr);
+      event_sink_->DetachDocument();
+      event_sink_.Reset();
     }
   }
 

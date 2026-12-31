@@ -12,7 +12,6 @@
 #include <QBoxLayout>
 #include <QWidget>
 
-#include <exception>
 #include <optional>
 #include <string>
 #include <utility>
@@ -22,11 +21,7 @@ namespace {
 // The Faceplates folder of the client's public files, or an empty path when
 // the public directory is not configured (a test, a minimal context).
 std::filesystem::path PublicFaceplatesDir() {
-  try {
-    return GetPublicFilePath(std::filesystem::path{kFaceplatesFolder});
-  } catch (const std::exception&) {
-    return {};
-  }
+  return GetPublicFilePath(std::filesystem::path{kFaceplatesFolder});
 }
 
 }  // namespace

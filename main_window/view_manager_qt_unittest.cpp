@@ -122,7 +122,7 @@ std::unique_ptr<ViewState> ViewManagerTest::ExpectOpenView(
   EXPECT_CALL(controller_factory_, Call(window_info.command_id, _, _))
       .WillOnce(Return(ByMove(std::move(view_state->controller))));
 
-  new_opened_view->Init();
+  EXPECT_TRUE(new_opened_view->Init());
 
   view_state->opened_view = new_opened_view.get();
 

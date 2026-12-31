@@ -695,28 +695,22 @@ void EventView::ExportToExcel() {
     return;
   }
 
-  try {
-    ExcelSheetModel sheet{rows + 1, EventColumnCount};
+  ExcelSheetModel sheet{rows + 1, EventColumnCount};
 
-    // The record columns only — no display-only pending-dot column.
-    const auto& columns = export_columns_;
+  // The record columns only — no display-only pending-dot column.
+  const auto& columns = export_columns_;
 
-    for (size_t i = 0; i < columns.size(); ++i)
-      sheet.SetData(1, i + 1, UtfConvert<wchar_t>(columns[i].title));
+  for (size_t i = 0; i < columns.size(); ++i)
+    sheet.SetData(1, i + 1, UtfConvert<wchar_t>(columns[i].title));
 
-    for (int row = 0; row < expanded_model_.GetRowCount(); ++row) {
-      for (size_t col = 0; col < columns.size(); ++col) {
-        auto text = expanded_model_.GetCellText(row, columns[col].id);
-        sheet.SetData(2 + row, col + 1, UtfConvert<wchar_t>(text));
-      }
+  for (int row = 0; row < expanded_model_.GetRowCount(); ++row) {
+    for (size_t col = 0; col < columns.size(); ++col) {
+      auto text = expanded_model_.GetCellText(row, columns[col].id);
+      sheet.SetData(2 + row, col + 1, UtfConvert<wchar_t>(text));
     }
+  }
 
-    Excel excel;
-    excel.NewWorkbook();
-    excel.NewSheet(sheet);
-    excel.SetVisible();
-
-  } catch (HRESULT /*err*/) {
+  if (!ShowInExcel(sheet)) {
     ShowMessageBox(executor_, dialog_service_, Translate("Export error."),
                    Translate("Export"), MessageBoxMode::Error);
   }

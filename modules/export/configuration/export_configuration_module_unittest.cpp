@@ -325,7 +325,7 @@ TEST_F(ExportConfigurationModuleTest, TheReportListsEachRefusal) {
 }
 
 TEST_F(ExportConfigurationModuleTest, ADismissedFileDialogDoesNothing) {
-  EXPECT_CALL(dialog_service_, SelectOpenFile(_));  // The default throws.
+  EXPECT_CALL(dialog_service_, SelectOpenFile(_));  // Answers no file.
 
   Run(ImportConfiguration(client_, dialog_service_));
 

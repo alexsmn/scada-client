@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <optional>
 
+// The full path of a file of the public directory. Empty when the client has no
+// public directory.
 std::filesystem::path GetPublicFilePath(const std::filesystem::path& path);
 std::filesystem::path FullFilePathToPublic(const std::filesystem::path& path);
 

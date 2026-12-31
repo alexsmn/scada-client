@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #ifdef _WIN32
@@ -43,23 +44,32 @@ class ExcelSheetModel {
   int cols = 0;
 };
 
+// A Microsoft Excel started through automation, to export a table to.
 class Excel {
  public:
   // True when Excel's automation server is registered on this computer, i.e.
   // `Excel.Application` resolves to a CLSID. Always false off Windows.
   static bool IsAvailable();
 
-  Excel();
+  // Starts Excel. Empty when it does not start, and always off Windows.
+  static std::optional<Excel> Create();
 
   void SetVisible(bool visible = true);
 
   void NewWorkbook();
 
-  void NewSheet(const ExcelSheetModel& sheet);
+  // Fills the active sheet. False when Excel does not take the values.
+  [[nodiscard]] bool NewSheet(const ExcelSheetModel& sheet);
 
   Microsoft::WRL::ComPtr<IDispatch> GetRange(const wchar_t* name);
 
   Microsoft::WRL::ComPtr<IDispatch> excel;
   Microsoft::WRL::ComPtr<IDispatch> workbook;
   Microsoft::WRL::ComPtr<IDispatch> sheet;
+
+ private:
+  Excel() = default;
 };
+
+// Opens Excel with `sheet` in a new workbook. False when that fails.
+[[nodiscard]] bool ShowInExcel(const ExcelSheetModel& sheet);

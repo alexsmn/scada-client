@@ -52,6 +52,8 @@ Awaitable<void> SaveLogAsync(AnyExecutor executor,
                              std::u16string name) {
   auto path =
       co_await dialog_service.SelectSaveFile({Translate("Save As"), name});
+  if (path.empty())
+    co_return;
   model->SaveLog(path);
   co_return;
 }

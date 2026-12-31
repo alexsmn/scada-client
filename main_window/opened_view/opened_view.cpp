@@ -36,12 +36,12 @@ OpenedView::OpenedView(OpenedViewContext&& context)
 
 OpenedView::~OpenedView() {}
 
-void OpenedView::Init() {
+std::expected<void, std::string> OpenedView::Init() {
   scada::base::Check(controller_factory_);
   controller_ =
       controller_factory_(window_info_.command_id, *this, dialog_service_);
   if (!controller_) {
-    throw std::runtime_error{"View type not found"};
+    return std::unexpected{"View type not found"};
   }
 
   title_ = user_title_ = window_def_.title;
@@ -49,11 +49,12 @@ void OpenedView::Init() {
 
   view_ = controller_->Init(window_def_);
   if (!view_) {
-    throw std::runtime_error{"Can't create widget"};
+    return std::unexpected{"Can't create widget"};
   }
 
   //  image_ =
   //  ui::ResourceBundle::GetSharedInstance().GetNamedImage(window_info_.type);
+  return {};
 }
 
 void OpenedView::Activate() {

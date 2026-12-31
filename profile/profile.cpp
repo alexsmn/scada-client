@@ -5,7 +5,6 @@
 #include "aui/translation.h"
 #include "base/boost_log.h"
 #include "base/client_paths.h"
-#include "base/excel.h"
 #include "base/format.h"
 #include "base/path_service.h"
 #include "base/time_utils.h"
@@ -208,13 +207,7 @@ void Profile::Load(const boost::json::value& document) {
       boost::json::value pagee = stored_pagee;
       RewritePageReferences(pagee, /*to_stored=*/false);
       Page page;
-      try {
-        page.Load(pagee);
-      } catch (HRESULT err) {
-        BOOST_LOG_TRIVIAL(error)
-            << "Error " << static_cast<int>(err) << " on load page " << page.id;
-        page.id = 0;
-      }
+      page.Load(pagee);
       if (page.id)
         pages[page.id] = page;
     }

@@ -198,7 +198,7 @@ TEST(ContainsErrorTextTest, IgnoresRedEquipmentAndBlackText) {
 class ModusDisplayTest : public testing::Test {
  protected:
   void SetUp() override {
-    // `GetPublicFilePath` throws without a public directory. The install
+    // `GetPublicFilePath` is empty without a public directory. The install
     // override outlived the dlopen it was for (ADR 0012 phase 3, and the
     // plugin itself went at phase 4); it is kept only so the fixture resolves
     // nothing from a developer's real install.

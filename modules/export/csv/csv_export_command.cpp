@@ -94,6 +94,8 @@ class CsvExportCommandRun
         .default_path = csv_export_dir / file_name,
         .filters = kFilters,
     });
+    if (path_.empty())
+      co_return;
     // The directory, not the file: the next default is built by appending a
     // file name to it, which made it `old.csv/Title.csv` (backlog 931).
     SetKey(profile_.data(), "csvPath", path_.parent_path().u16string());

@@ -645,7 +645,14 @@ std::unique_ptr<OpenedView> MainWindowModule::CreateOpenedView(
       .default_node_command_handler_ = std::bind_front(
           &MainWindow::ExecuteDefaultNodeCommand, &main_window)});
 
-  opened_view->Init();
+  // Without a trace here the page would simply miss a window. Both an
+  // unregistered type and an admin gate the session does not pass end so.
+  if (const std::expected<void, std::string> result = opened_view->Init();
+      !result) {
+    BOOST_LOG_TRIVIAL(error) << "Failed to create view " << window_def.type
+                             << ": " << result.error();
+    return nullptr;
+  }
 
   scada::base::Check(scada_services_.session_service);
 
