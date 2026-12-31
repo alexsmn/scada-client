@@ -6,6 +6,7 @@
 #include "address_space/test/scada_test_address_space.h"
 #include "address_space/variable.h"
 #include "aui/dialog_service_mock.h"
+#include "aui/qt/dialog_service_impl_qt.h"
 #include "aui/qt/message_loop_qt.h"
 #include "aui/test/app_environment.h"
 #include "base/async_completion.h"
@@ -36,10 +37,14 @@
 #include "timed_data/timed_data_service.h"
 #include "timed_data/timed_data_spec.h"
 
+#include <QAbstractItemModel>
 #include <QApplication>
+#include <QDialog>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QLineEdit>
 #include <QRect>
+#include <QTreeView>
 #include <boost/asio/io_context.hpp>
 #include <gmock/gmock.h>
 
@@ -863,6 +868,127 @@ TEST_F(ClientApplicationSignOutTest,
   ASSERT_TRUE(WaitForRebuild());
 
   EXPECT_FALSE(HasOutgoingPage());
+}
+
+// Favourites with the whole client around them: the command, its dialog, the
+// pane and the profile that the server keeps.
+class ClientApplicationFavouritesTest
+    : public ClientApplicationLocalProfileTest {
+ protected:
+  ClientApplicationFavouritesTest() {
+    Profile profile;
+    Page page;
+    page.AddWindow(WindowDefinition{"Table"});
+    profile.AddPage(page);
+    stored_profile_ = boost::json::serialize(
+        profile_envelope::Wrap(profile.SaveToValue(), boost::json::value{}));
+
+    ON_CALL(
+        method_service_,
+        Call(_, scada::NodeId{scada::security::id::UserType_GetProfile}, _, _))
+        .WillByDefault([this](auto&&...) {
+          ++profile_reads_;
+          return scada::MakeMethodCallResult(std::vector<scada::Variant>{
+              scada::String{stored_profile_}, scada::UInt64{1}});
+        });
+    ON_CALL(
+        method_service_,
+        Call(_, scada::NodeId{scada::security::id::UserType_SaveProfile}, _, _))
+        .WillByDefault([this](scada::NodeId, scada::NodeId,
+                              std::vector<scada::Variant> arguments,
+                              scada::ServiceContext) {
+          stored_profile_ = arguments.at(0).get<scada::String>();
+          return scada::MakeMethodCallResult(scada::StatusCode::Good);
+        });
+    SignInAs(scada::NodeId{1, 100});
+  }
+
+  // Quits here, while the actions above still have what they write.
+  ~ClientApplicationFavouritesTest() override { Wait(app_.Quit()); }
+
+  MainWindow& main_window() {
+    return app_.main_window_manager().main_windows().front();
+  }
+
+  void ExecuteGlobalCommand(unsigned command_id) {
+    ASSERT_TRUE(app_.ExecuteGlobalCommandForTesting(
+        command_id, GlobalCommandContext{.main_window = main_window(),
+                                         .dialog_service = dialog_service_}));
+  }
+
+  OpenedView* FindView(std::string_view type) {
+    for (OpenedView* view : main_window().opened_views()) {
+      if (view->window_info().name == type)
+        return view;
+    }
+    return nullptr;
+  }
+
+  // Opens the Favorites pane and returns the titles under its first folder.
+  std::vector<std::string> TitlesInFavoritesPane() {
+    for (const WindowInfo& window_info :
+         app_.controller_registry().window_infos()) {
+      if (window_info.command_id == ID_FAVOURITES_VIEW)
+        main_window().OpenPaneSync(window_info, /*activate=*/true);
+    }
+    OpenedView* pane = FindView("Favorites");
+    EXPECT_NE(pane, nullptr);
+    if (!pane)
+      return {};
+    const auto* tree = qobject_cast<QTreeView*>(pane->view());
+    EXPECT_NE(tree, nullptr);
+    if (!tree)
+      return {};
+    const QAbstractItemModel& model = *tree->model();
+    const QModelIndex folder = model.index(0, 0, tree->rootIndex());
+    std::vector<std::string> titles;
+    for (int row = 0; row < model.rowCount(folder); ++row)
+      titles.push_back(
+          model.index(row, 0, folder).data().toString().toStdString());
+    return titles;
+  }
+
+  DialogServiceImplQt dialog_service_;
+  std::string stored_profile_;
+  int profile_reads_ = 0;
+};
+
+// Backlog 319: the command once opened no dialog, and only a unit test with a
+// window of its own would have told.
+TEST_F(ClientApplicationFavouritesTest, AnAddedWindowIsThereAfterTheNextLogin) {
+  StartApp();
+  OpenedView* table = FindView("Table");
+  ASSERT_NE(table, nullptr);
+  main_window().ActivateView(*table);
+
+  ExecuteGlobalCommand(ID_VIEW_ADD_TO_FAVOURITES);
+  QDialog* dialog = nullptr;
+  ASSERT_TRUE(WaitUntil([&] {
+    for (QWidget* widget : QApplication::topLevelWidgets()) {
+      if (auto* visible = qobject_cast<QDialog*>(widget);
+          visible && visible->isVisible()) {
+        dialog = visible;
+      }
+    }
+    return dialog != nullptr;
+  }));
+  auto* name = dialog->findChild<QLineEdit*>("nameLineEdit");
+  ASSERT_NE(name, nullptr);
+  name->setText("Feeder 7");
+  dialog->accept();
+
+  EXPECT_THAT(TitlesInFavoritesPane(), ElementsAre("Feeder 7"));
+
+  // Signs out and in again as the same operator.
+  ExecuteGlobalCommand(ID_LOGOFF);
+  ASSERT_TRUE(WaitUntil(
+      [this] {
+        return profile_reads_ == 2 &&
+               app_.HasGlobalCommandForTesting(ID_LOGOFF);
+      },
+      /*timeout_ms=*/60000));
+
+  EXPECT_THAT(TitlesInFavoritesPane(), ElementsAre("Feeder 7"));
 }
 
 // Ensure that the initial page is created and all windows are defined.
