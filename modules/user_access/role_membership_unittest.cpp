@@ -65,7 +65,8 @@ class RoleMembershipTest : public ::testing::Test {
     return RunAwaitable(
         io_, [this]() -> Awaitable<std::optional<std::vector<RoleMembership>>> {
           co_return co_await ReadRoleMemberships(
-              io_.get_executor(), node_service_, attribute_service_);
+              io_.get_executor(), node_service_, attribute_service_,
+              std::chrono::milliseconds{0});
         });
   }
 
@@ -100,11 +101,29 @@ TEST_F(RoleMembershipTest, WhatCouldNotBeReadIsUnknownNotEmpty) {
   AddRole(op, u"Operator");
   AddRule(op, 1, "ivanov");
 
-  for (const scada::NodeId& node_id : {kRoleSet, op, rule}) {
+  // One that failed is not found by its declaration.
+  const std::vector<NodeRef> properties =
+      node_service_.GetNode(rule).targets(scada::id::HasProperty);
+  ASSERT_EQ(properties.size(), 2u);
+
+  for (const scada::NodeId& node_id :
+       {kRoleSet, op, rule, properties[0].node_id(), properties[1].node_id()}) {
     node_service_.SetStatus(node_id, scada::StatusCode::Bad_Timeout);
     EXPECT_FALSE(Read().has_value());
     node_service_.SetStatus(node_id, scada::StatusCode::Good);
   }
+
+  // It is asked for again before that is said.
+  int fetches = 0;
+  node_service_.SetStatus(op, scada::StatusCode::Bad_Timeout);
+  node_service_.SetFetchHandler(
+      op, [&](const NodeFetchStatus&) -> Awaitable<void> {
+        if (++fetches == 2)
+          node_service_.SetStatus(op, scada::StatusCode::Good);
+        co_return;
+      });
+  EXPECT_TRUE(Read().has_value());
+  EXPECT_EQ(fetches, 2);
 
   // Deleted since it was listed, which is known.
   node_service_.SetStatus(rule, scada::StatusCode::Bad_WrongNodeId);

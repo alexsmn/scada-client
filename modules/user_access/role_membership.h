@@ -2,10 +2,12 @@
 
 #include "base/any_executor.h"
 #include "base/awaitable.h"
+#include "node_service/node_awaitable.h"
 #include "scada/authorization.h"
 #include "scada/node_id.h"
 #include "scada/status.h"
 
+#include <chrono>
 #include <map>
 #include <optional>
 #include <span>
@@ -81,7 +83,8 @@ struct RoleMembership {
 Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
     AnyExecutor executor,
     NodeService& node_service,
-    scada::AttributeService& attribute_service);
+    scada::AttributeService& attribute_service,
+    std::chrono::milliseconds reread_pause = kNodeRereadPause);
 
 // Reads the server's role -> permission map: the RolePermissions attribute of
 // the Server object (OPC UA Part 3 §5.2.9), which for a node carrying no

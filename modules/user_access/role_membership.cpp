@@ -101,11 +101,18 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
     co_return status;
   }
 
+  // A property that failed is not found by its declaration, so they are gone
+  // through as they are.
+  for (const NodeRef& property : rule.targets(scada::id::HasProperty)) {
+    if (scada::Status status = co_await FetchNodeStatus(property);
+        !status && !IsGone(status)) {
+      co_return status;
+    }
+  }
+
   scada::Int32 criteria_type = 0;
   if (NodeRef type_node =
           rule[scada::security::id::IdentityMappingRuleType_CriteriaType]) {
-    if (scada::Status status = co_await FetchNodeStatus(type_node); !status)
-      co_return status;
     if (!type_node.value().get(criteria_type)) {
       co_return std::nullopt;
     }
@@ -117,16 +124,51 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
 
   if (NodeRef criteria_node =
           rule[scada::security::id::IdentityMappingRuleType_Criteria]) {
-    if (scada::Status status = co_await FetchNodeStatus(criteria_node);
-        !status) {
-      co_return status;
-    }
     scada::String criteria;
     if (criteria_node.value().get(criteria) && !criteria.empty()) {
       co_return UtfConvert<char16_t>(criteria);
     }
   }
   co_return std::nullopt;
+}
+
+// Reads the members of every Role once. `published` and `process` are what the
+// server says that the Roles grant.
+Awaitable<scada::StatusOr<std::vector<RoleMembership>>> ReadRolesOnce(
+    NodeRef role_set,
+    std::span<const scada::RolePermissionType> published,
+    std::span<const scada::RolePermissionType> process) {
+  if (scada::Status status = co_await FetchChildrenStatus(role_set); !status)
+    co_return status;
+
+  std::vector<RoleMembership> roles;
+  for (NodeRef& role : role_set.targets(scada::id::HierarchicalReferences)) {
+    if (scada::Status status = co_await FetchChildrenStatus(role); !status) {
+      if (IsGone(status))
+        continue;
+      co_return status;
+    }
+
+    RoleMembership membership{
+        .node_id = role.node_id(),
+        .name = ToString16(role.display_name()),
+        .well_known = IsWellKnownRole(role.node_id()),
+        .permissions = PublishedGrant(published, role.node_id()),
+        .process_permissions = PublishedGrant(process, role.node_id())};
+    for (NodeRef& rule : role.targets(scada::id::HierarchicalReferences)) {
+      const scada::StatusOr<std::optional<std::u16string>> member =
+          co_await ReadRuleCriteria(rule);
+      if (!member.ok())
+        co_return member.status();
+      if (member->has_value() &&
+          std::ranges::find(membership.members, **member) ==
+              membership.members.end()) {
+        membership.members.push_back(**member);
+      }
+    }
+    roles.push_back(std::move(membership));
+  }
+  co_return roles;
 }
 
 }  // namespace
@@ -157,7 +199,8 @@ ReadProcessRolePermissions(scada::AttributeService& attribute_service) {
 Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
     AnyExecutor executor,
     NodeService& node_service,
-    scada::AttributeService& attribute_service) {
+    scada::AttributeService& attribute_service,
+    std::chrono::milliseconds reread_pause) {
   // What each Role grants comes from the server, not from this client. Without
   // it there is nothing truthful to say about any Role, so the whole read
   // reports unknown rather than falling back to an assumed map.
@@ -174,45 +217,27 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
   if (!role_set) {
     co_return std::nullopt;
   }
-  if (scada::Status status = co_await FetchChildrenStatus(role_set); !status)
-    co_return std::nullopt;
-
-  std::vector<RoleMembership> roles;
-  for (NodeRef& role : role_set.targets(scada::id::HierarchicalReferences)) {
-    if (scada::Status status = co_await FetchChildrenStatus(role); !status) {
-      if (IsGone(status))
-        continue;
-      co_return std::nullopt;
-    }
-
-    RoleMembership membership{
-        .node_id = role.node_id(),
-        .name = ToString16(role.display_name()),
-        .well_known = IsWellKnownRole(role.node_id()),
-        .permissions = PublishedGrant(*published, role.node_id()),
-        .process_permissions =
-            PublishedGrant(process ? *process : *published, role.node_id())};
-    for (NodeRef& rule : role.targets(scada::id::HierarchicalReferences)) {
-      const scada::StatusOr<std::optional<std::u16string>> member =
-          co_await ReadRuleCriteria(rule);
-      if (!member.ok())
-        co_return std::nullopt;
-      if (member->has_value() &&
-          std::ranges::find(membership.members, **member) ==
-              membership.members.end()) {
-        membership.members.push_back(**member);
-      }
-    }
-    roles.push_back(std::move(membership));
+  // A failure that may pass is not shown at once, since the views read this
+  // when they are opened and not again.
+  constexpr int kAttempts = 3;
+  scada::StatusOr<std::vector<RoleMembership>> read =
+      scada::Status{scada::StatusCode::Bad};
+  for (int attempt = 0; attempt < kAttempts; ++attempt) {
+    if (attempt != 0)
+      co_await WaitToReread(executor, reread_pause);
+    read = co_await ReadRolesOnce(role_set, *published,
+                                  process ? *process : *published);
+    if (read.ok() || !MayReadLater(read.status()))
+      break;
   }
 
   // A RoleSet that browsed to nothing is indistinguishable from one that could
   // not be browsed, and a conformant server always publishes the well-known
   // Roles — so report unknown rather than "this server has no Roles".
-  if (roles.empty()) {
+  if (!read.ok() || read->empty()) {
     co_return std::nullopt;
   }
-  co_return roles;
+  co_return std::move(*read);
 }
 
 std::map<std::u16string, std::vector<AccountRole>> RolesByAccount(
