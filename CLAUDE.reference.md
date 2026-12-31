@@ -728,7 +728,7 @@ Each module that has UI splits code into:
 
 - **Classes/Types:** `PascalCase` — `ClientApplication`, `WindowDefinition`, `EventModule`
 - **Methods:** `PascalCase` — `Start()`, `CreateTree()`, `GetControllerFactory()`
-- **Member variables:** `snake_case_` with trailing underscore — `profile_loaded_`, `quit_promise_`
+- **Member variables:** `snake_case_` with trailing underscore — `profile_`, `core_module_`
 - **Local variables:** `snake_case` — `alias_resolver`, `audited_services`
 - **Constants:** `kPascalCase` — `kTableLimitation`
 - **Namespaces:** `snake_case` — `base::`, `scada::`, `net::`

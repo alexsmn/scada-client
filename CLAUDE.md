@@ -145,8 +145,8 @@ cross-client obligation is in the superproject `CLAUDE.md`.
   applies it at startup from the `Ux/Theme` QSetting (`system` by default); the
   operator changes it in **Settings → Colour scheme** (`AppearanceMenuModel` in
   `main_window/main_menu/`).
-  - There is no "no theme" state (`SeverityTheme::kLegacy`, `ClearTheme()`,
-    `IsThemeInstalled()` and `Ux/Experimental` are gone). Do not reintroduce
+  - There is no "no theme" state (~~`SeverityTheme::kLegacy`~~, ~~`ClearTheme()`~~,
+    ~~`IsThemeInstalled()`~~ and `Ux/Experimental` are gone). Do not reintroduce
     one: a widget decides how to draw, its host decides whether to build it.
   - `ApplyTheme` owns the severity ramp — never call `SetSeverityTheme`
     alongside it.
@@ -336,7 +336,7 @@ rules that follow from this shape are "Key Patterns" at the end.
 
 - **Classes/Types:** `PascalCase` — `ClientApplication`, `WindowDefinition`, `EventModule`
 - **Methods:** `PascalCase` — `Start()`, `CreateTree()`, `GetControllerFactory()`
-- **Member variables:** `snake_case_` with trailing underscore — `profile_loaded_`, `quit_promise_`
+- **Member variables:** `snake_case_` with trailing underscore — `profile_`, `core_module_`
 - **Local variables:** `snake_case` — `alias_resolver`, `audited_services`
 - **Constants:** `kPascalCase` — `kTableLimitation`
 - **Namespaces:** `snake_case` — `base::`, `scada::`, `net::`
