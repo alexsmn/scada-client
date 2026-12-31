@@ -420,8 +420,13 @@ void DisplayWidget::mousePressEvent(QMouseEvent* event) {
     menu_pos_ = event->pos();
   if (!document_)
     return;
+  // A third quick press belongs to the double click before it.
+  const bool after_double_click =
+      double_clicked_at_ &&
+      event->timestamp() - *double_clicked_at_ <
+          static_cast<quint64>(QApplication::doubleClickInterval());
   if (event->button() == Qt::LeftButton &&
-      event->modifiers() == Qt::NoModifier) {
+      event->modifiers() == Qt::NoModifier && !after_double_click) {
     press_pos_ = event->pos();
   }
 
@@ -513,11 +518,13 @@ void DisplayWidget::contextMenuEvent(QContextMenuEvent* event) {
 
 void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   if (event->button() == Qt::LeftButton && action_callback_) {
+    std::vector<DisplayAction> held = TakeHeldClick();
     // With a modifier it is two picks for a multiple selection.
     if (event->modifiers() == Qt::NoModifier) {
+      double_clicked_at_ = event->timestamp();
       std::vector<DisplayAction> actions =
           ActionsAt(event->pos(), DisplayTrigger::kDoubleClick);
-      std::ranges::move(TakeHeldClick(), std::back_inserter(actions));
+      std::ranges::move(held, std::back_inserter(actions));
       ReportActions(actions);
     }
     return;

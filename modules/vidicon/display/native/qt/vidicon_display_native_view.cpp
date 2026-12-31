@@ -387,8 +387,9 @@ Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
     int request) {
   const CancelationRef alive = cancelation_.ref();
   // Whether an object has an output to command is one of its properties.
+  scada::Status status{scada::StatusCode::Good};
   if (command_id == ID_WRITE)
-    co_await FetchWriteBlock(node);
+    status = co_await FetchWriteBlock(node);
   else if (node && !node.fetched())
     node = co_await node.Fetch(NodeFetchStatus::NodeOnly);
   if (node)
@@ -398,6 +399,11 @@ Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
   // which must be the object asked for.
   if (alive.canceled() || request != window_request_ || picked_ != picked ||
       !controller_delegate_.IsActiveView()) {
+    co_return;
+  }
+  // Not read is no reason to say that it has no output.
+  if (!status) {
+    ShowError(ToString16(status) + u'.');
     co_return;
   }
   // The shell's own command, with the rights and the object type it asks for.

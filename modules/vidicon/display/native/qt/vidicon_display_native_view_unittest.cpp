@@ -61,6 +61,8 @@ class VidiconDisplayNativeViewTest : public testing::Test {
     ON_CALL(*bound_, GetNode())
         .WillByDefault(
             Return(NodeRef{scada::NodeId{42, 1}, &env_.node_service_}));
+    ON_CALL(env_.node_service_, GetStatus(_))
+        .WillByDefault(Return(scada::Status{scada::StatusCode::Good}));
     ON_CALL(env_.dialog_service_, RunMessageBox(_, _, _))
         .WillByDefault([this](std::u16string_view message, std::u16string_view,
                               MessageBoxMode) -> Awaitable<MessageBoxResult> {
@@ -275,6 +277,16 @@ TEST_F(VidiconDisplayNativeViewTest, ControlIsTheShellsOwnCommand) {
   EXPECT_EQ(command.count, 1);
   EXPECT_EQ(errors_, 0);
 
+  // Nothing is known of an object that was not read.
+  ON_CALL(env_.node_service_, GetStatus(_))
+      .WillByDefault(Return(scada::Status{scada::StatusCode::Bad_Timeout}));
+  view_.RunAction(Control("{Breaker.1}"));
+  Drain(env_.executor_);
+  EXPECT_EQ(command.count, 1);
+  EXPECT_EQ(errors_, 1);
+  ON_CALL(env_.node_service_, GetStatus(_))
+      .WillByDefault(Return(scada::Status{scada::StatusCode::Good}));
+
   command.enabled = false;
   command.reason = u"No output";
   view_.RunAction(Control("{Breaker.1}"));
@@ -287,7 +299,7 @@ TEST_F(VidiconDisplayNativeViewTest, ControlIsTheShellsOwnCommand) {
       .WillRepeatedly(Return(nullptr));
   view_.RunAction(Control("{Breaker.1}"));
   Drain(env_.executor_);
-  EXPECT_EQ(errors_, 2);
+  EXPECT_EQ(errors_, 3);
 }
 
 TEST_F(VidiconDisplayNativeViewTest, AnAlarmTagsObjectIsAcknowledged) {

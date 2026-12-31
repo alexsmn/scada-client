@@ -6,8 +6,6 @@
 #include "node_service/node_util.h"
 #include "scada/node_class.h"
 
-#include <tuple>
-
 WriteBlock GetWriteBlock(const NodeRef& node) {
   // TODO: Use `scada::AttributeId::UserWriteMask` when available. Until then
   // every Variable is writable, except a data item that drives no output.
@@ -22,18 +20,26 @@ WriteBlock GetWriteBlock(const NodeRef& node) {
   return WriteBlock::kNone;
 }
 
-Awaitable<void> FetchWriteBlock(NodeRef node) {
+scada::CoStatus FetchWriteBlock(NodeRef node) {
   if (!node)
-    co_return;
-  co_await node.Fetch(NodeFetchStatus::NodeAndChildren);
+    co_return scada::StatusCode::Good;
+  if (scada::Status status = co_await FetchChildrenStatus(node); !status)
+    co_return status;
   // A property is found by its declaration, which may be a supertype's.
-  std::ignore = co_await FetchTypeChainStatus(node.type_definition());
+  if (scada::Status status =
+          co_await FetchTypeChainStatus(node.type_definition());
+      !status) {
+    co_return status;
+  }
   for (const scada::NodeId& id :
        {scada::data_items::id::DataItemType_Output,
         scada::data_items::id::DataItemType_OutputTwoStaged}) {
-    if (NodeRef property = node[id])
-      co_await property.Fetch(NodeFetchStatus::NodeOnly);
+    if (NodeRef property = node[id]) {
+      if (scada::Status status = co_await FetchNodeStatus(property); !status)
+        co_return status;
+    }
   }
+  co_return scada::StatusCode::Good;
 }
 
 bool IsTwoStagedControl(const NodeRef& node, bool scada_server) {

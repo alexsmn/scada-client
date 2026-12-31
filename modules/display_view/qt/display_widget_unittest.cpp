@@ -370,6 +370,11 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   // Forgotten when something else is pressed before it is known.
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, page);
+  // Nor does a second press that picks make a double click of it.
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::ControlModifier, shape);
+  EXPECT_FALSE(QTest::qWaitFor([&done] { return !done.empty(); },
+                               2 * QApplication::doubleClickInterval()));
   // Not before it is known to be no double click.
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   EXPECT_TRUE(done.empty());

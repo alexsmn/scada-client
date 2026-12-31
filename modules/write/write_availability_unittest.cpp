@@ -170,23 +170,35 @@ TEST(FetchWriteBlockTest, LoadsTheOutputAndTheTypesThatDeclareIt) {
       .type_definition_id = kItemType,
       .properties = {{scada::data_items::id::DataItemType_Output, u"TC.1"}}});
 
-  // Known by reference alone, as a type is that no view has asked for.
-  nodes.SetFetchStatus(kItemType, NodeFetchStatus::NodeOnly);
-  nodes.SetFetchStatus(kBaseType, NodeFetchStatus::NodeOnly);
+  const NodeRef output = item[scada::data_items::id::DataItemType_Output];
+  ASSERT_TRUE(output);
+  // Known by reference alone, as what no view has asked for is.
+  for (const scada::NodeId& id :
+       {kItem, kItemType, kBaseType, output.node_id()}) {
+    nodes.SetFetchStatus(id, NodeFetchStatus{});
+  }
 
   boost::asio::io_context io;
-  RunAwaitable(io,
-               [item]() -> Awaitable<void> { co_await FetchWriteBlock(item); });
+  const auto fetch = [&io, item] {
+    scada::Status status{scada::StatusCode::Bad};
+    RunAwaitable(io, [item, &status]() -> Awaitable<void> {
+      status = co_await FetchWriteBlock(item);
+    });
+    return status;
+  };
+  EXPECT_TRUE(fetch());
 
   for (const scada::NodeId& id : {kItem, kItemType, kBaseType}) {
     EXPECT_EQ(nodes.fetch_requests(id),
               std::vector{NodeFetchStatus::NodeAndChildren})
         << id.ToString();
   }
-  const NodeRef output = item[scada::data_items::id::DataItemType_Output];
-  ASSERT_TRUE(output);
   EXPECT_EQ(nodes.fetch_requests(output.node_id()),
             std::vector{NodeFetchStatus::NodeOnly});
+
+  // Not read is not absent.
+  nodes.SetStatus(kBaseType, scada::StatusCode::Bad_Timeout);
+  EXPECT_FALSE(fetch());
 }
 
 }  // namespace
