@@ -52,6 +52,16 @@ std::shared_ptr<TimedData> AlarmData(TimedDataService& timed_data_service,
       DisplayAlarmTagObject(data_source).value_or(data_source), {});
 }
 
+// Whether `data`, or an operand of its formula, has an unacknowledged alarm.
+// A formula has none of its own, and acknowledging it acknowledges its
+// operands.
+bool HasAlarm(const TimedData& data) {
+  return data.IsAlerting() ||
+         std::ranges::any_of(data.GetOperands(), [](const auto& operand) {
+           return operand && HasAlarm(*operand);
+         });
+}
+
 // The objects `widget`'s display shows, published as its contents: every
 // data source that names a node. A VDS shape's name is its binding, but a
 // cosmetic shape is named too, so a name that is not a node id is skipped.
@@ -139,7 +149,9 @@ std::unique_ptr<UiView> VidiconDisplayNativeView::Init(
           ShowMenu(point, actions);
       });
   widget->set_action_callback(
-      [this](const DisplayAction& action) { RunAction(action); });
+      [this](const std::vector<DisplayAction>& actions) {
+        RunFirstAction(actions);
+      });
 
   // Wrap the renderer in the display frame — Live indicator, hotspot
   // breadcrumb, zoom / fit / export, and the bay strips. The frame reparents
@@ -249,6 +261,18 @@ void VidiconDisplayNativeView::ShowMenu(
                                      /*right_click=*/true);
 }
 
+void VidiconDisplayNativeView::RunFirstAction(
+    const std::vector<DisplayAction>& actions) {
+  if (actions.empty())
+    return;
+  const auto available =
+      std::ranges::find_if(actions, [this](const DisplayAction& action) {
+        return !action.disabled && IsActionAvailable(action);
+      });
+  // With none available, the first says why.
+  RunAction(available == actions.end() ? actions.front() : *available);
+}
+
 void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
   if (action.disabled)
     return;
@@ -280,8 +304,7 @@ bool VidiconDisplayNativeView::IsActionAvailable(
     case DisplayActionKind::kAcknowledge: {
       const std::shared_ptr<TimedData> data =
           AlarmData(timed_data_service_, action.target);
-      return data && data->IsAlerting() &&
-             CanAcknowledgeEvents(session_service_);
+      return data && HasAlarm(*data) && CanAcknowledgeEvents(session_service_);
     }
     case DisplayActionKind::kOpenDisplay:
       return true;
@@ -292,7 +315,7 @@ bool VidiconDisplayNativeView::IsActionAvailable(
 void VidiconDisplayNativeView::Acknowledge(const std::string& data_source) {
   const std::shared_ptr<TimedData> data =
       AlarmData(timed_data_service_, data_source);
-  if (!data || !data->IsAlerting())
+  if (!data || !HasAlarm(*data))
     return;
   // Not sent for the server to refuse (backlog 1070).
   if (!CanAcknowledgeEvents(session_service_)) {

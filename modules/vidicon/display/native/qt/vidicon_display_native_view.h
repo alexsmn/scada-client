@@ -77,6 +77,10 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   virtual SelectionModel* GetSelectionModel() override { return &selection_; }
   virtual ContentsModel* GetContentsModel() override { return this; }
 
+  // Does what a click asks for: the first of `actions` there is anything to do
+  // for. A press that acknowledges hides no link of the release.
+  void RunFirstAction(const std::vector<DisplayAction>& actions);
+
   // Does what the display offers: opens a window. Rights and checks are those
   // of the window; a display's word gives none.
   void RunAction(const DisplayAction& action);

@@ -121,10 +121,12 @@ class DisplayWidget : public QWidget {
     menu_callback_ = std::move(callback);
   }
 
-  // Called with what the display does when the operator clicks a shape of it,
-  // or double-clicks. A click is a press and a release at one place without a
+  // Called with what the display may do when the operator clicks a shape of it,
+  // or double-clicks: never empty, and the first there is anything to do for is
+  // the one to do. A click is a press and a release at one place without a
   // modifier key: a click with one only picks shapes.
-  using ActionCallback = std::function<void(const DisplayAction& action)>;
+  using ActionCallback =
+      std::function<void(const std::vector<DisplayAction>& actions)>;
   void set_action_callback(ActionCallback callback) {
     action_callback_ = std::move(callback);
   }

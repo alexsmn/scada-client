@@ -305,6 +305,43 @@ TEST_F(VidiconDisplayNativeViewTest, AnAlarmTagsObjectIsAcknowledged) {
   EXPECT_EQ(errors_, 0);
 }
 
+// A formula raises no alarm: its operands do.
+TEST_F(VidiconDisplayNativeViewTest, AFormulasOperandsAreAcknowledged) {
+  SetMayCall(true);
+  const auto operand = std::make_shared<NiceMock<MockTimedData>>();
+  const std::vector<std::shared_ptr<TimedData>> operands{operand};
+  ON_CALL(*bound_, GetOperands())
+      .WillByDefault(
+          Return(std::span<const std::shared_ptr<TimedData>>{operands}));
+  EXPECT_THAT(EnabledItems({Acknowledge("{Breaker.1}")}),
+              testing::ElementsAre(false));
+
+  ON_CALL(*operand, IsAlerting()).WillByDefault(Return(true));
+  EXPECT_THAT(EnabledItems({Acknowledge("{Breaker.1}")}),
+              testing::ElementsAre(true));
+  EXPECT_CALL(*bound_, Acknowledge());
+  view_.RunAction(Acknowledge("{Breaker.1}"));
+}
+
+TEST_F(VidiconDisplayNativeViewTest, AClickDoesTheFirstThereIsAnythingToDoFor) {
+  SetMayCall(true);
+  EXPECT_CALL(*bound_, Acknowledge()).Times(1);
+  const std::vector<DisplayAction> click{Acknowledge("{AE:Breaker.1}"),
+                                         Open("a.vds")};
+
+  view_.RunFirstAction(click);
+  EXPECT_EQ(opened_, std::vector<std::string>{"a.vds"});
+
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(true));
+  view_.RunFirstAction(click);
+  EXPECT_EQ(opened_.size(), 1u);
+
+  // Nothing to do, and a reason for it.
+  view_.RunFirstAction({Control("{Gone}")});
+  Drain(env_.executor_);
+  EXPECT_EQ(errors_, 1);
+}
+
 TEST_F(VidiconDisplayNativeViewTest, AcknowledgingNeedsTheRight) {
   SetMayCall(false);
   ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(true));

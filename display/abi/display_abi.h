@@ -556,8 +556,9 @@ typedef struct ScadaDisplayApi {
   // Gate every member below on `struct_size >= SCADA_DISPLAY_ABI_7_SIZE`.
 
   // Finds what the schematic offers at a page point on `trigger` (a
-  // ScadaDisplayTrigger): the items of a shape's menu, in order, or the one
-  // thing a click on it does. Returns how many there are, 0 included, for
+  // ScadaDisplayTrigger): the items of a shape's menu, in order, or what a
+  // click on it does. A click may name two actions, of its press and of its
+  // release: do the first there is anything to do for. Returns how many there are, 0 included, for
   // `get_action` to read, or a negative value on failure with `error` filled.
   int32_t(SCADA_DISPLAY_CALL* find_actions)(ScadaDisplayDocument document,
                                             double page_x,

@@ -295,7 +295,7 @@ class DisplayRuntimeDocument {
   // ABI 7. A runtime serving an older ABI offers nothing to do.
 
   // What a Vidicon display offers at a page point on `trigger`: the items of a
-  // shape's menu, or the one thing a click on it does.
+  // shape's menu, or what a click on it may do.
   std::vector<DisplayAction> ActionsAt(double page_x,
                                        double page_y,
                                        DisplayTrigger trigger);

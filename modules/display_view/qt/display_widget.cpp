@@ -457,8 +457,8 @@ void DisplayWidget::TriggerAction(const QPoint& point, DisplayTrigger trigger) {
     return;
   const std::vector<DisplayAction> actions = ActionsAt(point, trigger);
   // Last: opening another display may close this one.
-  if (!actions.empty() && !actions.front().disabled)
-    action_callback_(actions.front());
+  if (!actions.empty())
+    action_callback_(actions);
 }
 
 void DisplayWidget::contextMenuEvent(QContextMenuEvent* event) {

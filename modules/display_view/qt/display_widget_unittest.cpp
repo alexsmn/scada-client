@@ -309,7 +309,10 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   ASSERT_TRUE(widget.Open(document, DisplayDocumentKind::kVds));
   std::vector<std::string> done;
   widget.set_action_callback(
-      [&done](const DisplayAction& action) { done.push_back(action.target); });
+      [&done](const std::vector<DisplayAction>& actions) {
+        for (const DisplayAction& action : actions)
+          done.push_back(action.target);
+      });
   std::vector<DisplayAction> menu;
   int menus = 0;
   widget.set_menu_callback(
@@ -326,13 +329,15 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   };
 
   ask_menu(shape, QContextMenuEvent::Mouse);
-  ASSERT_EQ(menu.size(), 2u);
-  EXPECT_EQ(menu[0].kind, DisplayActionKind::kManualInput);
-  EXPECT_EQ(menu[0].caption, "Manual input");
+  ASSERT_EQ(menu.size(), 3u);
+  EXPECT_EQ(menu[0].kind, DisplayActionKind::kControl);
   EXPECT_EQ(menu[0].target, "{TIT.1001}");
-  EXPECT_FALSE(menu[0].disabled);
-  EXPECT_EQ(menu[1].kind, DisplayActionKind::kOpenDisplay);
-  EXPECT_TRUE(menu[1].separator_before);
+  EXPECT_EQ(menu[1].kind, DisplayActionKind::kManualInput);
+  EXPECT_EQ(menu[1].caption, "Manual input");
+  EXPECT_EQ(menu[1].target, "{TIT.1001}");
+  EXPECT_FALSE(menu[1].disabled);
+  EXPECT_EQ(menu[2].kind, DisplayActionKind::kOpenDisplay);
+  EXPECT_TRUE(menu[2].separator_before);
   ask_menu(page, QContextMenuEvent::Mouse);
   EXPECT_TRUE(menu.empty());
   // The menu key asks for what is selected, and for nothing without it.
@@ -340,7 +345,7 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   EXPECT_EQ(menus, 2);
   QTest::mouseClick(&widget, Qt::RightButton, Qt::NoModifier, shape);
   ask_menu(page, QContextMenuEvent::Keyboard);
-  EXPECT_EQ(menu.size(), 2u);
+  EXPECT_EQ(menu.size(), 3u);
   // Asked for as the button goes up, somewhere else.
   QTest::mousePress(&widget, Qt::RightButton, Qt::NoModifier, page);
   ask_menu(shape, QContextMenuEvent::Mouse);
@@ -353,9 +358,11 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   // Let go elsewhere.
   QTest::mousePress(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   QTest::mouseRelease(&widget, Qt::LeftButton, Qt::NoModifier, page);
-  // An acknowledgement, which the display does not get to send.
-  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   EXPECT_TRUE(done.empty());
+  // An acknowledgement, which is the host's to send.
+  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  EXPECT_EQ(done, std::vector<std::string>{"{TIT.1001}"});
+  done.clear();
 
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   EXPECT_EQ(done, std::vector<std::string>{"other.vds"});
