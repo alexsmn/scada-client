@@ -116,10 +116,17 @@ DropAction MakeAssignChannelAction(AnyExecutor executor,
   };
 }
 
-// A channel is copied or linked by a drop, not moved.
 bool IsIec61850Channel(const NodeRef& node) {
   return IsInstanceOf(node, scada::devices::id::Iec61850DataVariableType) ||
          IsInstanceOf(node, scada::devices::id::Iec61850ControlObjectType);
+}
+
+// Whether dropping `node` on `target` makes a new data item of it. Such a node
+// is copied, not moved.
+bool MakesDataItem(const NodeRef& node, const NodeRef& target) {
+  return IsIec61850Channel(node) &&
+         IsSubtypeOf(target.type_definition(),
+                     scada::data_items::id::DataGroupType);
 }
 
 // Whether a node above `node` is one of `node_ids`.
@@ -156,9 +163,7 @@ int ConfigurationTreeDropHandler::GetDropAction(
   // creation of new id::DataItemType.
   const bool is_iec61850_channel = IsIec61850Channel(dragging_node);
 
-  if (is_iec61850_channel &&
-      IsSubtypeOf(target_node->node().type_definition(),
-                  scada::data_items::id::DataGroupType)) {
+  if (MakesDataItem(dragging_node, target_node->node())) {
     action = MakeCreateDataItemAction(
         executor_, task_manager_, /*parent_id=*/target_node->node().node_id(),
         /*attributes=*/
@@ -224,12 +229,15 @@ int ConfigurationTreeDropHandler::GetDropAction(
   // while linking others, would do something the user did not see offered.
   std::vector<DropAction> actions;
   actions.reserve(dragging_ids.size());
+  if (!target_node) {
+    return scada::aui::DragDropTypes::DRAG_NONE;
+  }
   int operation = scada::aui::DragDropTypes::DRAG_NONE;
   for (const scada::NodeId& dragging_id : dragging_ids) {
     // What is inside a node that moves goes with it, and stays there. Channels
-    // are inside one another, and each is taken.
+    // are inside one another, and a data item is made of each.
     if (const NodeRef dragging_node = node_service_.GetNode(dragging_id);
-        !IsIec61850Channel(dragging_node) &&
+        !MakesDataItem(dragging_node, target_node->node()) &&
         IsInsideOf(dragging_node, dragging_ids)) {
       continue;
     }

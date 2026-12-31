@@ -365,6 +365,38 @@ TEST_F(ConfigurationTreeDropHandlerTest, AChannelInsideAnotherIsTakenToo) {
   Drain(executor_);
 }
 
+// A device takes its channels along, and is not refused because of them.
+TEST_F(ConfigurationTreeDropHandlerTest, AChannelInsideAMovedDeviceStaysInIt) {
+  const scada::NodeId device_id{21, 1};
+  const scada::NodeId link_id{22, 1};
+  auto device_type = MakeTestNode(scada::devices::id::DeviceType, {});
+  auto target_node = MakeTargetNode(
+      MakeTestNode(link_id, {.type_definition_id = scada::devices::id::LinkType,
+                             .creates = {device_type}}));
+  auto device = MakeTestNode(
+      device_id, {.type_definition_id = scada::devices::id::DeviceType,
+                  .parent_id = new_parent_id_});
+  auto channel = MakeTestNode(
+      channel_id_,
+      {.type_definition_id = scada::devices::id::Iec61850DataVariableType,
+       .parent_id = device_id});
+  ON_CALL(node_service_, GetNode(device_id)).WillByDefault(Return(device));
+  ON_CALL(node_service_, GetNode(channel_id_)).WillByDefault(Return(channel));
+
+  DragData drag_data;
+  ItemDragData{std::vector<scada::NodeId>{device_id, channel_id_}}.Save(
+      drag_data);
+  DropAction action;
+  auto handler = MakeHandler();
+  EXPECT_EQ(handler.GetDropAction(drag_data, target_node, action),
+            scada::aui::DragDropTypes::DRAG_MOVE);
+  ASSERT_TRUE(action);
+
+  EXPECT_CALL(task_manager_, PostAddReference(_, link_id, device_id));
+  action();
+  Drain(executor_);
+}
+
 // One node the target cannot take refuses the whole drop, rather than moving
 // the rest: the operator was shown one drag, not a partial one.
 TEST_F(ConfigurationTreeDropHandlerTest,
