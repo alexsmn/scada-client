@@ -4512,6 +4512,22 @@
       }
     },
     {
+      "file": "designer-handles.png",
+      "tag": "manual-designer",
+      "referenced_from": [
+        "dev/designer/drawing.md"
+      ],
+      "notes": "Two selected shapes on the canvas: lime handles on the first, aqua on the second. No text, so both languages use the one file. Rendered by the Designer's own screenshot generator (designer_screenshot_generator, recipe `canvas_handles`, under QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2) and copied here by hand."
+    },
+    {
+      "file": "designer-rotate-handles.png",
+      "tag": "manual-designer",
+      "referenced_from": [
+        "dev/designer/drawing.md"
+      ],
+      "notes": "A selected shape in the rotate mode: round corner handles and the pin. No text, so both languages use the one file. Rendered by the Designer's own screenshot generator (designer_screenshot_generator, recipe `canvas_rotate_handles`, under QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2) and copied here by hand."
+    },
+    {
       "file": "designer-window.png",
       "tag": "manual-designer",
       "referenced_from": [
@@ -4854,7 +4870,7 @@
     "auto-menu": 33,
     "auto-view": 169,
     "manual-browser": 6,
-    "manual-designer": 40,
+    "manual-designer": 42,
     "manual-diagram": 5,
     "manual-modus": 3,
     "manual-os": 2,
