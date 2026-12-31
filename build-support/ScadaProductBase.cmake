@@ -610,6 +610,17 @@ unset(_scada_linter)
 # linking GoogleTest's own main (2026-12-29). The entry points still apply it
 # themselves; the second call changes nothing.
 #
+# Which plugin is left out. On macOS a test does not link the `cocoa` plugin,
+# which a static Qt adds by itself. Its qcocoatheme.mm asks AppKit for system
+# colours in a static initializer, so every process that links it connects to
+# the window server before main(), on the offscreen platform too, and each
+# connection leaves the window server one Mach port it never frees. With one
+# process per test case that adds up, and macOS kills a window server that holds
+# too many, which ends the login session (seen on 2026-12-30 at 305834 ports;
+# how many of them came from tests was not measured).
+# Configure with -DSCADA_QT_TESTS_WITH_COCOA=ON to run a test on the native
+# platform (`QT_QPA_PLATFORM=cocoa`).
+#
 # The definition is also the entry points' only trigger: they force the
 # offscreen platform when it is defined and leave the platform alone when it
 # is not. Setting it here, on the target the plugin was just imported into,
@@ -638,6 +649,9 @@ unset(_scada_linter)
 # reports it if you forget -- the configure message below says how many
 # targets were imported, and its absence is the only sign.
 # `display/vcpkg.json`'s `$comment` is the reference for the mechanism.
+option(SCADA_QT_TESTS_WITH_COCOA
+  "Link Qt's cocoa platform plugin into the tests (macOS)" OFF)
+
 function(scada_qt_import_offscreen_platform_into_tests)
   if(NOT COMMAND qt_import_plugins OR NOT TARGET Qt6::QOffscreenIntegrationPlugin)
     return()
@@ -670,6 +684,11 @@ function(scada_qt_import_offscreen_platform_into_tests)
         continue()
       endif()
       qt_import_plugins("${_target}" INCLUDE Qt6::QOffscreenIntegrationPlugin)
+      if(APPLE AND NOT SCADA_QT_TESTS_WITH_COCOA)
+        qt_import_plugins("${_target}" EXCLUDE Qt6::QCocoaIntegrationPlugin)
+        target_compile_definitions("${_target}" PRIVATE
+          SCADA_QT_TESTS_WITHOUT_COCOA)
+      endif()
       target_compile_definitions("${_target}" PRIVATE
         "SCADA_QT_OFFSCREEN_PLATFORM_CONFIG=\"${_config}\"")
       # Applies the macOS default before main(), so a test whose main() is not

@@ -47,7 +47,8 @@ namespace scada::qt_test {
 // widget a test shows is mapped on the real screen. Offscreen renders to
 // memory instead. `setenv` with overwrite=0 leaves an explicit
 // QT_QPA_PLATFORM alone, so `QT_QPA_PLATFORM=cocoa` still runs a test on the
-// native platform on purpose. Windows and Linux keep whatever they had:
+// native platform on purpose, in a tree configured with
+// -DSCADA_QT_TESTS_WITH_COCOA=ON: the tests leave that plugin out otherwise. Windows and Linux keep whatever they had:
 // Windows is the platform the products are styled for, and a Linux CI run
 // gets a real (virtual) display from xvfb.
 //
