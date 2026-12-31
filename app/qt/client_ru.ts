@@ -3730,6 +3730,40 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <source>Failed</source>
         <translation>Ошибка</translation>
     </message>
+    <!-- What the letters before a value mean, in its tooltip
+         (client/ui/common/client_utils.cpp). -->
+    <message>
+        <source>Connection failure</source>
+        <translation>Ошибка подключения</translation>
+    </message>
+    <message>
+        <source>Configuration error</source>
+        <translation>Ошибка конфигурации</translation>
+    </message>
+    <message>
+        <source>No connection to the device</source>
+        <translation>Нет связи с устройством</translation>
+    </message>
+    <message>
+        <source>Entered manually</source>
+        <translation>Ручной ввод</translation>
+    </message>
+    <message>
+        <source>From the backup channel</source>
+        <translation>Резервный канал</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Блокировка</translation>
+    </message>
+    <message>
+        <source>Stale value</source>
+        <translation>Устаревшее значение</translation>
+    </message>
+    <message>
+        <source>Limit violation</source>
+        <translation>Выход за уставку</translation>
+    </message>
     <!-- Boolean value labels (client/services/core_ui_text.cpp, reached as
          Variant::TrueLabel/FalseLabel). -->
     <message>

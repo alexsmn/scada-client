@@ -1,10 +1,13 @@
 #include "ui/common/client_utils.h"
 
+#include "aui/translation.h"
 #include "base/any_executor.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "common/node_state.h"
 #include "node_service/test/fake_node_service.h"
+#include "timed_data/timed_data_service_fake.h"
+#include "timed_data/timed_data_spec.h"
 
 #include <gmock/gmock.h>
 
@@ -62,6 +65,27 @@ TEST(ClientUtilsTest, ExpandGroupItemIdsAsyncZeroLimitDoesNotFetch) {
   EXPECT_TRUE(node_ids.empty());
   // A zero limit must not touch the node at all.
   EXPECT_TRUE(node_service.fetch_requests(root_id).empty());
+}
+
+// Backlog 137: a value carries bare letters, and only the manual said what they
+// mean.
+TEST(ClientUtilsTest, TooltipExplainsTheLettersOfTheValue) {
+  FakeTimedDataService timed_data_service;
+  const auto timed_data = timed_data_service.AddTimedData("TS.1");
+  TimedDataSpec spec;
+  spec.Connect(timed_data_service, "TS.1");
+
+  timed_data->current.value = 1.0;
+  EXPECT_EQ(GetTimedDataTooltipText(spec).find(u'['), std::u16string::npos);
+
+  timed_data->current.qualifier =
+      scada::Qualifier{}.set_online(false).set_stale(true);
+  const std::u16string text = GetTimedDataTooltipText(spec);
+  EXPECT_NE(text.find(u"\n[С]: " + Translate("No connection to the device")),
+            std::u16string::npos);
+  EXPECT_NE(text.find(u"\n[У]: " + Translate("Stale value")),
+            std::u16string::npos);
+  EXPECT_EQ(text.find(u"[Р]"), std::u16string::npos);
 }
 
 // The named-node lists behind the device pickers sort for display: case-blind

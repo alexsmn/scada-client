@@ -14,6 +14,7 @@
 #include "model/devices_node_ids.h"
 #include "model/node_id_util.h"
 #include "node_service/node_awaitable.h"
+#include "node_service/node_format.h"
 #include "node_service/node_service.h"
 #include "node_service/node_util.h"
 #include "profile/profile.h"
@@ -21,6 +22,8 @@
 #include "services/task_manager.h"
 #include "timed_data/timed_data_spec.h"
 #include "ui/common/client_utils.h"
+
+#include <QtGlobal>
 
 #include <tuple>
 
@@ -40,6 +43,35 @@ inline void AppendHint(std::u16string& hint,
   hint += u16format(L"\n{}: {}", title, value);
 }
 
+// What the letters in the brackets before a value mean, one line each; the
+// letters are those of `GetStatusMarks`.
+std::u16string GetStatusMarksHint(const TimedDataSpec& timed_data) {
+  static constexpr struct {
+    char16_t mark;
+    const char* text;
+  } kTexts[] = {
+      {u'Н', QT_TRANSLATE_NOOP("", "Connection failure")},
+      {u'К', QT_TRANSLATE_NOOP("", "Configuration error")},
+      {u'С', QT_TRANSLATE_NOOP("", "No connection to the device")},
+      {u'Р', QT_TRANSLATE_NOOP("", "Entered manually")},
+      {u'2', QT_TRANSLATE_NOOP("", "From the backup channel")},
+      {u'Б', QT_TRANSLATE_NOOP("", "Blocked")},
+      {u'У', QT_TRANSLATE_NOOP("", "Stale value")},
+      {u'В', QT_TRANSLATE_NOOP("", "Limit violation")},
+  };
+
+  std::u16string hint;
+  for (const char16_t mark :
+       GetStatusMarks(timed_data.node(), timed_data.current().qualifier)) {
+    for (const auto& entry : kTexts) {
+      if (entry.mark == mark)
+        AppendHint(hint, std::u16string{u'['} + mark + u']',
+                   Translate(entry.text));
+    }
+  }
+  return hint;
+}
+
 std::u16string GetTimedDataTooltipText(const TimedDataSpec& timed_data) {
   auto name = timed_data.GetTitle();
 
@@ -54,6 +86,7 @@ std::u16string GetTimedDataTooltipText(const TimedDataSpec& timed_data) {
 
   auto str = std::move(name.text);
   AppendHint(str, Translate("Value"), val);
+  str += GetStatusMarksHint(timed_data);
   AppendHint(str, Translate("Time"), str_time);
   AppendHint(str, Translate("Updated"), str_utime);
 
