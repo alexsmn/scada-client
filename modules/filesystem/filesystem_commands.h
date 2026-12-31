@@ -10,6 +10,7 @@
 #include <memory>
 
 class DialogService;
+class FileCache;
 class FileManager;
 class FileRegistry;
 class MainWindowInterface;
@@ -33,6 +34,7 @@ class OpenFileCommandImpl {
 
   const FileRegistry& file_registry;
   FileManager& file_manager;
+  FileCache& file_cache;
 
  private:
   Awaitable<void> ExecuteAsync(OpenFileCommandContext context) const;

@@ -60,8 +60,16 @@ Awaitable<void> WriteFileContents(std::filesystem::path path,
   const auto public_path = GetPublicFilePath(path);
   std::error_code ec;
   std::filesystem::create_directories(public_path.parent_path(), ec);
-  std::ofstream ofs{public_path, std::ios::binary};
+  // The last good copy stays when the new one cannot be written whole.
+  std::filesystem::path partial_path = public_path;
+  partial_path += ".part";
+  std::ofstream ofs{partial_path, std::ios::binary};
   ofs.write(contents.data(), contents.size());
+  ofs.close();
+  if (ofs)
+    std::filesystem::rename(partial_path, public_path, ec);
+  if (!ofs || ec)
+    std::filesystem::remove(partial_path, ec);
   co_return;
 }
 
@@ -80,6 +88,11 @@ Awaitable<void> FileManagerImpl::DownloadFileFromServer(
 
 Awaitable<void> FileManagerImpl::DownloadFileFromServerAsync(
     std::filesystem::path path) const {
+  // A window definition from the server names the path too.
+  if (!ResolveDisplayHyperlink(path, {})) {
+    co_return;
+  }
+
   const scada::NodeId file_node_id = co_await GetFileNodeAsync(path);
   if (file_node_id.is_null()) {
     co_return;

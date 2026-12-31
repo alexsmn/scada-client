@@ -2,8 +2,11 @@
 
 #include "aui/test/app_environment.h"
 #include "base/blinker.h"
+#include "base/client_paths.h"
+#include "base/test/scoped_path_override.h"
 #include "controller/test/controller_environment.h"
 #include "filesystem/file_cache.h"
+#include "filesystem/file_util.h"
 #include "modus/modus_view_wrapper.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
@@ -19,6 +22,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -343,6 +347,21 @@ TEST_F(ModusControllerTest, AnAbsoluteHyperlinkOpensThePublicFileOfItsName) {
       std::filesystem::current_path().root_path() / "Schemes" / "feeder.sde";
   EXPECT_TRUE(controller.FollowHyperlink(link.string()));
   EXPECT_EQ(opened.path, std::filesystem::path{"feeder.sde"});
+}
+
+TEST_F(ModusControllerTest, AnAbsoluteHyperlinkKeepsTheFolderOfTheSchematic) {
+  ModusController controller = MakeController();
+  scada::base::ScopedPathOverride public_dir_override{client::DIR_PUBLIC};
+  wrapper_.set_path(GetPublicFilePath("North/current.sde"));
+  controller.Init(WindowDefinition{});
+  WindowDefinition opened;
+  EXPECT_CALL(controller_env_.controller_delegate_, OpenView(_))
+      .WillOnce(testing::SaveArg<0>(&opened));
+
+  const auto link =
+      std::filesystem::current_path().root_path() / "Schemes" / "feeder.sde";
+  EXPECT_TRUE(controller.FollowHyperlink(link.string()));
+  EXPECT_EQ(opened.path, std::filesystem::path{"North"} / "feeder.sde");
 }
 
 TEST_F(ModusControllerTest, AHyperlinkLeavingThePublicDirectoryOpensNothing) {

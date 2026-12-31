@@ -116,9 +116,10 @@ FileSystemComponent::FileSystemComponent(FileSystemComponentContext&& context)
                                     .command_id = ID_VIEW_PUBLIC_FOLDER,
                                     .separator_before = true});
 
-  auto open_file_command = std::bind_front(
-      &OpenFileCommandImpl::Execute,
-      std::make_shared<OpenFileCommandImpl>(*file_registry_, *file_manager_));
+  auto open_file_command =
+      std::bind_front(&OpenFileCommandImpl::Execute,
+                      std::make_shared<OpenFileCommandImpl>(
+                          *file_registry_, *file_manager_, *file_cache_));
   default_node_commands_.AddHandler(
       [executor = executor_, open_file_command = std::move(open_file_command)](
           const NodeCommandContext& context) {

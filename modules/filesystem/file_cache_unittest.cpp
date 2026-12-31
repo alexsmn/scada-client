@@ -40,6 +40,19 @@ TEST_F(FileCacheTest, DoesNotWriteRelativeCacheFileWhenPublicPathMissing) {
 
 // Which display OpenDisplayContainingNode opens is the first match, so the
 // order must not depend on the order the cache happened to be filled in.
+// Schematics of one title in two folders, as each opened window names its own.
+TEST(FileListTest, AnUpdatedFileInAFolderIsShownWithTheFolder) {
+  FileRegistry file_registry;
+  FileCache cache{file_registry};
+  FileCache::ItemMap items;
+  cache.Update(1, "main.sde", u"Main", items);
+  cache.Update(1, std::filesystem::path{"North"} / "main.sde", u"Main", items);
+  const FileCache::FileList& list = cache.GetList(1);
+  ASSERT_EQ(list.size(), 2u);
+  EXPECT_EQ(list[0].title, u"Main");
+  EXPECT_EQ(list[1].title, u"Main (North)");
+}
+
 TEST(FileListTest, FilesContainingItemAreOrderedByTitleThenPath) {
   const scada::NodeId item{7, 1};
   const scada::NodeId other{8, 1};

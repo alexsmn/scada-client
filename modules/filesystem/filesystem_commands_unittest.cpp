@@ -6,10 +6,10 @@
 #include "base/test/awaitable_test.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_executor.h"
-#include "common/test/scoped_temp_dir.h"
 #include "controller/controller.h"
 #include "controller/controller_registry.h"
 #include "controller/window_info.h"
+#include "filesystem/file_cache.h"
 #include "filesystem/file_manager.h"
 #include "filesystem/file_registry.h"
 #include "filesystem/file_util.h"
@@ -150,11 +150,12 @@ class RecordingFileManager : public FileManager {
     auto public_path = GetPublicFilePath(path);
     std::filesystem::create_directories(public_path.parent_path());
     std::ofstream ofs{public_path, std::ios::binary};
-    ofs << "sde";
+    ofs << contents;
     co_return;
   }
 
   mutable std::vector<std::filesystem::path> downloaded_paths;
+  std::string contents = "sde";
   // Runs while the download is in progress.
   std::function<void()> on_download;
 };
@@ -174,20 +175,24 @@ class OpenFileCommandTest : public ::testing::Test {
   FileRegistry file_registry_;
   RecordingFileManager file_manager_;
 
-  OpenFileCommandImpl command_{file_registry_, file_manager_};
+  FileCache file_cache_{file_registry_};
+
+  OpenFileCommandImpl command_{file_registry_, file_manager_, file_cache_};
 
   void WaitCommand(Awaitable<void> awaitable) {
     WaitAwaitable(executor_, std::move(awaitable));
   }
 
-  // Build an ad-hoc file node. The filesystem util composes the file path
-  // from `display_name` walking up `FileDirectoryType` parents, so a
-  // single node whose type is `FileType` produces a path equal to its
-  // display name — good enough to drive extension-based branching.
+  // A file in the root of the server's file system.
   NodeRef MakeFileNode(std::u16string display_name) {
     nodes_ = std::make_unique<StaticNodeService>();
+    nodes_->Add({.node_id = scada::filesystem::id::FileSystem,
+                 .type_definition_id = scada::filesystem::id::FileDirectoryType,
+                 .attributes = {.display_name = u"Files"}});
     nodes_->Add({.node_id = scada::NodeId{42, 1},
                  .type_definition_id = scada::filesystem::id::FileType,
+                 .parent_id = scada::filesystem::id::FileSystem,
+                 .reference_type_id = scada::id::Organizes,
                  .attributes = {.display_name = std::move(display_name)}});
     return nodes_->GetNode(scada::NodeId{42, 1});
   }
@@ -212,10 +217,6 @@ TEST_F(OpenFileCommandTest, Execute_UnknownExtensionShowsErrorDialog) {
 }
 
 TEST_F(OpenFileCommandTest, Execute_EmptyFilePathShowsDownloadErrorDialog) {
-  // `MakeFileNode` with an empty display name produces an empty
-  // filesystem path, which short-circuits `OpenFileAsync` with an
-  // exception. `ExecuteAsync` must convert that into the generic
-  // "download failed" dialog and a rejected awaitable.
   OpenFileCommandContext context{.main_window = &main_window_,
                                  .dialog_service = dialog_service_,
                                  .executor = executor_,
@@ -223,7 +224,7 @@ TEST_F(OpenFileCommandTest, Execute_EmptyFilePathShowsDownloadErrorDialog) {
                                  .key_modifiers = {}};
 
   EXPECT_NO_THROW(WaitCommand(command_.Execute(context)));
-  EXPECT_EQ(dialog_service_.message_box_calls, 0);
+  EXPECT_EQ(dialog_service_.message_box_calls, 1);
 }
 
 TEST_F(OpenFileCommandTest, Execute_NullMainWindowShowsDownloadErrorDialog) {
@@ -240,17 +241,13 @@ TEST_F(OpenFileCommandTest, Execute_NullMainWindowShowsDownloadErrorDialog) {
 }
 
 TEST_F(OpenFileCommandTest,
-       Execute_MissingWorkplaceFileShowsInvalidFormatDialog) {
-  // A `.workplace` file that doesn't exist on disk takes the
-  // "invalid format" branch inside `OpenJsonFileAsync`, which pops its
-  // own error dialog and `co_return`s so `ExecuteAsync`'s outer catch
-  // does not fire. Only the inner dialog is expected.
-  OpenFileCommandContext context{
-      .main_window = &main_window_,
-      .dialog_service = dialog_service_,
-      .executor = executor_,
-      .file_node = MakeFileNode(u"no-such-file.workplace"),
-      .key_modifiers = {}};
+       Execute_BrokenWorkplaceFileShowsInvalidFormatDialog) {
+  // The server's file is not JSON.
+  OpenFileCommandContext context{.main_window = &main_window_,
+                                 .dialog_service = dialog_service_,
+                                 .executor = executor_,
+                                 .file_node = MakeFileNode(u"broken.workplace"),
+                                 .key_modifiers = {}};
 
   EXPECT_NO_THROW(WaitCommand(command_.Execute(context)));
   EXPECT_EQ(dialog_service_.message_box_calls, 1);
@@ -263,23 +260,65 @@ TEST_F(OpenFileCommandTest,
 // main window's OpenView returns null, standing in for that failure.
 TEST_F(OpenFileCommandTest,
        Execute_WorkplaceFileTheMainWindowCannotOpenShowsErrorDialog) {
-  scada::ScopedTempDir temp_dir{"filesystem_commands_test"};
-  const std::filesystem::path path = temp_dir.path() / "typeless.workplace";
-  {
-    std::ofstream ofs{path, std::ios::binary};
-    ofs << R"({"type": "NoSuchWindowType"})";
-  }
+  file_manager_.contents = R"({"type": "NoSuchWindowType"})";
 
-  OpenFileCommandContext context{.main_window = &main_window_,
-                                 .dialog_service = dialog_service_,
-                                 .executor = executor_,
-                                 .file_node = MakeFileNode(path.u16string()),
-                                 .key_modifiers = {}};
+  OpenFileCommandContext context{
+      .main_window = &main_window_,
+      .dialog_service = dialog_service_,
+      .executor = executor_,
+      .file_node = MakeFileNode(u"typeless.workplace"),
+      .key_modifiers = {}};
 
   EXPECT_NO_THROW(WaitCommand(command_.Execute(context)));
   EXPECT_EQ(main_window_.open_view_calls, 1);
   EXPECT_EQ(dialog_service_.message_box_calls, 1);
   EXPECT_EQ(dialog_service_.last_mode, MessageBoxMode::Error);
+}
+
+TEST_F(OpenFileCommandTest, Execute_WorkplaceFileNamingAnOutsidePathIsRefused) {
+  for (const char* path : {"../outside.sde", "/outside.sde"}) {
+    file_manager_.contents =
+        std::string{R"({"type": "Modus", "path": ")"} + path + "\"}";
+    WaitCommand(command_.Execute({.main_window = &main_window_,
+                                  .dialog_service = dialog_service_,
+                                  .executor = executor_,
+                                  .file_node = MakeFileNode(u"a.workplace"),
+                                  .key_modifiers = {}}));
+  }
+  EXPECT_EQ(main_window_.open_view_calls, 0);
+  EXPECT_EQ(dialog_service_.message_box_calls, 2);
+}
+
+// A server may report two folders inside each other.
+TEST_F(OpenFileCommandTest, Execute_FileInALoopOfFoldersShowsErrorDialog) {
+  constexpr scada::NodeId kFirstId{41, 1};
+  constexpr scada::NodeId kSecondId{42, 1};
+  constexpr scada::NodeId kFileId{43, 1};
+  StaticNodeService nodes;
+  nodes.Add({.node_id = kFirstId,
+             .type_definition_id = scada::filesystem::id::FileDirectoryType,
+             .parent_id = kSecondId,
+             .reference_type_id = scada::id::Organizes,
+             .attributes = {.display_name = u"First"}});
+  nodes.Add({.node_id = kSecondId,
+             .type_definition_id = scada::filesystem::id::FileDirectoryType,
+             .parent_id = kFirstId,
+             .reference_type_id = scada::id::Organizes,
+             .attributes = {.display_name = u"Second"}});
+  nodes.Add({.node_id = kFileId,
+             .type_definition_id = scada::filesystem::id::FileType,
+             .parent_id = kFirstId,
+             .reference_type_id = scada::id::Organizes,
+             .attributes = {.display_name = u"main.sde"}});
+
+  WaitCommand(command_.Execute({.main_window = &main_window_,
+                                .dialog_service = dialog_service_,
+                                .executor = executor_,
+                                .file_node = nodes.GetNode(kFileId),
+                                .key_modifiers = {}}));
+
+  EXPECT_THAT(file_manager_.downloaded_paths, testing::IsEmpty());
+  EXPECT_EQ(dialog_service_.message_box_calls, 1);
 }
 
 // Backlog 727: the operator can close the window while the file downloads.
@@ -335,6 +374,67 @@ TEST_F(OpenFileCommandTest, Execute_SdeFileOpensRegisteredModusWindow) {
   EXPECT_TRUE(main_window_.last_activate);
   EXPECT_EQ(main_window_.open_view_calls, 1);
   EXPECT_EQ(dialog_service_.message_box_calls, 0);
+}
+
+// The view asks the server for the file by this path: without the folder it got
+// the file of that name in the root, and the local copies overwrote each other.
+TEST_F(OpenFileCommandTest, Execute_FileInAFolderKeepsItsFolder) {
+  controller_registry_.AddControllerFactory(
+      kTestModusWindowInfo, [](const ControllerContext&) {
+        return std::make_unique<DummyController>();
+      });
+  file_registry_.RegisterType(kTestModusWindowInfo.command_id,
+                              kTestModusWindowInfo.name, ".sde;.xsde");
+  constexpr scada::NodeId kFolderId{41, 1};
+  constexpr scada::NodeId kFileId{42, 1};
+  StaticNodeService nodes;
+  nodes.Add({.node_id = scada::filesystem::id::FileSystem,
+             .type_definition_id = scada::filesystem::id::FileDirectoryType,
+             .attributes = {.display_name = u"Files"}});
+  nodes.Add({.node_id = kFolderId,
+             .type_definition_id = scada::filesystem::id::FileDirectoryType,
+             .parent_id = scada::filesystem::id::FileSystem,
+             .reference_type_id = scada::id::Organizes,
+             .attributes = {.display_name = u"North"}});
+  nodes.Add({.node_id = kFileId,
+             .type_definition_id = scada::filesystem::id::FileType,
+             .parent_id = kFolderId,
+             .reference_type_id = scada::id::Organizes,
+             .attributes = {.display_name = u"main.sde"}});
+
+  WaitCommand(command_.Execute({.main_window = &main_window_,
+                                .dialog_service = dialog_service_,
+                                .executor = executor_,
+                                .file_node = nodes.GetNode(kFileId),
+                                .key_modifiers = {}}));
+
+  ASSERT_TRUE(main_window_.last_window_definition.has_value());
+  EXPECT_EQ(main_window_.last_window_definition->path,
+            std::filesystem::path{"North"} / "main.sde");
+  // The Displays menu lists it by that path.
+  const FileCache::FileList& listed = file_cache_.GetList(ID_MODUS_VIEW);
+  ASSERT_EQ(listed.size(), 1u);
+  EXPECT_EQ(listed[0].path, std::filesystem::path{"North"} / "main.sde");
+  EXPECT_EQ(listed[0].title, u"main (North)");
+  // Also after a client that did not get to close.
+  FileCache next{file_registry_};
+  next.Init();
+  EXPECT_EQ(next.GetList(ID_MODUS_VIEW).size(), 1u);
+}
+
+TEST_F(OpenFileCommandTest, Execute_NameThatLeavesTheFolderIsNotDownloaded) {
+  file_registry_.RegisterType(kTestModusWindowInfo.command_id,
+                              kTestModusWindowInfo.name, ".sde;.xsde");
+  for (const std::u16string name :
+       {u"../outside.sde", u"/outside.sde", u".."}) {
+    WaitCommand(command_.Execute({.main_window = &main_window_,
+                                  .dialog_service = dialog_service_,
+                                  .executor = executor_,
+                                  .file_node = MakeFileNode(name),
+                                  .key_modifiers = {}}));
+  }
+  EXPECT_THAT(file_manager_.downloaded_paths, testing::IsEmpty());
+  EXPECT_EQ(main_window_.open_view_calls, 0);
 }
 
 TEST_F(OpenFileCommandTest,

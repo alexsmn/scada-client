@@ -63,6 +63,15 @@ boost::json::value SaveFileEntry(const FileCache::FileEntry& entry,
   return file_data;
 }
 
+// `title` as the menu shows it: files of one name in different folders have to
+// differ there.
+std::u16string TitleInMenu(const std::filesystem::path& path,
+                           const std::u16string& title) {
+  return path.has_parent_path()
+             ? title + u" (" + path.parent_path().generic_u16string() + u")"
+             : title;
+}
+
 }  // namespace
 
 FileCache::FileCache(const FileRegistry& file_registry)
@@ -164,19 +173,25 @@ void FileCache::Refresh() {
   for (const auto& entry : std::filesystem::directory_iterator(public_path)) {
     if (!entry.is_regular_file())
       continue;
-    auto full_path = entry.path();
-    auto path = full_path.filename();
-    auto* type = file_registry_.FindTypeByExtension(path.extension().string());
-    if (!type)
-      continue;
-
-    auto& file_list = file_map_[type->type_id];
-    if (file_list.Find(path) != -1)
-      continue;
-
-    std::u16string title = path.stem().u16string();
-    file_list.emplace_back(FileEntry{std::move(path), std::move(title)});
+    AddUnsaved(entry.path().filename());
   }
+}
+
+void FileCache::Add(const std::filesystem::path& path) {
+  if (AddUnsaved(path))
+    Save();
+}
+
+bool FileCache::AddUnsaved(const std::filesystem::path& path) {
+  auto* type = file_registry_.FindTypeByExtension(path.extension().string());
+  if (!type)
+    return false;
+  FileList& list = GetMutableList(type->type_id);
+  if (list.Find(path) != -1)
+    return false;
+  list.push_back(
+      {.path = path, .title = TitleInMenu(path, path.stem().u16string())});
+  return true;
 }
 
 void FileCache::Update(int type_id,
@@ -196,7 +211,7 @@ void FileCache::Update(int type_id,
     entry = &list[index];
   }
 
-  entry->title = title;
+  entry->title = TitleInMenu(path, title);
   entry->items.swap(items);
   items.clear();
 }

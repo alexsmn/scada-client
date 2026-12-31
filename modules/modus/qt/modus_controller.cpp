@@ -21,6 +21,7 @@
 #include <QScrollArea>
 
 #include <exception>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -161,12 +162,15 @@ bool ModusController::FollowHyperlink(std::string_view hyperlink) {
   // opened as a schematic window of its own kind.
   const std::filesystem::path link{
       std::u8string{hyperlink.begin(), hyperlink.end()}};
+  const std::filesystem::path current =
+      FullFilePathToPublic(wrapper_->GetPath());
   std::optional<std::filesystem::path> target =
-      ResolveDisplayHyperlink(link, FullFilePathToPublic(wrapper_->GetPath()));
+      ResolveDisplayHyperlink(link, current);
   // A schematic drawn on another computer names files by their place there: the
-  // file of that name in the public directory is meant.
+  // file of that name beside this one is meant. Not one in another folder, the
+  // root included: a schematic of that name there is of another substation.
   if (!target && link.is_absolute())
-    target = link.filename();
+    target = ResolveDisplayHyperlink(link.filename(), current);
   if (!target || !IsModusFilePath(*target))
     return false;
   WindowDefinition definition{kModusWindowInfo};

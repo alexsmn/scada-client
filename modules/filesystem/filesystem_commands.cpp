@@ -5,6 +5,7 @@
 #include "aui/translation.h"
 #include "controller/contents_model.h"
 #include "controller/window_info.h"
+#include "filesystem/file_cache.h"
 #include "filesystem/file_manager.h"
 #include "filesystem/file_registry.h"
 #include "filesystem/file_util.h"
@@ -50,6 +51,13 @@ Awaitable<void> OpenJsonFileAsync(std::filesystem::path path,
     window_def = FromJson<WindowDefinition>(*json);
   }
 
+  // The file comes from the server, so what it names stays in the public
+  // folder.
+  if (window_def && !window_def->path.empty() &&
+      !ResolveDisplayHyperlink(window_def->path, {})) {
+    window_def.reset();
+  }
+
   if (!window_def) {
     co_await dialog_service.RunMessageBox(
         Translate("The file has an invalid format."), OpenFileTitle(),
@@ -77,28 +85,37 @@ Awaitable<void> OpenFileCommandImpl::OpenFileAsync(
     co_return;
   }
 
-  auto path = GetFilePath(context.file_node);
-  if (path.empty()) {
+  const MainWindowRef main_window = context.main_window->GetRef();
+  // Its folders are not known where only the file itself was shown.
+  NodeRef node = context.file_node;
+  for (int depth = 0; depth < kMaxFileDepth && node &&
+                      node.node_id() != scada::filesystem::id::FileSystem;
+       ++depth) {
+    co_await node.Fetch(NodeFetchStatus::NodeOnly);
+    node = node.parent();
+  }
+  if (!main_window.get()) {
     co_return;
   }
 
-  if (path.extension() == ".workplace") {
-    co_await OpenJsonFileAsync(std::move(path), context.main_window,
-                               context.dialog_service, context.key_modifiers,
-                               context.executor);
+  auto path = GetFilePath(context.file_node);
+  if (path.empty()) {
+    co_await context.dialog_service.RunMessageBox(
+        Translate("Failed to download file."), OpenFileTitle(),
+        MessageBoxMode::Error);
     co_return;
   }
 
   auto* file_type =
       file_registry.FindTypeByExtension(path.extension().string());
   auto* window_info = file_type ? FindWindowInfo(file_type->type_id) : nullptr;
-  if (!window_info) {
+  const bool is_workplace = path.extension() == ".workplace";
+  if (!window_info && !is_workplace) {
     co_await context.dialog_service.RunMessageBox(
         Translate("Unknown file type."), OpenFileTitle(), MessageBoxMode::Error);
     co_return;
   }
 
-  const MainWindowRef main_window = context.main_window->GetRef();
   co_await file_manager.DownloadFileFromServer(context.file_node, path);
   // Closed meanwhile: there is nowhere to open the file, and the dialog service
   // below belongs to that window.
@@ -111,6 +128,16 @@ Awaitable<void> OpenFileCommandImpl::OpenFileAsync(
         MessageBoxMode::Error);
     co_return;
   }
+
+  if (is_workplace) {
+    co_await OpenJsonFileAsync(GetPublicFilePath(path), context.main_window,
+                               context.dialog_service, context.key_modifiers,
+                               context.executor);
+    co_return;
+  }
+
+  // The Displays menu lists it from now on, wherever it is.
+  file_cache.Add(path);
 
   auto window_def = WindowDefinition{*window_info}.set_path(std::move(path));
   co_await context.main_window->OpenView(std::move(window_def),

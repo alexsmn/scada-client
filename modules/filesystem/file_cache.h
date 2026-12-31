@@ -45,10 +45,16 @@ class FileCache {
 
   const FileList& GetList(int type_id) const;
 
+  // Lists a file by its path under the public folder, unless it is listed or
+  // is of no registered type. A view that knows more calls Update. The list is
+  // saved at once: Refresh does not find a file of a folder.
+  void Add(const std::filesystem::path& path);
   void Remove(const std::filesystem::path& path);
 
   void Refresh();
 
+  // Sets the title and the items of a listed file, or lists it. The title of a
+  // file in a folder is shown with the folder's name.
   void Update(int type_id,
               const std::filesystem::path& path,
               const std::u16string& title,
@@ -56,6 +62,9 @@ class FileCache {
 
  private:
   FileList& GetMutableList(int type_id);
+
+  // Add without saving; false when nothing was listed.
+  bool AddUnsaved(const std::filesystem::path& path);
 
   void Load();
   void Save();

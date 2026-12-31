@@ -84,6 +84,8 @@ TEST_F(FileManagerTest, DownloadFileFromServer_SendsExpectedServerRequests) {
   std::string actual_contents{std::istreambuf_iterator<char>{ifs}, {}};
   ASSERT_TRUE(ifs.is_open());
   EXPECT_EQ(actual_contents, file_contents);
+  // It was written beside the old copy first.
+  EXPECT_FALSE(std::filesystem::exists(public_path.string() + ".part"));
 }
 
 TEST_F(FileManagerTest, DownloadFileFromServer_TranslateBrowsePathFails) {
@@ -209,4 +211,12 @@ TEST_F(FileManagerTest, DownloadFileFromServer_EmptyPathRejected) {
   // boundary instead of sending a translate-browse-path with no elements.
   EXPECT_NO_THROW(WaitDownload(
       file_manager_.DownloadFileFromServer(std::filesystem::path{})));
+}
+
+TEST_F(FileManagerTest, DownloadFileFromServer_PathOutOfTheFolderRejected) {
+  // The strict mocks fail on any request.
+  WaitDownload(file_manager_.DownloadFileFromServer(
+      std::filesystem::path{"folder/../../outside.sde"}));
+  WaitDownload(file_manager_.DownloadFileFromServer(
+      std::filesystem::path{"/outside.sde"}));
 }
