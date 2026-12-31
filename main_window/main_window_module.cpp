@@ -156,15 +156,17 @@ void ApplyLanguageSelection(const AnyExecutor& executor,
                             const GlobalCommandContext& context,
                             std::string_view locale_name) {
   SetLocaleName(locale_name);
-  CoSpawn(executor, [executor, &context]() -> Awaitable<void> {
-    auto result = co_await context.dialog_service.RunMessageBox(
-        Translate("Restart the application to apply the new language now?"),
-        Translate("Language"), MessageBoxMode::QuestionYesNo);
-    if (result == MessageBoxResult::Yes) {
-      QApplication::quit();
-    }
-    co_return;
-  });
+  CoSpawn(
+      executor,
+      [&dialog_service = context.dialog_service]() -> Awaitable<void> {
+        auto result = co_await dialog_service.RunMessageBox(
+            Translate("Restart the application to apply the new language now?"),
+            Translate("Language"), MessageBoxMode::QuestionYesNo);
+        if (result == MessageBoxResult::Yes) {
+          QApplication::quit();
+        }
+        co_return;
+      });
 }
 
 BasicCommand<GlobalCommandContext> MakeLanguageCommand(

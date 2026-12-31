@@ -4,10 +4,20 @@
 #include "main_window/main_window.h"
 #include "profile/profile.h"
 
+#include <QThread>
+
+#include <chrono>
 #include <ranges>
+#include <utility>
+
+using namespace std::chrono_literals;
 
 MainWindowManager::MainWindowManager(MainWindowManagerContext&& context)
-    : MainWindowManagerContext{std::move(context)} {}
+    : MainWindowManagerContext{std::move(context)} {
+  delete_closed_timer_.setSingleShot(true);
+  QObject::connect(&delete_closed_timer_, &QTimer::timeout,
+                   [this] { DeleteClosedWindows(); });
+}
 
 void MainWindowManager::Init() {
   const auto& window_defs = profile_.main_windows;
@@ -21,12 +31,7 @@ void MainWindowManager::Init() {
   }
 }
 
-MainWindowManager::~MainWindowManager() {
-  // Those whose turn to be deleted has not come use what this manager's owner
-  // is about to destroy.
-  for (const QPointer<MainWindow>& window : closed_windows_)
-    delete window.data();
-}
+MainWindowManager::~MainWindowManager() {}
 
 MainWindow* MainWindowManager::OpenMainWindow(int window_id) {
   if (auto i = main_windows_.find(window_id); i != main_windows_.end()) {
@@ -79,6 +84,18 @@ MainWindow* MainWindowManager::CreateMainWindow() {
   return OpenMainWindow(window_id);
 }
 
+void MainWindowManager::DeleteClosedWindows() {
+  // A menu or dialog that runs a loop of its own has a closed window's code
+  // below it on the stack. This is why QObject::deleteLater() will not do: that
+  // same loop would delete the window.
+  if (QThread::currentThread()->loopLevel() > 1) {
+    delete_closed_timer_.start(100ms);
+    return;
+  }
+  // Moved out first: a window that goes may close another.
+  std::exchange(closed_windows_, {}).clear();
+}
+
 void MainWindowManager::OnMainWindowClosed(int window_id) {
   auto i = main_windows_.find(window_id);
   scada::base::Check(i != main_windows_.end());
@@ -87,14 +104,10 @@ void MainWindowManager::OnMainWindowClosed(int window_id) {
   }
 
   // Called from the window's own close event, so it is deleted later.
-  MainWindow* window = i->second.release();
+  closed_dialog_services_.push_back(i->second->ShareDialogService());
+  closed_windows_.push_back(std::move(i->second));
   main_windows_.erase(i);
-  std::erase_if(closed_windows_, [](const QPointer<MainWindow>& closed) {
-    return closed.isNull();
-  });
-  closed_windows_.emplace_back(window);
-  closed_dialog_services_.push_back(window->ShareDialogService());
-  window->deleteLater();
+  delete_closed_timer_.start(0ms);
 
   if (main_windows_.empty()) {
     quit_handler_();

@@ -42,7 +42,6 @@
 
 #if defined(UI_QT)
 #include <QAction>
-#include <QCoreApplication>
 #include <QDockWidget>
 #include <QEventLoop>
 #include <QLabel>
@@ -934,12 +933,24 @@ TEST_F(MainWindowTest, AClosedWindowIsDestroyed) {
   DialogService& dialog_service = window->GetDialogService();
   EXPECT_EQ(dialog_service.GetParentWidget(), window.data());
 
+  // Closed under a menu, whose loop is nested in the main one. The window's
+  // code is below it on the stack, so the window has to stay.
   EXPECT_CALL(quit_handler_, Call());
-  window->close();
-  // Not inside its own close event.
-  ASSERT_FALSE(window.isNull());
-
-  QCoreApplication::sendPostedEvents(window, QEvent::DeferredDelete);
+  QEventLoop main_loop;
+  QTimer::singleShot(0, &main_loop, [&] {
+    QEventLoop menu_loop;
+    QTimer::singleShot(0, &menu_loop, [&] {
+      window->close();
+      EXPECT_FALSE(window.isNull());
+      // Queued behind the manager's own timer.
+      QTimer::singleShot(1, &menu_loop, &QEventLoop::quit);
+    });
+    menu_loop.exec();
+    EXPECT_FALSE(window.isNull());
+  });
+  QObject::connect(window, &QObject::destroyed, &main_loop, &QEventLoop::quit);
+  QTimer::singleShot(10000, &main_loop, &QEventLoop::quit);
+  main_loop.exec();
   EXPECT_TRUE(window.isNull());
 
   // A command still waiting for the server can report its result.
