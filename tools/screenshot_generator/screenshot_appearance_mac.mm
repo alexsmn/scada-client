@@ -8,6 +8,8 @@
 #include <QPlatformSurfaceEvent>
 #include <QWindow>
 
+#include <string>
+
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
@@ -21,13 +23,16 @@ __weak NSWindow* g_key_window = nil;
 // Replaces `selector` of `type` with `block`.
 void Replace(Class type, SEL selector, id block) {
   Method method = class_getInstanceMethod(type, selector);
-  base::Check(method);
+  base::Check(method, [&] {
+    return std::string{"AppKit has no method "} + sel_getName(selector);
+  });
   class_replaceMethod(type, selector, imp_implementationWithBlock(block),
                       method_getTypeEncoding(method));
 }
 
-// Makes every native window transparent as soon as it exists, before it is
-// shown. grab() paints the widgets into a pixmap, so it does not see this.
+// Makes every native window transparent, to the eye and to the mouse, as soon
+// as it exists, before it is shown. grab() paints the widgets into a pixmap, so
+// it does not see this.
 class WindowHider : public QObject {
  public:
   using QObject::QObject;
@@ -36,8 +41,11 @@ class WindowHider : public QObject {
     if (event->type() == QEvent::PlatformSurface &&
         static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() ==
             QPlatformSurfaceEvent::SurfaceCreated) {
-      if (auto* window = qobject_cast<QWindow*>(object))
+      if (auto* window = qobject_cast<QWindow*>(object)) {
         window->setOpacity(0);
+        ((__bridge NSView*)reinterpret_cast<void*>(window->winId()))
+            .window.ignoresMouseEvents = YES;
+      }
     }
     return false;
   }
@@ -52,6 +60,15 @@ void HideCaptureWindows() {
 
   Replace([NSApplication class], @selector(isActive), ^BOOL(NSApplication*) {
     return YES;
+  });
+  // Qt sets this from the window's flags again and again, so NO is not let
+  // through.
+  SEL const set_ignores_mouse = @selector(setIgnoresMouseEvents:);
+  auto* const set_ignores_mouse_original =
+      reinterpret_cast<void (*)(NSWindow*, SEL, BOOL)>(
+          [NSWindow instanceMethodForSelector:set_ignores_mouse]);
+  Replace([NSWindow class], set_ignores_mouse, ^(NSWindow* window, BOOL) {
+    set_ignores_mouse_original(window, set_ignores_mouse, YES);
   });
   // The underscored ones are AppKit's own, which its check boxes and radio
   // buttons ask for their accent. If a macOS release drops one, Replace stops
@@ -74,15 +91,18 @@ void HideWindowsOf(QCoreApplication& app) {
 void MakeKeyWindowForCapture(void* native_view) {
   @autoreleasepool {
     NSWindow* const window = ((__bridge NSView*)native_view).window;
-    NSWindow* const last = g_key_window;
-    if (!window || window == last)
+    if (!window)
       return;
     NSNotificationCenter* const center = [NSNotificationCenter defaultCenter];
-    g_key_window = window;
-    if (last) {
+    // The same window again: it was hidden meanwhile, so Qt has no active
+    // window but still takes this one for focused, and ignores its becoming key
+    // until it has resigned. Another window is not told that it resigned: Qt
+    // would close the popup that a capture has open.
+    if (window == g_key_window) {
       [center postNotificationName:NSWindowDidResignKeyNotification
-                            object:last];
+                            object:window];
     }
+    g_key_window = window;
     [center postNotificationName:NSWindowDidBecomeKeyNotification
                           object:window];
   }
@@ -98,7 +118,7 @@ bool IsKeyWindowForCapture(void* native_view) {
 bool IsHiddenFromScreen(void* native_view) {
   @autoreleasepool {
     NSWindow* const window = ((__bridge NSView*)native_view).window;
-    return window && window.alphaValue == 0 &&
+    return window && window.alphaValue == 0 && window.ignoresMouseEvents &&
            NSApp.activationPolicy != NSApplicationActivationPolicyRegular;
   }
 }

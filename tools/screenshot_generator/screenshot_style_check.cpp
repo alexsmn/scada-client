@@ -6,7 +6,9 @@
 
 #include <gtest/gtest.h>
 
+#include <QAbstractItemView>
 #include <QApplication>
+#include <QComboBox>
 #include <QGuiApplication>
 #include <QImage>
 #include <QLineEdit>
@@ -88,4 +90,34 @@ TEST_F(ScreenshotGenerator, CocoaCaptureWindowIsKeyButInvisible) {
   EXPECT_TRUE(IsKeyWindowForCapture(native_view));
   EXPECT_EQ(QApplication::activeWindow(), &edit);
   EXPECT_TRUE(IsHiddenFromScreen(native_view));
+}
+
+// A window can be grabbed again after another one took its place, and making
+// one key leaves the combo popup a capture has open alone.
+TEST_F(ScreenshotGenerator, CocoaCaptureWindowBecomesKeyAgain) {
+  if (QGuiApplication::platformName() != QStringLiteral("cocoa"))
+    GTEST_SKIP() << "only cocoa captures open real windows";
+  QLineEdit edit;
+  edit.show();
+  QComboBox combo;
+  combo.addItems({QStringLiteral("1"), QStringLiteral("2")});
+  combo.show();
+  void* const edit_view = reinterpret_cast<void*>(edit.winId());
+
+  MakeKeyWindowForCapture(edit_view);
+  combo.showPopup();
+  MakeKeyWindowForCapture(reinterpret_cast<void*>(combo.winId()));
+  EXPECT_EQ(QApplication::activeWindow(), &combo);
+  EXPECT_TRUE(combo.view()->isVisible());
+
+  combo.hidePopup();
+  combo.hide();
+  MakeKeyWindowForCapture(edit_view);
+  EXPECT_EQ(QApplication::activeWindow(), &edit);
+
+  edit.hide();
+  EXPECT_NE(QApplication::activeWindow(), &edit);
+  edit.show();
+  MakeKeyWindowForCapture(edit_view);
+  EXPECT_EQ(QApplication::activeWindow(), &edit);
 }

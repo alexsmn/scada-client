@@ -16,13 +16,13 @@ void HideCaptureWindows();
 // Call for each QApplication, before it shows a window.
 void HideWindowsOf(QCoreApplication& app);
 // Makes the window behind `native_view` (a QWidget's winId() on cocoa) the one
-// that Qt and AppKit take for the key window.
+// that Qt and AppKit take for the key window. Call it only while it is not.
 void MakeKeyWindowForCapture(void* native_view);
 // Whether AppKit draws the window behind `native_view` as the key window of the
 // active application.
 bool IsKeyWindowForCapture(void* native_view);
-// Whether the window behind `native_view` cannot be seen, and its process has
-// no Dock icon.
+// Whether the window behind `native_view` can be neither seen nor clicked, and
+// its process has no Dock icon.
 bool IsHiddenFromScreen(void* native_view);
 #else
 inline void HideCaptureWindows() {}

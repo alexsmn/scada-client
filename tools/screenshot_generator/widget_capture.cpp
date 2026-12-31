@@ -81,6 +81,8 @@ void ActivateForGrab(QWidget& window) {
   namespace sg = scada::screenshot_generator;
   window.raise();
   window.activateWindow();
+  if (IsActiveForGrab(window))
+    return;
   sg::MakeKeyWindowForCapture(reinterpret_cast<void*>(window.winId()));
   QElapsedTimer activation;
   activation.start();
