@@ -39,7 +39,7 @@ void OpenedViewPasteCommand::ExecuteCommand(unsigned command_id) {
     // `this` may be gone after the wait.
     const scada::Status status = co_await PasteFromClipboardAsync();
     if (!status) {
-      BoostLogger logger;
+      BoostLogger logger{LOG_NAME("OpenedViewPasteCommand")};
       LOG_WARNING(logger) << "Paste failed"
                           << LOG_TAG("Status", ToString(status));
     }
@@ -53,7 +53,7 @@ Awaitable<scada::Status> OpenedViewPasteCommand::PasteFromClipboardAsync() {
 
   const auto* selection_model = controller_.GetSelectionModel();
   if (!selection_model) {
-    co_return scada::StatusCode::Bad_NothingToDo;
+    co_return scada::StatusCode::Bad_InvalidState;
   }
 
   const auto& parent_node =

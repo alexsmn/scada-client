@@ -33,7 +33,11 @@ class OpenedViewPasteCommand final : private OpenedViewPasteCommandContext,
 
  private:
   // Pastes under the selected node, or the nearest parent that can hold what is
-  // on the clipboard.
+  // on the clipboard. Answers Bad_UserAccessDenied without the right to add
+  // nodes, Bad_InvalidState when the view has no selection, Bad_WrongParentId
+  // when no parent can hold it, which is also the answer when the clipboard
+  // does not say what it holds, and otherwise what PasteNodesFromClipboard
+  // answers.
   Awaitable<scada::Status> PasteFromClipboardAsync();
 
   Cancelation cancelation_;

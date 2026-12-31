@@ -29,10 +29,11 @@ void CopyNodesToClipboard(AnyExecutor executor,
 enum class PasteLimits { kKeep, kDrop };
 
 // Creates the nodes on the OS clipboard under `new_parent_id`. Answers
-// Bad_NothingToDo when the clipboard holds no nodes, Bad_CantParseString when
-// what it holds cannot be read, and Bad_NotSupported on a platform without node
-// clipboard. A node the server refuses is not an error here: `task_manager`
-// reports each of its tasks itself.
+// Bad_NothingToDo when the clipboard holds no nodes or cannot be opened,
+// Bad_CantParseString when what it holds is not a node tree, and
+// Bad_NotSupported on a platform without node clipboard. A node the server
+// refuses is not an error here: `task_manager` reports each of its tasks
+// itself.
 Awaitable<scada::Status> PasteNodesFromClipboard(
     TaskManager& task_manager,
     const scada::NodeId& new_parent_id,
