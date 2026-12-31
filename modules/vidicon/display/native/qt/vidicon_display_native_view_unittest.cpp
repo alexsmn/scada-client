@@ -205,7 +205,7 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputIsNotWaitedForWithoutEnd) {
   FakeWindowCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
-  AsyncCompletion loaded{env_.executor_};
+  scada::base::AsyncCompletion loaded{env_.executor_};
   EXPECT_CALL(env_.node_service_, Fetch(scada::NodeId(42, 1), _))
       .WillOnce([&loaded](const scada::NodeId&, const NodeFetchStatus&) {
         return loaded.Wait();
@@ -222,6 +222,28 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputIsNotWaitedForWithoutEnd) {
 
   EXPECT_EQ(command.count, 0);
   EXPECT_EQ(errors_, 1);
+}
+
+// An operator who went to another view is not told of the window left behind.
+TEST_F(VidiconDisplayNativeViewTest, AWindowLeftWaitingIsForgottenSilently) {
+  scada::base::AsyncCompletion loaded{env_.executor_};
+  EXPECT_CALL(env_.node_service_, Fetch(scada::NodeId(42, 1), _))
+      .WillOnce([&loaded](const scada::NodeId&, const NodeFetchStatus&) {
+        return loaded.Wait();
+      });
+  bool asked = false;
+  EXPECT_CALL(env_.controller_delegate_, IsActiveView())
+      .WillRepeatedly([&asked] {
+        asked = true;
+        return false;
+      });
+  view_.set_window_timeout(std::chrono::milliseconds{1});
+
+  view_.RunAction(ManualInput("{Breaker.1}"));
+  EXPECT_TRUE(QTest::qWaitFor([&asked] { return asked; }));
+  Drain(env_.executor_);
+
+  EXPECT_EQ(errors_, 0);
 }
 
 // The shell's command acts on the selection of the active view: that of another

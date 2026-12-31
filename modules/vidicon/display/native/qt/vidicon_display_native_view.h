@@ -120,6 +120,8 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   // Runs while the last one waits. An object of a server that is down loads
   // when it is back, and the window must not open by itself then.
   QTimer window_timer_;
+  // The objects picked as it was asked for.
+  std::vector<scada::NodeId> window_picked_;
 
   // Acknowledges the alarms of the object `data_source` names, or says that
   // this account may not. Does nothing when it has none.

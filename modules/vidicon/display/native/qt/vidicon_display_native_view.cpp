@@ -108,7 +108,9 @@ VidiconDisplayNativeView::VidiconDisplayNativeView(
   window_timer_.setInterval(kWindowTimeout);
   QObject::connect(&window_timer_, &QTimer::timeout, [this] {
     ++window_request_;
-    ShowError(Translate("The object is still loading. Try again."));
+    // Said to who still waits: not over another object or another view.
+    if (picked_ == window_picked_ && controller_delegate_.IsActiveView())
+      ShowError(Translate("The object is still loading. Try again."));
   });
 }
 
@@ -357,6 +359,9 @@ void VidiconDisplayNativeView::Acknowledge(const std::string& data_source) {
 
 void VidiconDisplayNativeView::OpenObjectWindow(const std::string& data_source,
                                                 unsigned command_id) {
+  // Only the last window asked for is waited for, whatever becomes of this one.
+  ++window_request_;
+  window_timer_.stop();
   // The shell acts on the active view. A press moves the keyboard focus here,
   // which activates the view, but not when the focus was here already.
   controller_delegate_.Focus();
@@ -382,10 +387,11 @@ void VidiconDisplayNativeView::OpenObjectWindow(const std::string& data_source,
                         QString::fromStdString(data_source).toStdU16String()));
     return;
   }
+  window_picked_ = picked_;
   window_timer_.start();
   CoSpawn(executor_, cancelation_,
           [this, node = selection_.node(), picked = picked_, command_id,
-           request = ++window_request_] {
+           request = window_request_] {
             return OpenWindowOf(node, picked, command_id, request);
           });
 }
