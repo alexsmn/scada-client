@@ -200,6 +200,7 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
     AnyExecutor executor,
     NodeService& node_service,
     scada::AttributeService& attribute_service,
+    std::function<bool()> is_wanted,
     std::chrono::milliseconds reread_pause) {
   // What each Role grants comes from the server, not from this client. Without
   // it there is nothing truthful to say about any Role, so the whole read
@@ -223,8 +224,14 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
   scada::StatusOr<std::vector<RoleMembership>> read =
       scada::Status{scada::StatusCode::Bad};
   for (int attempt = 0; attempt < kAttempts; ++attempt) {
-    if (attempt != 0)
+    if (attempt != 0) {
+      if (!is_wanted)
+        break;
       co_await WaitToReread(executor, reread_pause);
+      // The session, and the services with it, may be gone.
+      if (!is_wanted())
+        co_return std::nullopt;
+    }
     read = co_await ReadRolesOnce(role_set, *published,
                                   process ? *process : *published);
     if (read.ok() || !MayReadLater(read.status()))

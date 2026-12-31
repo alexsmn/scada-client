@@ -8,6 +8,7 @@
 #include "scada/status.h"
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -76,6 +77,9 @@ struct RoleMembership {
 //
 // And nullopt when a Role or a rule could not be read. An account that holds
 // the Role would be shown without it, and nobody would think of revoking it.
+// What may pass is tried three times, `reread_pause` apart, as long as
+// `is_wanted` says that the view that asked is there, and the services with it.
+// Without `is_wanted` it is tried once.
 //
 // Only UserName criteria are read: the other IdentityCriteriaType values
 // describe token classes a username/password account never presents (Part 18
@@ -84,6 +88,7 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
     AnyExecutor executor,
     NodeService& node_service,
     scada::AttributeService& attribute_service,
+    std::function<bool()> is_wanted = {},
     std::chrono::milliseconds reread_pause = kNodeRereadPause);
 
 // Reads the server's role -> permission map: the RolePermissions attribute of

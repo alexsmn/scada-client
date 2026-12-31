@@ -34,8 +34,9 @@ std::unique_ptr<UiView> RolesView::Init(const WindowDefinition& definition) {
            &attribute_service = attribute_service_,
            panel_ptr =
                QPointer<RolesGridPanel>{panel}]() mutable -> Awaitable<void> {
-            auto roles = co_await ReadRoleMemberships(executor, node_service,
-                                                      attribute_service);
+            auto roles = co_await ReadRoleMemberships(
+                executor, node_service, attribute_service,
+                [panel_ptr] { return !!panel_ptr; });
             if (panel_ptr) {
               panel_ptr->ShowRoles(roles);
             }

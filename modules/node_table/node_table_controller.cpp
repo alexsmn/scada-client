@@ -80,7 +80,8 @@ void ReloadUsers(AnyExecutor executor,
             do {
               state->again = false;
               auto rows = co_await BuildUsersGrid(executor, node_service,
-                                                  attribute_service);
+                                                  attribute_service,
+                                                  [panel] { return !!panel; });
               if (!panel) {
                 break;
               }

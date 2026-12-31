@@ -66,13 +66,14 @@ class RoleMembershipTest : public ::testing::Test {
         io_, [this]() -> Awaitable<std::optional<std::vector<RoleMembership>>> {
           co_return co_await ReadRoleMemberships(
               io_.get_executor(), node_service_, attribute_service_,
-              std::chrono::milliseconds{0});
+              [this] { return is_wanted_; }, std::chrono::milliseconds{0});
         });
   }
 
   boost::asio::io_context io_;
   FakeNodeService node_service_;
   FakeRolePermissionsService attribute_service_;
+  bool is_wanted_ = true;
 };
 
 TEST_F(RoleMembershipTest, ReadsEachRoleAndItsMembers) {
@@ -124,6 +125,15 @@ TEST_F(RoleMembershipTest, WhatCouldNotBeReadIsUnknownNotEmpty) {
       });
   EXPECT_TRUE(Read().has_value());
   EXPECT_EQ(fetches, 2);
+
+  // Not once the view is gone, as the services may be.
+  fetches = 0;
+  node_service_.SetStatus(op, scada::StatusCode::Bad_Timeout);
+  is_wanted_ = false;
+  EXPECT_FALSE(Read().has_value());
+  EXPECT_EQ(fetches, 1);
+  is_wanted_ = true;
+  node_service_.SetStatus(op, scada::StatusCode::Good);
 
   // Deleted since it was listed, which is known.
   node_service_.SetStatus(rule, scada::StatusCode::Bad_WrongNodeId);

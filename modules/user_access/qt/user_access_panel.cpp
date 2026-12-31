@@ -152,8 +152,10 @@ void UserAccessPanel::ShowUser(const NodeRef& user,
   CoSpawn(executor,
           [this, name, &node_service, &attribute_service, executor,
            token = std::weak_ptr<int>{lifetime_token_}]() -> Awaitable<void> {
-            auto roles = co_await ReadRoleMemberships(executor, node_service,
-                                                      attribute_service);
+            auto roles = co_await ReadRoleMemberships(
+                executor, node_service, attribute_service, [this, name, token] {
+                  return !token.expired() && pending_name_ == name;
+                });
             // Dropped if the panel died, or if a newer selection has since
             // replaced this one — a stale fill would attribute one account's
             // Roles to another.
