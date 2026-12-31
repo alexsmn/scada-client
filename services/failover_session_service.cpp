@@ -180,8 +180,13 @@ struct FailoverSessionService::ProbeRound {
 
   // The probe of the server `index` has ended, and its session with it.
   void OnProbeEnded(std::size_t index) {
+    const auto now = std::chrono::steady_clock::now();
     ended[index] = true;
     --pending;
+    if (!first_end)
+      first_end = now;
+    if (!first_answer && levels[index].ok())
+      first_answer = now;
     std::exchange(next_end, scada::base::AsyncCompletion{executor}).Complete();
   }
 
@@ -192,12 +197,15 @@ struct FailoverSessionService::ProbeRound {
   std::vector<bool> ended;
   std::vector<scada::StatusOr<scada::UInt8>> levels;
   std::size_t pending = 0;
+  // When the first probe ended, and when the first level came.
+  std::optional<std::chrono::steady_clock::time_point> first_end;
+  std::optional<std::chrono::steady_clock::time_point> first_answer;
 };
 
 Awaitable<std::shared_ptr<FailoverSessionService::ProbeRound>>
-FailoverSessionService::ProbeServers(scada::SessionConnectParams set_params,
-                                     std::vector<std::string> addresses,
-                                     std::optional<std::size_t> skip) {
+FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
+                                    std::vector<std::string> addresses,
+                                    std::optional<std::size_t> skip) {
   const AnyExecutor executor = co_await boost::asio::this_coro::executor;
   const auto round = std::make_shared<ProbeRound>(executor, addresses.size());
   round->pending = addresses.size() - (skip ? 1 : 0);
@@ -222,48 +230,40 @@ FailoverSessionService::ProbeServers(scada::SessionConnectParams set_params,
             });
   }
 
-  if (round->pending == 0)
-    co_return round;
-  // A copy each time: the round replaces the gate it completes.
-  co_await scada::base::AsyncCompletion{round->next_end}.Wait();
-  const auto deadline = std::chrono::steady_clock::now() + probe_timeout_;
-  while (round->pending != 0) {
-    const auto left = deadline - std::chrono::steady_clock::now();
-    if (left <= left.zero())
-      break;
-    co_await scada::base::AsyncCompletion{round->next_end}.WaitFor(left);
-  }
   co_return round;
 }
 
-std::optional<std::size_t> FailoverSessionService::SelectByServiceLevel(
-    const ProbeRound& round,
-    const std::vector<std::string>& addresses,
-    std::optional<std::size_t> skip) {
-  std::optional<std::size_t> best;
-  scada::UInt8 best_level = 0;
-  for (std::size_t i = 0; i < addresses.size(); ++i) {
-    if (i == skip)
-      continue;
-    const scada::StatusOr<scada::UInt8>& level = round.levels[i];
-    if (!level.ok()) {
-      LOG_INFO(logger_) << "Redundant server did not answer the probe"
-                        << LOG_TAG("Endpoint", addresses[i])
-                        << LOG_TAG("Status", ToString(level.status()));
+Awaitable<std::size_t> FailoverSessionService::NextServer(
+    std::shared_ptr<ProbeRound> round,
+    std::vector<std::size_t> untried,
+    bool by_level,
+    std::chrono::milliseconds timeout) {
+  while (true) {
+    std::optional<std::size_t> best;
+    std::optional<std::size_t> first;
+    for (std::size_t i : untried) {
+      if (!round->ended[i])
+        continue;
+      if (!first)
+        first = i;
+      // Strictly greater: a tie goes to the address listed first.
+      const scada::StatusOr<scada::UInt8>& level = round->levels[i];
+      if (by_level && level.ok() && (!best || *level > *round->levels[*best]))
+        best = i;
+    }
+
+    // A copy: the round replaces the gate it completes.
+    const scada::base::AsyncCompletion next_end = round->next_end;
+    if (!first) {
+      co_await next_end.Wait();
       continue;
     }
-    // Strictly greater: a tie goes to the address listed first.
-    if (!best || *level > best_level) {
-      best = i;
-      best_level = *level;
-    }
+    const auto left = (best ? *round->first_answer : *round->first_end) +
+                      timeout - std::chrono::steady_clock::now();
+    if (round->pending == 0 || left <= left.zero())
+      co_return best ? *best : *first;
+    co_await next_end.WaitFor(left);
   }
-  if (best) {
-    LOG_INFO(logger_) << "Selected redundant server"
-                      << LOG_TAG("Endpoint", addresses[*best])
-                      << LOG_TAG("ServiceLevel", static_cast<int>(best_level));
-  }
-  return best;
 }
 
 scada::CoStatus FailoverSessionService::ConnectToSelected(
@@ -274,43 +274,51 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
   const scada::SessionConnectParams set_params = *params_;
   const std::vector<std::string> addresses = addresses_;
 
+  std::vector<std::size_t> untried;
+  for (std::size_t i = 0; i < addresses.size(); ++i) {
+    if (i != skip)
+      untried.push_back(i);
+  }
+
   std::shared_ptr<ProbeRound> round;
-  std::optional<std::size_t> selected;
   if (probe_) {
-    round = co_await ProbeServers(set_params, addresses, skip);
+    round = co_await StartProbes(set_params, addresses, skip);
     if (generation != generation_)
       co_return scada::StatusCode::Bad_Disconnected;
-    selected = SelectByServiceLevel(*round, addresses, skip);
   }
 
-  // The selected address first, then -- if it cannot be connected, or nothing
-  // was selected -- the rest in list order. The last failure is the one
-  // reported, as with a single address.
-  std::vector<std::size_t> order;
-  if (selected)
-    order.push_back(*selected);
-  for (std::size_t i = 0; i < addresses.size(); ++i) {
-    if (i != selected && i != skip)
-      order.push_back(i);
-  }
-
-  scada::Status status{scada::StatusCode::Bad};
-  while (!order.empty()) {
-    // A server keeps one session per user, so a probe still under way there
-    // would refuse this session, or be the one it replaces. The servers whose
-    // probes have ended go first: one that is powered off holds up no other.
-    const auto next = std::ranges::find_if(
-        order, [&](std::size_t i) { return !round || round->ended[i]; });
-    if (next == order.end()) {
-      co_await scada::base::AsyncCompletion{round->next_end}.Wait();
+  // The one reported when nothing could be connected: the last, as with a
+  // single address, but a server that answered says more than one that kept
+  // silent.
+  scada::Status failure{scada::StatusCode::Bad};
+  std::vector<bool> answered_in_time;
+  bool by_level = true;
+  for (bool first_try = true; !untried.empty(); first_try = false) {
+    std::size_t index = untried.front();
+    if (round) {
+      // A server keeps one session per user, so a probe still under way there
+      // would refuse this session, or be the one it replaces.
+      index = co_await NextServer(round, untried, by_level, probe_timeout_);
       if (generation != generation_)
         co_return scada::StatusCode::Bad_Disconnected;
-      continue;
+      if (first_try)
+        answered_in_time = round->ended;
+      const scada::StatusOr<scada::UInt8>& level = round->levels[index];
+      if (level.ok()) {
+        by_level = false;
+        LOG_INFO(logger_) << "Selected redundant server"
+                          << LOG_TAG("Endpoint", addresses[index])
+                          << LOG_TAG("ServiceLevel", static_cast<int>(*level));
+      } else {
+        LOG_INFO(logger_) << "Redundant server did not answer the probe"
+                          << LOG_TAG("Endpoint", addresses[index])
+                          << LOG_TAG("Status", ToString(level.status()));
+      }
     }
-    const std::size_t index = *next;
-    order.erase(next);
+    std::erase(untried, index);
+
     last_attempted_ = index;
-    status = co_await inner_->ConnectStatus(
+    const scada::Status status = co_await inner_->ConnectStatus(
         CandidateParams(set_params, addresses[index]));
     if (generation != generation_)
       co_return status;
@@ -325,8 +333,10 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
     LOG_INFO(logger_) << "Cannot connect to redundant server"
                       << LOG_TAG("Endpoint", addresses[index])
                       << LOG_TAG("Status", ToString(status));
+    if (first_try || !round || answered_in_time[index])
+      failure = status;
   }
-  co_return status;
+  co_return failure;
 }
 
 bool FailoverSessionService::IsConnected(scada::Duration* ping_delay) const {

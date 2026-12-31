@@ -99,19 +99,21 @@ class FailoverSessionService final : public scada::SessionService {
   // The probes of a set's servers, asked at once.
   struct ProbeRound;
 
-  // Probes every one of `addresses` but `skip`. Returns when all have ended or
-  // `probe_timeout_` after the first did; the rest go on by themselves.
-  Awaitable<std::shared_ptr<ProbeRound>> ProbeServers(
+  // Starts probing every one of `addresses` but `skip`.
+  Awaitable<std::shared_ptr<ProbeRound>> StartProbes(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
       std::optional<std::size_t> skip);
 
-  // The index of the server of `round` to connect to, nullopt when none
-  // answered.
-  std::optional<std::size_t> SelectByServiceLevel(
-      const ProbeRound& round,
-      const std::vector<std::string>& addresses,
-      std::optional<std::size_t> skip);
+  // Which of `untried`, not empty, to dial next: with `by_level`, the one with
+  // the highest ServiceLevel, for which the others are waited `timeout` after
+  // the first level came. Without a level, the first in the list whose probe
+  // has ended, `timeout` after the first did. Never one whose probe is under
+  // way.
+  static Awaitable<std::size_t> NextServer(std::shared_ptr<ProbeRound> round,
+                                           std::vector<std::size_t> untried,
+                                           bool by_level,
+                                           std::chrono::milliseconds timeout);
 
   // Connects the wrapped session to the address the selection picks, never
   // trying `skip`: the probe first, then the rest in list order.

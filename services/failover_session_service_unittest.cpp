@@ -9,6 +9,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <set>
@@ -84,6 +85,14 @@ class FailoverSessionServiceTest : public ::testing::Test {
                              .host = std::move(host),
                              .user_name = scada::LocalizedText{u"operator"},
                              .password = scada::LocalizedText{u"secret"}}));
+  }
+
+  // The timers of the service run in real time.
+  void PollUntilDialled() {
+    const auto end =
+        std::chrono::steady_clock::now() + std::chrono::seconds{10};
+    while (connected_.empty() && std::chrono::steady_clock::now() < end)
+      executor_.Poll();
   }
 
   std::vector<std::string> ConnectedEndpoints() const {
@@ -273,6 +282,63 @@ TEST_F(FailoverSessionServiceTest, AFailedProbeDoesNotWaitForASilentServer) {
   EXPECT_TRUE(Connect(service, "a,b"));
 
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
+// The levels that come after the time given to the others still choose.
+TEST_F(FailoverSessionServiceTest, ARefusalAtOnceDoesNotEndTheChoice) {
+  reachable_ = {"b", "c"};
+  levels_ = {{"b", 100}, {"c", 200}};
+  scada::base::AsyncCompletion link{executor_};
+  FailoverSessionService service{
+      inner_,
+      [link, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) != "a")
+          co_await link.Wait();
+        co_return co_await answer(std::move(params));
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b,c"}));
+  PollUntilDialled();
+  link.Complete();
+
+  EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "c"));
+}
+
+// The sign-in dialog offers a way out by the reason a server gave.
+TEST_F(FailoverSessionServiceTest,
+       ReportsTheServerThatAnsweredNotTheSilentOne) {
+  ON_CALL(*inner_, ConnectStatus(_))
+      .WillByDefault([this](scada::SessionConnectParams params) {
+        connected_.push_back(params);
+        return MakeStatus(Endpoint(params) == "b"
+                              ? scada::StatusCode::Bad_UserIsAlreadyLoggedOn
+                              : scada::StatusCode::Bad_Timeout);
+      });
+  scada::base::AsyncCompletion timed_out{executor_};
+  FailoverSessionService service{
+      inner_,
+      [timed_out, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) == "a")
+          co_await timed_out.Wait();
+        co_return co_await answer(std::move(params));
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
+  PollUntilDialled();
+  timed_out.Complete();
+
+  EXPECT_EQ(WaitResult(executor_, std::move(result)).code(),
+            scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a"));
 }
 
 // Without the guard the sign-in waited for a probe that had already gone.
