@@ -15,11 +15,11 @@ Workspace views and panels — what the operator works in. (110)
 | **Account roles en**<br>`account-roles-en.png` | <img src="account-roles-en.png" alt="Account roles en" width="360"> |  |
 | **Account roles**<br>`account-roles.png` | <img src="account-roles.png" alt="Account roles" width="360"> | [Light](account-roles-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/users/) |
 | **Admin formats en**<br>`admin-formats-en.png` | <img src="admin-formats-en.png" alt="Admin formats en" width="360"> |  |
-| **Admin formats**<br>`admin-formats.png` | <img src="admin-formats.png" alt="Admin formats" width="360"> | [Light](admin-formats-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Admin formats**<br>`admin-formats.png` | <img src="admin-formats.png" alt="Admin formats" width="360"> | [Light](admin-formats-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/formats/) |
 | **Admin historical dbs en**<br>`admin-historical-dbs-en.png` | <img src="admin-historical-dbs-en.png" alt="Admin historical dbs en" width="360"> |  |
-| **Admin historical dbs**<br>`admin-historical-dbs.png` | <img src="admin-historical-dbs.png" alt="Admin historical dbs" width="360"> | [Light](admin-historical-dbs-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Admin historical dbs**<br>`admin-historical-dbs.png` | <img src="admin-historical-dbs.png" alt="Admin historical dbs" width="360"> | [Light](admin-historical-dbs-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/databases/) |
 | **Admin simulation en**<br>`admin-simulation-en.png` | <img src="admin-simulation-en.png" alt="Admin simulation en" width="360"> |  |
-| **Admin simulation**<br>`admin-simulation.png` | <img src="admin-simulation.png" alt="Admin simulation" width="360"> | [Light](admin-simulation-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
+| **Admin simulation**<br>`admin-simulation.png` | <img src="admin-simulation.png" alt="Admin simulation" width="360"> | [Light](admin-simulation-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/simulation/) |
 | **Administration explorer en**<br>`administration-explorer-en.png` | <img src="administration-explorer-en.png" alt="Administration explorer en" width="360"> |  |
 | **Administration explorer**<br>`administration-explorer.png` | <img src="administration-explorer.png" alt="Administration explorer" width="360"> | [Light](administration-explorer-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Audit log en**<br>`audit-log-en.png` | <img src="audit-log-en.png" alt="Audit log en" width="360"> |  |
@@ -100,11 +100,11 @@ Workspace views and panels — what the operator works in. (110)
 | **Ti channel en**<br>`ti-channel-en.png` | <img src="ti-channel-en.png" alt="Ti channel en" width="360"> |  |
 | **Ti channel**<br>`ti-channel.png` | <img src="ti-channel.png" alt="Ti channel" width="360"> | [Light](ti-channel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/devices/) |
 | **Ti element parameters en**<br>`ti-element-parameters-en.png` | <img src="ti-element-parameters-en.png" alt="Ti element parameters en" width="360"> |  |
-| **Ti element parameters**<br>`ti-element-parameters.png` | <img src="ti-element-parameters.png" alt="Ti element parameters" width="360"> | [Light](ti-element-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/development/) |
+| **Ti element parameters**<br>`ti-element-parameters.png` | <img src="ti-element-parameters.png" alt="Ti element parameters" width="360"> | [Light](ti-element-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/element-properties/) |
 | **Ti formula en**<br>`ti-formula-en.png` | <img src="ti-formula-en.png" alt="Ti formula en" width="360"> |  |
 | **Ti formula**<br>`ti-formula.png` | <img src="ti-formula.png" alt="Ti formula" width="360"> | [Light](ti-formula-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/formulas/) |
 | **Ti parameters en**<br>`ti-parameters-en.png` | <img src="ti-parameters-en.png" alt="Ti parameters en" width="360"> |  |
-| **Ti parameters**<br>`ti-parameters.png` | <img src="ti-parameters.png" alt="Ti parameters" width="360"> | [Light](ti-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/development/) |
+| **Ti parameters**<br>`ti-parameters.png` | <img src="ti-parameters.png" alt="Ti parameters" width="360"> | [Light](ti-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
 | **Transmission rule en**<br>`transmission-rule-en.png` | <img src="transmission-rule-en.png" alt="Transmission rule en" width="360"> |  |
 | **Transmission rule**<br>`transmission-rule.png` | <img src="transmission-rule.png" alt="Transmission rule" width="360"> | [Light](transmission-rule-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/workbench/) |
 | **Ts channel en**<br>`ts-channel-en.png` | <img src="ts-channel-en.png" alt="Ts channel en" width="360"> |  |
@@ -188,9 +188,9 @@ Menus and context menus, captured open. (22)
 | **Menu excel en**<br>`menu-excel-en.png` | <img src="menu-excel-en.png" alt="Menu excel en" width="360"> |  |
 | **Menu excel**<br>`menu-excel.png` | <img src="menu-excel.png" alt="Menu excel" width="360"> | [Light](menu-excel-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/excel/) |
 | **Menu parameters elements copy en**<br>`menu-parameters-elements-copy-en.png` | <img src="menu-parameters-elements-copy-en.png" alt="Menu parameters elements copy en" width="360"> |  |
-| **Menu parameters elements copy**<br>`menu-parameters-elements-copy.png` | <img src="menu-parameters-elements-copy.png" alt="Menu parameters elements copy" width="360"> | [Light](menu-parameters-elements-copy-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu parameters elements copy**<br>`menu-parameters-elements-copy.png` | <img src="menu-parameters-elements-copy.png" alt="Menu parameters elements copy" width="360"> | [Light](menu-parameters-elements-copy-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/element-properties/) |
 | **Menu parameters elements en**<br>`menu-parameters-elements-en.png` | <img src="menu-parameters-elements-en.png" alt="Menu parameters elements en" width="360"> |  |
-| **Menu parameters elements**<br>`menu-parameters-elements.png` | <img src="menu-parameters-elements.png" alt="Menu parameters elements" width="360"> | [Light](menu-parameters-elements-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu parameters elements**<br>`menu-parameters-elements.png` | <img src="menu-parameters-elements.png" alt="Menu parameters elements" width="360"> | [Light](menu-parameters-elements-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/element-properties/) |
 | **Menu parameters en**<br>`menu-parameters-en.png` | <img src="menu-parameters-en.png" alt="Menu parameters en" width="360"> |  |
 | **Menu parameters**<br>`menu-parameters.png` | <img src="menu-parameters.png" alt="Menu parameters" width="360"> | [Light](menu-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
 | **Menu scheme en**<br>`menu-scheme-en.png` | <img src="menu-scheme-en.png" alt="Menu scheme en" width="360"> |  |
