@@ -424,7 +424,9 @@ void DisplayWidget::mousePressEvent(QMouseEvent* event) {
   const bool after_double_click =
       double_clicked_at_ &&
       event->timestamp() - *double_clicked_at_ <
-          static_cast<quint64>(QApplication::doubleClickInterval());
+          static_cast<quint64>(QApplication::doubleClickInterval()) &&
+      (event->pos() - double_click_pos_).manhattanLength() <
+          QApplication::startDragDistance();
   if (event->button() == Qt::LeftButton &&
       event->modifiers() == Qt::NoModifier && !after_double_click) {
     press_pos_ = event->pos();
@@ -522,6 +524,7 @@ void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     // With a modifier it is two picks for a multiple selection.
     if (event->modifiers() == Qt::NoModifier) {
       double_clicked_at_ = event->timestamp();
+      double_click_pos_ = event->pos();
       std::vector<DisplayAction> actions =
           ActionsAt(event->pos(), DisplayTrigger::kDoubleClick);
       std::ranges::move(held, std::back_inserter(actions));

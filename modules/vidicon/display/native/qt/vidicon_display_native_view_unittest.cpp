@@ -2,6 +2,7 @@
 
 #include "aui/models/menu_model.h"
 #include "aui/test/app_environment.h"
+#include "base/async_completion.h"
 #include "base/test/awaitable_test.h"
 #include "controller/command_handler.h"
 #include "controller/test/controller_environment.h"
@@ -10,6 +11,7 @@
 #include "resources/common_resources.h"
 #include "timed_data/timed_data_mock.h"
 
+#include <QTest>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -196,6 +198,30 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputWaitsForTheObject) {
 
   EXPECT_EQ(command.count, 1);
   EXPECT_EQ(errors_, 0);
+}
+
+// Not when its server is back, long after it was asked for.
+TEST_F(VidiconDisplayNativeViewTest, ManualInputIsNotWaitedForWithoutEnd) {
+  FakeWindowCommand command;
+  EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
+      .WillRepeatedly(Return(&command));
+  AsyncCompletion loaded{env_.executor_};
+  EXPECT_CALL(env_.node_service_, Fetch(scada::NodeId(42, 1), _))
+      .WillOnce([&loaded](const scada::NodeId&, const NodeFetchStatus&) {
+        return loaded.Wait();
+      });
+  view_.set_window_timeout(std::chrono::milliseconds{1});
+
+  view_.RunAction(ManualInput("{Breaker.1}"));
+  EXPECT_TRUE(QTest::qWaitFor([this] {
+    Drain(env_.executor_);
+    return errors_ != 0;
+  }));
+  loaded.Complete();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(command.count, 0);
+  EXPECT_EQ(errors_, 1);
 }
 
 // The shell's command acts on the selection of the active view: that of another

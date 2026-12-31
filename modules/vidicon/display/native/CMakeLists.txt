@@ -19,7 +19,9 @@ client_module_link_libraries(client_vidicon_display_native PRIVATE
 
 # AppEnvironment: the QApplication the view's widgets need.
 if(TARGET client_vidicon_display_native_qt_unittests)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
   target_link_libraries(client_vidicon_display_native_qt_unittests PRIVATE
     aui_test_qt
+    Qt6::Test
   )
 endif()

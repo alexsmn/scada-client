@@ -21,6 +21,18 @@ WriteBlock GetWriteBlock(const NodeRef& node) {
   return WriteBlock::kNone;
 }
 
+namespace {
+
+// Whether `status` leaves unknown what was asked for. A node this account may
+// not read, or that the server does not have, is an answer: the window treats
+// it as it does wherever it is opened from.
+bool IsUnread(const scada::Status& status) {
+  return !status && status.code() != scada::StatusCode::Bad_UserAccessDenied &&
+         status.code() != scada::StatusCode::Bad_WrongNodeId;
+}
+
+}  // namespace
+
 scada::CoStatus FetchWriteBlock(NodeRef node) {
   if (!node)
     co_return scada::StatusCode::Good;
@@ -29,15 +41,17 @@ scada::CoStatus FetchWriteBlock(NodeRef node) {
   // A property is found by its declaration, which may be a supertype's.
   if (scada::Status status =
           co_await FetchTypeChainStatus(node.type_definition());
-      !status) {
+      IsUnread(status)) {
     co_return status;
   }
   // Every property, not the output alone: the control window takes a condition
   // or a lock that was not read for none. A property that failed is not found
   // by its declaration, so they are gone through as they are.
   for (const NodeRef& property : node.targets(scada::id::HasProperty)) {
-    if (scada::Status status = co_await FetchNodeStatus(property); !status)
+    if (scada::Status status = co_await FetchNodeStatus(property);
+        IsUnread(status)) {
       co_return status;
+    }
   }
   co_return scada::StatusCode::Good;
 }

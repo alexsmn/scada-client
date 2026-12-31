@@ -47,6 +47,9 @@ std::u16string UnavailableText(unsigned command_id) {
              : Translate("Manual input is not available for this object.");
 }
 
+// As long as an operator can be expected to still wait for a window.
+constexpr std::chrono::seconds kWindowTimeout{10};
+
 // The object whose alarms `data_source` stands for: an alarm tag is asked for
 // the object it watches, as DisplayLiveData asks.
 std::shared_ptr<TimedData> AlarmData(TimedDataService& timed_data_service,
@@ -101,6 +104,12 @@ VidiconDisplayNativeView::VidiconDisplayNativeView(
   selection_.multiple_handler = [this] {
     return NodeIdSet(picked_.begin(), picked_.end());
   };
+  window_timer_.setSingleShot(true);
+  window_timer_.setInterval(kWindowTimeout);
+  QObject::connect(&window_timer_, &QTimer::timeout, [this] {
+    ++window_request_;
+    ShowError(Translate("The object is still loading. Try again."));
+  });
 }
 
 VidiconDisplayNativeView::~VidiconDisplayNativeView() {
@@ -373,6 +382,7 @@ void VidiconDisplayNativeView::OpenObjectWindow(const std::string& data_source,
                         QString::fromStdString(data_source).toStdU16String()));
     return;
   }
+  window_timer_.start();
   CoSpawn(executor_, cancelation_,
           [this, node = selection_.node(), picked = picked_, command_id,
            request = ++window_request_] {
@@ -397,10 +407,11 @@ Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
   // By now the window may be closed or left, another object picked in it, or
   // the same asked for again. The command acts on the active view's selection,
   // which must be the object asked for.
-  if (alive.canceled() || request != window_request_ || picked_ != picked ||
-      !controller_delegate_.IsActiveView()) {
+  if (alive.canceled() || request != window_request_)
     co_return;
-  }
+  window_timer_.stop();
+  if (picked_ != picked || !controller_delegate_.IsActiveView())
+    co_return;
   // Not read is no reason to say that it has no output.
   if (!status) {
     ShowError(ToString16(status) + u'.');

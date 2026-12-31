@@ -200,6 +200,9 @@ TEST(FetchWriteBlockTest, LoadsTheOutputAndTheTypesThatDeclareIt) {
   for (const scada::NodeId& id : {kBaseType, output.node_id()}) {
     nodes.SetStatus(id, scada::StatusCode::Bad_Timeout);
     EXPECT_FALSE(fetch()) << id.ToString();
+    // Refused is an answer, and the window opens as it does elsewhere.
+    nodes.SetStatus(id, scada::StatusCode::Bad_UserAccessDenied);
+    EXPECT_TRUE(fetch()) << id.ToString();
     nodes.SetStatus(id, scada::StatusCode::Good);
   }
 }

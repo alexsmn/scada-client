@@ -10,7 +10,9 @@
 #include "node_service/node_ref.h"
 
 #include <QPointer>
+#include <QTimer>
 #include <boost/signals2/connection.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -85,6 +87,11 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   // of the window; a display's word gives none.
   void RunAction(const DisplayAction& action);
 
+  // How long a window asked for may wait for its object to load.
+  void set_window_timeout(std::chrono::milliseconds timeout) {
+    window_timer_.setInterval(timeout);
+  }
+
   // Shows the display's own items at `point` of the screen, above the menu of
   // the selected object.
   void ShowMenu(const scada::aui::Point& point,
@@ -110,6 +117,9 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
 
   // How many times a window was asked for: only the last is answered.
   int window_request_ = 0;
+  // Runs while the last one waits. An object of a server that is down loads
+  // when it is back, and the window must not open by itself then.
+  QTimer window_timer_;
 
   // Acknowledges the alarms of the object `data_source` names, or says that
   // this account may not. Does nothing when it has none.

@@ -267,8 +267,9 @@ class DisplayWidget : public QWidget {
   // What a click asked for, until it is known not to be a double click.
   std::vector<DisplayAction> held_click_;
   QTimer held_click_timer_;
-  // When the last double click was, by the events' own clock.
+  // When the last double click was, by the events' own clock, and where.
   std::optional<quint64> double_clicked_at_;
+  QPoint double_click_pos_;
 
   // Where a click that may act was pressed, until it is released.
   std::optional<QPoint> press_pos_;
