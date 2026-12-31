@@ -7,6 +7,7 @@
 #include "configuration/tree/configuration_tree_model.h"
 #include "controller/controller_delegate.h"
 #include "node_service/node_util.h"
+#include "profile/profile.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
 #include "resources/icon_strips.h"
