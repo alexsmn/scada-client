@@ -7,15 +7,19 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <system_error>
 
 namespace client {
 
 namespace {
 
+// Empty when there is neither a home nor a temporary directory.
 std::filesystem::path GetHomeDir() {
   if (const char* home = std::getenv("HOME"))
     return home;
-  return std::filesystem::temp_directory_path();
+  std::error_code ec;
+  std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
+  return ec ? std::filesystem::path{} : temp;
 }
 
 // `--test-data-dir`, the E2E's isolated client data directory.
@@ -83,8 +87,10 @@ bool PathProvider(int key, std::filesystem::path* result) {
         return false;
       cur = cur / "Telecontrol/SCADA Client";
 #else
-      cur =
-          GetHomeDir() / "Library/Application Support/Telecontrol/SCADA Client";
+      cur = GetHomeDir();
+      if (cur.empty())
+        return false;
+      cur = cur / "Library/Application Support/Telecontrol/SCADA Client";
 #endif
       create_dir = true;
       break;
@@ -100,8 +106,10 @@ bool PathProvider(int key, std::filesystem::path* result) {
         return false;
       cur = cur / "Telecontrol/SCADA Client";
 #else
-      cur =
-          GetHomeDir() / "Library/Application Support/Telecontrol/SCADA Client";
+      cur = GetHomeDir();
+      if (cur.empty())
+        return false;
+      cur = cur / "Library/Application Support/Telecontrol/SCADA Client";
 #endif
       create_dir = true;
       break;
@@ -119,7 +127,10 @@ bool PathProvider(int key, std::filesystem::path* result) {
         return false;
       cur = cur / "Telecontrol/SCADA Client/logs";
 #else
-      cur = GetHomeDir() / "Library/Logs/Telecontrol/SCADA Client";
+      cur = GetHomeDir();
+      if (cur.empty())
+        return false;
+      cur = cur / "Library/Logs/Telecontrol/SCADA Client";
 #endif
       create_dir = true;
       break;
@@ -128,9 +139,14 @@ bool PathProvider(int key, std::filesystem::path* result) {
       return false;
   }
 
-  if (create_dir && !std::filesystem::exists(cur) &&
-      !std::filesystem::create_directories(cur))
-    return false;
+  if (create_dir) {
+    // The error code decides: the return value is also false for a directory
+    // that was there already.
+    std::error_code ec;
+    std::filesystem::create_directories(cur, ec);
+    if (ec)
+      return false;
+  }
 
   *result = cur;
   return true;

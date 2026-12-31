@@ -124,6 +124,7 @@ void Profile::Load() {
 
   const std::expected<std::filesystem::path, std::string> path = GetFilePath();
   if (!path) {
+    file_unavailable_ = true;
     BOOST_LOG_TRIVIAL(error) << "Profile load error " << path.error();
     return;
   }
@@ -257,6 +258,12 @@ void Profile::Load(const boost::json::value& document) {
 }
 
 void Profile::Save() {
+  if (file_unavailable_) {
+    BOOST_LOG_TRIVIAL(error) << "Profile not saved: its file was unavailable "
+                                "when it was to be loaded";
+    return;
+  }
+
   BOOST_LOG_TRIVIAL(info) << "Save profile";
 
   // The writers and serializers are registered by modules that read
@@ -404,8 +411,12 @@ std::expected<std::filesystem::path, std::string> Profile::GetFilePath() const {
 
 bool Profile::HasFile() {
   const std::expected<std::filesystem::path, std::string> path = GetFilePath();
+  if (!path) {
+    file_unavailable_ = true;
+    return false;
+  }
   std::error_code ec;
-  return path && std::filesystem::is_regular_file(*path, ec);
+  return std::filesystem::is_regular_file(*path, ec);
 }
 
 void Profile::SetAccountKey(std::string_view account_key) {

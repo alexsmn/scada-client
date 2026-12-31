@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 namespace client {
 
 enum {
@@ -20,6 +22,11 @@ enum {
   PATH_END
 };
 
+// Answers the directory of `key`, creating the per-user ones, or false when it
+// cannot be found or created. PathService calls it once registered.
+bool PathProvider(int key, std::filesystem::path* result);
+
+// Makes PathService resolve the keys above.
 void RegisterPathProvider();
 
-} // namespace client
+}  // namespace client

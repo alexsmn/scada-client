@@ -1,6 +1,7 @@
 #include "profile/profile.h"
 
 #include "base/client_paths.h"
+#include "base/path_service.h"
 #include "base/test/scoped_path_override.h"
 
 #include <boost/json.hpp>
@@ -43,6 +44,31 @@ TEST(ProfileTest, AccountKeyedFilesAreSeparate) {
   EXPECT_TRUE(shared_again.HasFile());
   shared_again.Load();
   EXPECT_FALSE(shared_again.event_play_sound);
+}
+
+// Without its directory the profile starts from the defaults, and those do not
+// replace the operator's file when the directory comes back by the time of the
+// save.
+TEST(ProfileTest, UnresolvableDirectoryKeepsDefaultsAndTheSavedFile) {
+  scada::base::ScopedPathOverride private_dir{client::DIR_PRIVATE};
+  Profile saved;
+  saved.event_play_sound = !saved.event_play_sound;
+  saved.Save();
+
+  scada::base::PathService::Override(client::DIR_PRIVATE, {});
+  Profile loaded;
+  EXPECT_NO_THROW(loaded.Load());
+  EXPECT_NE(loaded.event_play_sound, saved.event_play_sound);
+  Profile asked;
+  EXPECT_FALSE(asked.HasFile());
+
+  scada::base::PathService::Override(client::DIR_PRIVATE,
+                                     private_dir.GetPath());
+  loaded.Save();
+  asked.Save();
+  Profile reloaded;
+  reloaded.Load();
+  EXPECT_EQ(reloaded.event_play_sound, saved.event_play_sound);
 }
 
 // Regression (backlog 717): a profile.json holding valid JSON that is not an

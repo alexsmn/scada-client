@@ -20,7 +20,6 @@
 #include <QComboBox>
 #include <QInputDialog>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QTableView>
 
 using namespace testing;
@@ -93,6 +92,9 @@ TEST_F(EventViewPanelSeverityTest, AllClearsTheSavedThreshold) {
 
 // A threshold off the scale is not applied, and the operator is told the scale.
 TEST_F(EventViewPanelSeverityTest, ThresholdOffTheScaleIsRefused) {
+  EXPECT_CALL(env_.dialog_service_,
+              RunMessageBox(Eq(u"Enter a number from 1 to 1000."), _,
+                            MessageBoxMode::Error));
   env_.profile_.event_panel_severity_min = 500;
   CreateView();
   Execute(ID_SEVERITY_CUSTOM);
@@ -101,12 +103,6 @@ TEST_F(EventViewPanelSeverityTest, ThresholdOffTheScaleIsRefused) {
   ASSERT_THAT(prompt, NotNull());
   prompt->setTextValue(QStringLiteral("1001"));
   prompt->accept();
-  Drain(env_.executor_);
-
-  auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-  ASSERT_THAT(box, NotNull());
-  EXPECT_EQ(box->text(), QStringLiteral("Enter a number from 1 to 1000."));
-  box->accept();
   Drain(env_.executor_);
 
   EXPECT_EQ(env_.profile_.event_panel_severity_min, 500u);

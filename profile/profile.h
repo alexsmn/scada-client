@@ -91,6 +91,8 @@ class Profile {
   // `severityMin` by EventModule, which owns the 0-100 scale migration.
   unsigned event_panel_severity_min = 1;
 
+  // Loads the profile from its file. A directory that cannot be resolved, or a
+  // file that cannot be read, is logged and the profile keeps its state.
   void Load();
   // Whether the profile's file exists. False, too, when the profile directory
   // cannot be resolved -- there is then no file to load either way.
@@ -260,6 +262,11 @@ class Profile {
 
   // Empty for the shared per-OS-user file; see SetAccountKey.
   std::string file_suffix_;
+
+  // Set when the profile's directory could not be resolved while looking for
+  // its file. What is in memory is then not what the file holds, so Save()
+  // must not write over it should the directory come back.
+  bool file_unavailable_ = false;
 
   boost::json::value data_{boost::json::object{}};
 
