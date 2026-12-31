@@ -89,6 +89,7 @@ target_sources(client_base_unittests PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../ui/common/client_utils_unittest.cpp"
 )
 target_link_libraries(client_base_unittests PRIVATE
+  aui_qt
   client_ui_common_qt
   node_service
 )
