@@ -43,7 +43,8 @@ class CsvExportUtilTest : public Test {
   // Exports the table with `params` and returns the file's bytes.
   std::string Export(const CsvExportParams& params) {
     ExportModel::TableExportData table{.model = model_, .columns = columns_};
-    ExportToCsv(table, params, path_, {.encode = &EncodeFakeCp1251});
+    EXPECT_TRUE(
+        ExportToCsv(table, params, path_, {.encode = &EncodeFakeCp1251}));
 
     std::ifstream stream{path_, std::ios::binary};
     return {std::istreambuf_iterator<char>{stream},
@@ -73,6 +74,11 @@ TEST_F(CsvExportUtilTest, SystemEncodingConvertsToTheCodePageWithoutBom) {
             "\xC8\xEC\xFF\r\n"  // Имя
             "\xC4\xE0\r\n"      // Да
             "\xCD\xE5\xF2");    // Нет
+}
+
+TEST_F(CsvExportUtilTest, FileThatCannotBeWrittenIsAnError) {
+  ExportModel::TableExportData table{.model = model_, .columns = columns_};
+  EXPECT_FALSE(ExportToCsv(table, {}, temp_dir_.path() / "none" / "x.csv"));
 }
 
 // Backlog 947: Excel splits a CSV file on the system list separator, so the

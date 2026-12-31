@@ -43,6 +43,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -229,7 +230,8 @@ void WriteTimedDataCsvReport(TimedDataController& controller,
 
   auto export_data = controller.GetExportData();
   if (auto* table = std::get_if<ExportModel::TableExportData>(&export_data))
-    ExportToCsv(*table, CsvExportParams{}, path);
+    if (!ExportToCsv(*table, CsvExportParams{}, path))
+      std::cerr << "Cannot write the report " << path << std::endl;
 }
 
 TimedDataController* FindTimedDataView(ClientApplication& app) {

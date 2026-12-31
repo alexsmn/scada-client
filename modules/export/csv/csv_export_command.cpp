@@ -101,26 +101,20 @@ class CsvExportCommandRun
     if (IsViewGone())
       co_return;
 
-    // Ask the data whether it can expand before offering the choice. This is a
-    // best-effort question: the export itself runs later and is the thing that
-    // reports failures, so a view that cannot produce its data right now must
-    // not fail here — it would skip the error dialog the export path raises.
-    bool can_expand = false;
-    try {
-      auto export_data = export_model_.GetExportData();
-      if (auto* table =
-              std::get_if<ExportModel::TableExportData>(&export_data)) {
-        can_expand = table->can_expand();
-      }
-    } catch (const std::runtime_error&) {
-      // Do not offer what we could not confirm; the export reports the failure.
-    }
+    // Ask the data whether it can expand before offering the choice.
+    const auto export_data = export_model_.GetExportData();
+    const auto* table = std::get_if<ExportModel::TableExportData>(&export_data);
+    const bool can_expand = table && table->can_expand();
 
     auto params =
         co_await show_csv_export_dialog(dialog_service_, profile_, can_expand);
     if (IsViewGone())
       co_return;
-    co_await ExportAsync(params);
+    if (!Export(params)) {
+      co_await dialog_service_.RunMessageBox(
+          Translate("Export failed."), ExportTitle(), MessageBoxMode::Error);
+      co_return;
+    }
 
     auto open_prompt_result = co_await dialog_service_.RunMessageBox(
         Translate("Export completed. Open the file now?"), ExportTitle(),
@@ -134,25 +128,13 @@ class CsvExportCommandRun
   // Whether `export_model_` went away under a dialog.
   bool IsViewGone() const { return view_alive_ && view_alive_->canceled(); }
 
-  Awaitable<void> ExportAsync(const CsvExportParams& params) {
-    std::exception_ptr export_exception;
-    try {
-      auto export_data = export_model_.GetExportData();
-
-      std::visit([&](auto& data) { ::ExportToCsv(data, params, path_); },
-                 export_data);
-
-    } catch (const std::runtime_error&) {
-      export_exception = std::current_exception();
-    }
-
-    if (export_exception) {
-      co_await dialog_service_.RunMessageBox(
-          Translate("Export failed."), ExportTitle(), MessageBoxMode::Error);
-      std::rethrow_exception(export_exception);
-    }
-
-    co_return;
+  // Writes the file. The data is taken anew: it may have changed under the
+  // options dialog.
+  bool Export(const CsvExportParams& params) {
+    auto export_data = export_model_.GetExportData();
+    return std::visit(
+        [&](auto& data) { return ::ExportToCsv(data, params, path_); },
+        export_data);
   }
 
   std::filesystem::path path_;

@@ -26,15 +26,18 @@ struct CsvExportParams {
 
 // Writes `table` or `grid` to `path`. `system_encoding` is what
 // `params.unicode == false` means; tests replace it to exercise a code page
-// the host does not have.
-void ExportToCsv(ExportModel::TableExportData& table,
-                 const CsvExportParams& params,
-                 const std::filesystem::path& path,
-                 const CsvEncoding& system_encoding = SystemCsvEncoding());
-void ExportToCsv(ExportModel::GridExportData& grid,
-                 const CsvExportParams& params,
-                 const std::filesystem::path& path,
-                 const CsvEncoding& system_encoding = SystemCsvEncoding());
+// the host does not have. False when the file cannot be written; what it holds
+// then is not the whole export.
+[[nodiscard]] bool ExportToCsv(
+    ExportModel::TableExportData& table,
+    const CsvExportParams& params,
+    const std::filesystem::path& path,
+    const CsvEncoding& system_encoding = SystemCsvEncoding());
+[[nodiscard]] bool ExportToCsv(
+    ExportModel::GridExportData& grid,
+    const CsvExportParams& params,
+    const std::filesystem::path& path,
+    const CsvEncoding& system_encoding = SystemCsvEncoding());
 
 void ExportToExcel(ExportModel::TableExportData& table, ExcelSheetModel& sheet);
 void ExportToExcel(ExportModel::GridExportData& grid, ExcelSheetModel& sheet);

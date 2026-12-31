@@ -52,15 +52,11 @@ class TestExportModel : public ExportModel {
  public:
   ExportData GetExportData() override {
     ++get_export_data_calls;
-    if (throw_on_export)
-      throw std::runtime_error{"export failed"};
-
     return TableExportData{.model = table_model, .columns = columns};
   }
 
   TestTableModel table_model;
   std::vector<scada::aui::TableColumn> columns{{.id = 1, .title = u"Name"}};
-  bool throw_on_export = false;
   int get_export_data_calls = 0;
 };
 
@@ -131,9 +127,8 @@ TEST_F(CsvExportCommandTest, WritesCsvAndPromptsToOpen) {
             SystemCsvEncoding().bom + "Name\r\nvalue");
 }
 
-TEST_F(CsvExportCommandTest, ExportFailureShowsErrorDialogAndRejects) {
-  const auto export_file_path = temp_dir_.path() / "export.csv";
-  export_model_.throw_on_export = true;
+TEST_F(CsvExportCommandTest, FileThatCannotBeWrittenIsReported) {
+  const auto export_file_path = temp_dir_.path() / "no folder" / "export.csv";
 
   EXPECT_CALL(dialog_service_, SelectSaveFile(_))
       .WillOnce(ReturnAwaitable(export_file_path));
@@ -144,7 +139,8 @@ TEST_F(CsvExportCommandTest, ExportFailureShowsErrorDialogAndRejects) {
                     std::u16string_view{u"Export"}, MessageBoxMode::Error))
       .WillOnce(ReturnAwaitable(MessageBoxResult::Ok));
 
-  EXPECT_THROW(WaitAwaitable(executor_, Run()), std::runtime_error);
+  // The strict mock also fails on an offer to open the file.
+  WaitAwaitable(executor_, Run());
   EXPECT_FALSE(std::filesystem::exists(export_file_path));
 }
 

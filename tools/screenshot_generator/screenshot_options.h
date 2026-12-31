@@ -1,5 +1,6 @@
 #pragma once
 
+#include <expected>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -26,19 +27,22 @@ struct ScreenshotOptions {
 
 // Parses `args` (the command line without argv[0]) into an options struct.
 //
-// Throws `std::runtime_error` naming every option it does not recognise. That
+// The error names every option it does not recognise. That
 // is deliberate and is the whole point of the function: the parser accepted and
 // silently discarded unknown flags until 2026-08-29, so `--data=<copy>` — a
 // flag that did not exist — looked like it worked and rendered the tracked
 // fixture instead, and the run that was meant to prove something proved the
-// opposite (backlog 631). Throwing matches what `--out` already did when
-// missing, via program_options' own `required()`.
+// opposite (backlog 631). A missing `--out`
+// is an error too.
 //
 // `--gtest_*` is passed through untouched: this binary's `main` comes from
 // gtest, which parses those itself, and they arrive here because the args are
 // read from the process rather than from the argv gtest has already stripped.
-ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args);
+std::expected<ScreenshotOptions, std::string> ParseScreenshotOptions(
+    std::span<const std::string> args);
 
+// Reads the options of this process, once. Ends it, with the reason on stderr,
+// when they are wrong.
 void InitScreenshotOptions();
 const ScreenshotOptions& GetScreenshotOptions();
 bool ShouldCaptureScreenshot(std::string_view filename);

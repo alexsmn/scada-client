@@ -76,7 +76,7 @@ bool Convert(const scada::Variant& source,
 
 }  // namespace
 
-void ExportToCsv(ExportModel::TableExportData& table,
+bool ExportToCsv(ExportModel::TableExportData& table,
                  const CsvExportParams& params,
                  const std::filesystem::path& path,
                  const CsvEncoding& system_encoding) {
@@ -105,9 +105,13 @@ void ExportToCsv(ExportModel::TableExportData& table,
       writer.WriteCell(text);
     }
   }
+
+  // Closed here for the state: the last of the data is written now.
+  stream.close();
+  return stream.good();
 }
 
-void ExportToCsv(ExportModel::GridExportData& grid,
+bool ExportToCsv(ExportModel::GridExportData& grid,
                  const CsvExportParams& params,
                  const std::filesystem::path& path,
                  const CsvEncoding& system_encoding) {
@@ -134,6 +138,10 @@ void ExportToCsv(ExportModel::GridExportData& grid,
       writer.WriteCell(text);
     }
   }
+
+  // Closed here for the state: the last of the data is written now.
+  stream.close();
+  return stream.good();
 }
 
 void ExportToExcel(ExportModel::TableExportData& table,

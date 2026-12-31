@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <fstream>
-#include <stdexcept>
+#include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -94,7 +96,8 @@ std::unordered_set<std::string> ParseOnlyList(std::string_view raw) {
 
 }  // namespace
 
-ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
+std::expected<ScreenshotOptions, std::string> ParseScreenshotOptions(
+    std::span<const std::string> args) {
   namespace po = boost::program_options;
 
   std::string output_dir;
@@ -123,10 +126,16 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
   // also what silently swallowed a misspelt or non-existent flag, so the
   // leftovers are collected and rejected below rather than discarded.
   const std::vector<std::string> arg_copy(args.begin(), args.end());
-  auto parsed = po::command_line_parser(arg_copy)
-                    .options(desc)
-                    .allow_unregistered()
-                    .run();
+  po::parsed_options parsed{&desc};
+  // program_options reports what it cannot parse by throwing.
+  try {
+    parsed = po::command_line_parser(arg_copy)
+                 .options(desc)
+                 .allow_unregistered()
+                 .run();
+  } catch (const po::error& error) {
+    return std::unexpected{error.what()};
+  }
 
   std::vector<std::string> unknown;
   for (auto& token :
@@ -141,12 +150,16 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
       message += ' ';
       message += token;
     }
-    throw std::runtime_error(message);
+    return std::unexpected{std::move(message)};
   }
 
   po::variables_map vm;
-  po::store(std::move(parsed), vm);
-  po::notify(vm);
+  try {
+    po::store(std::move(parsed), vm);
+    po::notify(vm);
+  } catch (const po::error& error) {
+    return std::unexpected{error.what()};
+  }
 
   ScreenshotOptions options;
   options.output_dir = std::move(output_dir);
@@ -169,7 +182,7 @@ ScreenshotOptions ParseScreenshotOptions(std::span<const std::string> args) {
 
   if (vm.count("lang")) {
     if (language != "ru" && language != "en")
-      throw std::runtime_error("--lang must be ru or en, not " + language);
+      return std::unexpected{"--lang must be ru or en, not " + language};
     options.language = std::move(language);
   }
 
@@ -180,7 +193,14 @@ void InitScreenshotOptions() {
   if (g_options_initialized)
     return;
 
-  g_options = ParseScreenshotOptions(GetProcessArgs());
+  std::expected<ScreenshotOptions, std::string> options =
+      ParseScreenshotOptions(GetProcessArgs());
+  if (!options) {
+    std::cerr << options.error() << std::endl;
+    // Not exit(): the static destructors would run under a live QApplication.
+    std::_Exit(2);
+  }
+  g_options = *std::move(options);
   g_options_initialized = true;
 }
 
