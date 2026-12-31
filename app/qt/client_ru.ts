@@ -1175,6 +1175,10 @@
         <translation>Ручной ввод для этого объекта недоступен.</translation>
     </message>
     <message>
+        <source>Control is not available for this object.</source>
+        <translation>Управление для этого объекта недоступно.</translation>
+    </message>
+    <message>
         <source>This display cannot be opened: {}.</source>
         <translation>Эту мнемосхему нельзя открыть: {}.</translation>
     </message>

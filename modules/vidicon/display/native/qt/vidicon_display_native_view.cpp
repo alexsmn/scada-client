@@ -12,6 +12,7 @@
 #include "display_view/display_live_data.h"
 #include "display_view/display_runtime.h"
 #include "display_view/qt/display_widget.h"
+#include "events/acknowledge_permission.h"
 #include "filesystem/file_util.h"
 #include "node_service/node_util.h"
 #include "profile/window_definition.h"
@@ -35,6 +36,21 @@
 namespace {
 
 constexpr QLatin1StringView kVidiconDisplayExtension{".vds"};
+
+// Says that the window `command_id` opens is not to be had for an object.
+std::u16string UnavailableText(unsigned command_id) {
+  return command_id == ID_WRITE
+             ? Translate("Control is not available for this object.")
+             : Translate("Manual input is not available for this object.");
+}
+
+// The object whose alarms `data_source` stands for: an alarm tag is asked for
+// the object it watches, as DisplayLiveData asks.
+std::shared_ptr<TimedData> AlarmData(TimedDataService& timed_data_service,
+                                     const std::string& data_source) {
+  return timed_data_service.GetFormulaTimedData(
+      DisplayAlarmTagObject(data_source).value_or(data_source), {});
+}
 
 // The objects `widget`'s display shows, published as its contents: every
 // data source that names a node. A VDS shape's name is its binding, but a
@@ -218,8 +234,14 @@ void VidiconDisplayNativeView::ShowMenu(
     const std::vector<DisplayAction>& actions) {
   // The menu runs until it closes, and an item of it, or work done meanwhile,
   // may close this view.
+  std::vector<DisplayAction> items = actions;
+  for (DisplayAction& item : items) {
+    if (!IsActionAvailable(item))
+      item.disabled = true;
+  }
   VidiconDisplayMenuModel menu{
-      actions, [this, alive = cancelation_.ref()](const DisplayAction& action) {
+      std::move(items),
+      [this, alive = cancelation_.ref()](const DisplayAction& action) {
         if (!alive.canceled())
           RunAction(action);
       }};
@@ -232,7 +254,13 @@ void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
     return;
   switch (action.kind) {
     case DisplayActionKind::kManualInput:
-      OpenManualInput(action.target);
+      OpenObjectWindow(action.target, ID_WRITE_MANUAL);
+      return;
+    case DisplayActionKind::kControl:
+      OpenObjectWindow(action.target, ID_WRITE);
+      return;
+    case DisplayActionKind::kAcknowledge:
+      Acknowledge(action.target);
       return;
     case DisplayActionKind::kOpenDisplay:
       OpenLinkedDisplay(action.target);
@@ -240,7 +268,42 @@ void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
   }
 }
 
-void VidiconDisplayNativeView::OpenManualInput(const std::string& data_source) {
+bool VidiconDisplayNativeView::IsActionAvailable(
+    const DisplayAction& action) const {
+  switch (action.kind) {
+    case DisplayActionKind::kManualInput:
+    case DisplayActionKind::kControl: {
+      const std::shared_ptr<TimedData> data =
+          timed_data_service_.GetFormulaTimedData(action.target, {});
+      return data && !data->IsError();
+    }
+    case DisplayActionKind::kAcknowledge: {
+      const std::shared_ptr<TimedData> data =
+          AlarmData(timed_data_service_, action.target);
+      return data && data->IsAlerting() &&
+             CanAcknowledgeEvents(session_service_);
+    }
+    case DisplayActionKind::kOpenDisplay:
+      return true;
+  }
+  return false;
+}
+
+void VidiconDisplayNativeView::Acknowledge(const std::string& data_source) {
+  const std::shared_ptr<TimedData> data =
+      AlarmData(timed_data_service_, data_source);
+  if (!data || !data->IsAlerting())
+    return;
+  // Not sent for the server to refuse (backlog 1070).
+  if (!CanAcknowledgeEvents(session_service_)) {
+    ShowError(AcknowledgeNotPermittedReason());
+    return;
+  }
+  data->Acknowledge();
+}
+
+void VidiconDisplayNativeView::OpenObjectWindow(const std::string& data_source,
+                                                unsigned command_id) {
   // The shell acts on the active view. A press moves the keyboard focus here,
   // which activates the view, but not when the focus was here already.
   controller_delegate_.Focus();
@@ -255,10 +318,9 @@ void VidiconDisplayNativeView::OpenManualInput(const std::string& data_source) {
         timed_data_service_.GetFormulaTimedData(data_source, {});
     if (data && !data->IsError()) {
       // A formula over several objects never becomes one.
-      ShowError(
-          data->GetOperands().empty()
-              ? Translate("The object is still loading. Try again.")
-              : Translate("Manual input is not available for this object."));
+      ShowError(data->GetOperands().empty()
+                    ? Translate("The object is still loading. Try again.")
+                    : UnavailableText(command_id));
       return;
     }
     // A translated format, so Translate() wraps the format string and
@@ -268,36 +330,45 @@ void VidiconDisplayNativeView::OpenManualInput(const std::string& data_source) {
     return;
   }
   CoSpawn(executor_, cancelation_,
-          [this, node = selection_.node(), picked = picked_,
-           request = ++manual_input_request_] {
-            return OpenManualInputOf(node, picked, request);
+          [this, node = selection_.node(), picked = picked_, command_id,
+           request = ++window_request_] {
+            return OpenWindowOf(node, picked, command_id, request);
           });
 }
 
-Awaitable<void> VidiconDisplayNativeView::OpenManualInputOf(
+Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
     NodeRef node,
     std::vector<scada::NodeId> picked,
+    unsigned command_id,
     int request) {
   const CancelationRef alive = cancelation_.ref();
-  if (node && !node.fetched())
-    node = co_await node.Fetch(NodeFetchStatus::NodeOnly);
+  // Whether an object has an output to command is one of its properties, and
+  // those are its children.
+  const bool with_children = command_id == ID_WRITE;
+  if (node &&
+      (!node.fetched() || (with_children && !node.children_fetched()))) {
+    node = co_await node.Fetch(with_children ? NodeFetchStatus::NodeAndChildren
+                                             : NodeFetchStatus::NodeOnly);
+  }
   if (node)
     co_await FetchTypeHierarchy(node);
   // By now the window may be closed or left, another object picked in it, or
   // the same asked for again. The command acts on the active view's selection,
   // which must be the object asked for.
-  if (alive.canceled() || request != manual_input_request_ ||
-      picked_ != picked || !controller_delegate_.IsActiveView()) {
+  if (alive.canceled() || request != window_request_ || picked_ != picked ||
+      !controller_delegate_.IsActiveView()) {
     co_return;
   }
   // The shell's own command, with the rights and the object type it asks for.
-  CommandHandler* handler =
-      controller_delegate_.ResolveViewCommand(ID_WRITE_MANUAL);
-  if (!handler || !handler->IsCommandEnabled(ID_WRITE_MANUAL)) {
-    ShowError(Translate("Manual input is not available for this object."));
+  CommandHandler* handler = controller_delegate_.ResolveViewCommand(command_id);
+  if (!handler || !handler->IsCommandEnabled(command_id)) {
+    std::u16string reason = handler
+                                ? handler->GetCommandDisabledReason(command_id)
+                                : std::u16string{};
+    ShowError(reason.empty() ? UnavailableText(command_id) : std::move(reason));
     co_return;
   }
-  handler->ExecuteCommand(ID_WRITE_MANUAL);
+  handler->ExecuteCommand(command_id);
 }
 
 void VidiconDisplayNativeView::OpenLinkedDisplay(const std::string& file) {

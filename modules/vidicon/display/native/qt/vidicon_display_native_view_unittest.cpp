@@ -24,16 +24,21 @@ using testing::HasSubstr;
 using testing::NiceMock;
 using testing::Return;
 
-// The shell's manual input command, as this view resolves it.
-class FakeManualInputCommand final : public CommandHandler {
+// The shell's command that opens a window, as this view resolves it.
+class FakeWindowCommand final : public CommandHandler {
  public:
   bool IsCommandEnabled(unsigned command_id) const override { return enabled; }
   void ExecuteCommand(unsigned command_id) override {
-    EXPECT_EQ(command_id, static_cast<unsigned>(ID_WRITE_MANUAL));
+    EXPECT_EQ(command_id, expected_id);
     ++count;
   }
+  std::u16string GetCommandDisabledReason(unsigned command_id) const override {
+    return enabled ? std::u16string{} : reason;
+  }
 
+  unsigned expected_id = ID_WRITE_MANUAL;
   bool enabled = true;
+  std::u16string reason;
   int count = 0;
 };
 
@@ -57,9 +62,10 @@ class VidiconDisplayNativeViewTest : public testing::Test {
         .WillByDefault(
             Return(NodeRef{scada::NodeId{42, 1}, &env_.node_service_}));
     ON_CALL(env_.dialog_service_, RunMessageBox(_, _, _))
-        .WillByDefault([this](std::u16string_view, std::u16string_view,
+        .WillByDefault([this](std::u16string_view message, std::u16string_view,
                               MessageBoxMode) -> Awaitable<MessageBoxResult> {
           ++errors_;
+          error_ = message;
           co_return MessageBoxResult::Ok;
         });
   }
@@ -72,6 +78,34 @@ class VidiconDisplayNativeViewTest : public testing::Test {
             .target = std::move(data_source)};
   }
 
+  static DisplayAction Control(std::string data_source) {
+    return {.kind = DisplayActionKind::kControl,
+            .target = std::move(data_source)};
+  }
+  static DisplayAction Acknowledge(std::string data_source) {
+    return {.kind = DisplayActionKind::kAcknowledge,
+            .target = std::move(data_source)};
+  }
+  // Whether the account may call methods, and so acknowledge.
+  void SetMayCall(bool may_call) {
+    ON_CALL(env_.session_service_, GetAccessRights())
+        .WillByDefault(Return(
+            may_call ? 1u << static_cast<unsigned>(scada::AccessRight::kControl)
+                     : 0u));
+  }
+  // The items of the menu `actions` make, by whether they can be chosen.
+  std::vector<bool> EnabledItems(const std::vector<DisplayAction>& actions) {
+    std::vector<bool> enabled;
+    EXPECT_CALL(env_.controller_delegate_, ShowPopupMenu(_, _, true))
+        .WillOnce([&enabled](scada::aui::MenuModel* menu,
+                             const scada::aui::Point&, bool) {
+          for (int i = 0; i < menu->GetItemCount(); ++i)
+            enabled.push_back(menu->IsEnabledAt(i));
+        });
+    view_.ShowMenu({}, actions);
+    return enabled;
+  }
+
   AppEnvironment app_env_;
   ControllerEnvironment env_;
   std::shared_ptr<NiceMock<MockTimedData>> bound_ =
@@ -81,6 +115,7 @@ class VidiconDisplayNativeViewTest : public testing::Test {
   std::vector<std::string> opened_;
   std::string opened_type_;
   int errors_ = 0;
+  std::u16string error_;
 
   VidiconDisplayNativeView view_{VidiconDisplayNativeViewContext{
       .executor_ = env_.executor_,
@@ -115,7 +150,7 @@ TEST_F(VidiconDisplayNativeViewTest, ALinkLeadsToDisplaysOfTheProjectOnly) {
 }
 
 TEST_F(VidiconDisplayNativeViewTest, ManualInputIsTheShellsOwnCommand) {
-  FakeManualInputCommand command;
+  FakeWindowCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
 
@@ -143,7 +178,7 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputIsTheShellsOwnCommand) {
 
 // The shell cannot tell what an object allows before the object is loaded.
 TEST_F(VidiconDisplayNativeViewTest, ManualInputWaitsForTheObject) {
-  FakeManualInputCommand command;
+  FakeWindowCommand command;
   command.enabled = false;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
@@ -165,7 +200,7 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputWaitsForTheObject) {
 // tab the operator went to meanwhile is not the object asked for.
 TEST_F(VidiconDisplayNativeViewTest,
        ManualInputIsNotGivenToAnotherViewsObject) {
-  FakeManualInputCommand command;
+  FakeWindowCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
 
@@ -180,7 +215,7 @@ TEST_F(VidiconDisplayNativeViewTest,
 
 // Another pane may be the active one while this view has the keyboard focus.
 TEST_F(VidiconDisplayNativeViewTest, ManualInputMakesTheViewActive) {
-  FakeManualInputCommand command;
+  FakeWindowCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
   bool active = false;
@@ -197,7 +232,7 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputMakesTheViewActive) {
 }
 
 TEST_F(VidiconDisplayNativeViewTest, ManualInputAskedForTwiceOpensOnce) {
-  FakeManualInputCommand command;
+  FakeWindowCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
       .WillRepeatedly(Return(&command));
 
@@ -217,6 +252,82 @@ TEST_F(VidiconDisplayNativeViewTest, ManualInputNeedsTheRightToControl) {
   Drain(env_.executor_);
 
   EXPECT_EQ(errors_, 1);
+}
+
+// Nothing is written from the display, a write of the drawing's own included:
+// the shell opens its window, with the rights and checks of that.
+TEST_F(VidiconDisplayNativeViewTest, ControlIsTheShellsOwnCommand) {
+  FakeWindowCommand command;
+  command.expected_id = ID_WRITE;
+  EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE))
+      .WillRepeatedly(Return(&command));
+  // Whether it has an output to command is a property, one of its children.
+  EXPECT_CALL(env_.node_service_,
+              Fetch(scada::NodeId(42, 1), NodeFetchStatus::NodeAndChildren))
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly(
+          [](const scada::NodeId&, const NodeFetchStatus&) -> Awaitable<void> {
+            co_return;
+          });
+
+  view_.RunAction(Control("{Breaker.1}"));
+  Drain(env_.executor_);
+  EXPECT_EQ(command.count, 1);
+  EXPECT_EQ(errors_, 0);
+
+  command.enabled = false;
+  command.reason = u"No output";
+  view_.RunAction(Control("{Breaker.1}"));
+  Drain(env_.executor_);
+  EXPECT_EQ(command.count, 1);
+  EXPECT_EQ(error_, u"No output");
+
+  // Without the Control right there is no command.
+  EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE))
+      .WillRepeatedly(Return(nullptr));
+  view_.RunAction(Control("{Breaker.1}"));
+  Drain(env_.executor_);
+  EXPECT_EQ(errors_, 2);
+}
+
+TEST_F(VidiconDisplayNativeViewTest, AnAlarmTagsObjectIsAcknowledged) {
+  SetMayCall(true);
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(true));
+  EXPECT_CALL(*bound_, Acknowledge()).Times(2);
+
+  view_.RunAction(Acknowledge("{AE:Breaker.1}"));
+  view_.RunAction(Acknowledge("{Breaker.1}"));
+
+  // Nothing is waiting there.
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(false));
+  view_.RunAction(Acknowledge("{AE:Breaker.1}"));
+  Drain(env_.executor_);
+  EXPECT_EQ(errors_, 0);
+}
+
+TEST_F(VidiconDisplayNativeViewTest, AcknowledgingNeedsTheRight) {
+  SetMayCall(false);
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(true));
+  EXPECT_CALL(*bound_, Acknowledge()).Times(0);
+
+  view_.RunAction(Acknowledge("{AE:Breaker.1}"));
+  Drain(env_.executor_);
+
+  EXPECT_EQ(errors_, 1);
+  EXPECT_THAT(EnabledItems({Acknowledge("{AE:Breaker.1}")}),
+              testing::ElementsAre(false));
+}
+
+TEST_F(VidiconDisplayNativeViewTest, AnItemWithNothingToActOnIsDisabled) {
+  SetMayCall(true);
+  EXPECT_THAT(EnabledItems({Control("{Breaker.1}"), ManualInput("{Breaker.1}"),
+                            Acknowledge("{AE:Breaker.1}"), Control("{Gone}"),
+                            ManualInput("{Gone}"), Acknowledge("{AE:Gone}")}),
+              testing::ElementsAre(true, true, false, false, false, false));
+
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(true));
+  EXPECT_THAT(EnabledItems({Acknowledge("{AE:Breaker.1}")}),
+              testing::ElementsAre(true));
 }
 
 TEST_F(VidiconDisplayNativeViewTest, TheMenuShowsWhatTheDisplayOffers) {

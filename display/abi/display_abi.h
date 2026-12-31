@@ -224,7 +224,14 @@ typedef enum ScadaDisplayActionKind {
   // Open the display whose file `target` names, relative to this one. The
   // path is as the schematic has it, so with either separator, and is outside
   // data: it may lead anywhere, and the host decides what it opens.
-  SCADA_DISPLAY_ACTION_OPEN_DISPLAY = 2
+  SCADA_DISPLAY_ACTION_OPEN_DISPLAY = 2,
+  // Open the control window of the data source `target`. Also what stands for a
+  // write the schematic would make at once: the host never writes by itself.
+  SCADA_DISPLAY_ACTION_CONTROL = 3,
+  // Acknowledge the alarms of the object of the data source `target`, by the
+  // host's own acknowledgement. It is most often an alarm tag (`{AE:Phase.A}`),
+  // which stands for the object it watches.
+  SCADA_DISPLAY_ACTION_ACKNOWLEDGE = 4
 } ScadaDisplayActionKind;
 
 // Bits of ScadaDisplayAction::flags.

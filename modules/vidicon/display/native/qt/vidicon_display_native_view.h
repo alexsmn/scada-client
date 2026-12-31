@@ -90,20 +90,30 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   NodeIdSet GetContainedItems() const override { return objects_; }
 
  private:
-  // Selects the object `data_source` names and opens the client's own manual
-  // input window for it, or says why it cannot.
-  void OpenManualInput(const std::string& data_source);
+  // Selects the object `data_source` names and gives it the shell's own
+  // `command_id`, ID_WRITE or ID_WRITE_MANUAL, which opens a window; or says
+  // why it cannot.
+  void OpenObjectWindow(const std::string& data_source, unsigned command_id);
 
   // The rest of it, once `node`, the selected object, and its types are loaded:
   // the shell cannot tell before what the object allows.
   // `picked` and `request` are what was picked and the number of the request
   // as it was made.
-  Awaitable<void> OpenManualInputOf(NodeRef node,
-                                    std::vector<scada::NodeId> picked,
-                                    int request);
+  Awaitable<void> OpenWindowOf(NodeRef node,
+                               std::vector<scada::NodeId> picked,
+                               unsigned command_id,
+                               int request);
 
-  // How many times manual input was asked for: only the last is answered.
-  int manual_input_request_ = 0;
+  // How many times a window was asked for: only the last is answered.
+  int window_request_ = 0;
+
+  // Acknowledges the alarms of the object `data_source` names, or says that
+  // this account may not. Does nothing when it has none.
+  void Acknowledge(const std::string& data_source);
+
+  // Whether there is anything `action` can be done to: a tag that was not
+  // found has no window, and an object without an alarm nothing to acknowledge.
+  bool IsActionAvailable(const DisplayAction& action) const;
 
   // Opens the display `file` names, relative to this one. Says so when it is no
   // Vidicon display or lies outside the public directory.

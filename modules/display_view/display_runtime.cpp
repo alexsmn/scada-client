@@ -87,6 +87,10 @@ std::optional<DisplayActionKind> ToActionKind(int32_t kind) {
   switch (kind) {
     case SCADA_DISPLAY_ACTION_MANUAL_INPUT:
       return DisplayActionKind::kManualInput;
+    case SCADA_DISPLAY_ACTION_CONTROL:
+      return DisplayActionKind::kControl;
+    case SCADA_DISPLAY_ACTION_ACKNOWLEDGE:
+      return DisplayActionKind::kAcknowledge;
     case SCADA_DISPLAY_ACTION_OPEN_DISPLAY:
       return DisplayActionKind::kOpenDisplay;
     default:

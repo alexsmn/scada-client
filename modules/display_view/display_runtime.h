@@ -53,7 +53,12 @@ struct DisplayShapeHit {
 enum class DisplayTrigger { kMenu, kClick, kDoubleClick };
 
 // What a display may ask the client to do. See ScadaDisplayActionKind.
-enum class DisplayActionKind { kManualInput, kOpenDisplay };
+enum class DisplayActionKind {
+  kManualInput,
+  kControl,
+  kAcknowledge,
+  kOpenDisplay,
+};
 
 // Something a Vidicon display offers to do where it was clicked. The runtime
 // only names it; the client opens the window under its own checks and rights.
@@ -61,7 +66,7 @@ struct DisplayAction {
   DisplayActionKind kind = DisplayActionKind::kManualInput;
   // The menu item's text; empty for a click.
   std::string caption;
-  // The data source to enter a value for, or the file to open, relative to the
+  // The data source to act on, or the file to open, relative to the
   // display and with either separator. Outside data: check where it leads.
   std::string target;
   bool separator_before = false;

@@ -7,6 +7,8 @@ client_module_link_libraries(client_vidicon_display_native PUBLIC
 
 client_module_link_libraries(client_vidicon_display_native PRIVATE
   client_display_frame
+  # Whether the account may acknowledge an alarm.
+  client_events
   client_filesystem
   # DisplaySelectionRegistry: where the view publishes the selected element
   # for the status strip (ADR 0012 phase 5).
