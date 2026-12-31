@@ -49,8 +49,7 @@ Awaitable<std::map<std::u16string, scada::NodeId>> ReadUserNodeIds(
 Awaitable<std::optional<std::vector<UserGridRow>>> BuildUsersGrid(
     AnyExecutor executor,
     NodeService& node_service,
-    scada::AttributeService& attribute_service,
-    std::function<bool()> is_wanted) {
+    scada::AttributeService& attribute_service) {
   NodeRef users_property = node_service.GetNode(kUsersProperty);
   if (!users_property) {
     co_return std::nullopt;
@@ -68,11 +67,8 @@ Awaitable<std::optional<std::vector<UserGridRow>>> BuildUsersGrid(
 
   // Role membership is the shared authorization source; the Roles view reads
   // the same list (role_membership.h).
-  auto roles_read = co_await ReadRoleMemberships(
-      executor, node_service, attribute_service, is_wanted);
-  // The services may be gone with the view.
-  if (is_wanted && !is_wanted())
-    co_return std::nullopt;
+  auto roles_read =
+      co_await ReadRoleMemberships(executor, node_service, attribute_service);
   std::optional<std::map<std::u16string, std::vector<AccountRole>>>
       memberships;
   if (roles_read) {

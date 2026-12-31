@@ -6,7 +6,6 @@
 #include "scada/node_id.h"
 #include "user_access/role_membership.h"
 
-#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -62,12 +61,10 @@ struct UserGridRow {
 // grid and a broken one must not look alike. An admin-less session gets
 // `Bad_UserAccessDenied` from the server (Part 18 §5.2.1), which lands here as
 // nullopt.
-// `is_wanted` as for ReadRoleMemberships.
 Awaitable<std::optional<std::vector<UserGridRow>>> BuildUsersGrid(
     AnyExecutor executor,
     NodeService& node_service,
-    scada::AttributeService& attribute_service,
-    std::function<bool()> is_wanted = {});
+    scada::AttributeService& attribute_service);
 
 // The label for an account's Status cell, as an English literal for
 // Translate(): a disabled account may not authenticate.

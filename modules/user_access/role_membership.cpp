@@ -101,18 +101,24 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
     co_return status;
   }
 
-  // A property that failed is not found by its declaration, so they are gone
-  // through as they are.
+  scada::Status failure = scada::StatusCode::Good;
   for (const NodeRef& property : rule.targets(scada::id::HasProperty)) {
     if (scada::Status status = co_await FetchNodeStatus(property);
         !status && !IsGone(status)) {
-      co_return status;
+      failure = status;
     }
   }
+  const NodeRef type_node =
+      rule[scada::security::id::IdentityMappingRuleType_CriteriaType];
+  const NodeRef criteria_node =
+      rule[scada::security::id::IdentityMappingRuleType_Criteria];
+  // A property that failed is not found by its declaration, so it may be one
+  // of the two unless both are here.
+  if (!failure && (!type_node || !criteria_node))
+    co_return failure;
 
   scada::Int32 criteria_type = 0;
-  if (NodeRef type_node =
-          rule[scada::security::id::IdentityMappingRuleType_CriteriaType]) {
+  if (type_node) {
     if (!type_node.value().get(criteria_type)) {
       co_return std::nullopt;
     }
@@ -122,8 +128,7 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
     co_return std::nullopt;
   }
 
-  if (NodeRef criteria_node =
-          rule[scada::security::id::IdentityMappingRuleType_Criteria]) {
+  if (criteria_node) {
     scada::String criteria;
     if (criteria_node.value().get(criteria) && !criteria.empty()) {
       co_return UtfConvert<char16_t>(criteria);

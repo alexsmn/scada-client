@@ -161,6 +161,26 @@ TEST_F(RoleMembershipTest, WhatCouldNotBeReadIsUnknownNotEmpty) {
   EXPECT_TRUE((*roles)[0].members.empty());
 }
 
+// The two properties that say who it names are read.
+TEST_F(RoleMembershipTest, AnotherPropertyThatCannotBeReadChangesNothing) {
+  AddRoleSet();
+  const scada::NodeId op =
+      scada::WellKnownRoleId(scada::WellKnownRole::kOperator);
+  AddRole(op, u"Operator");
+  AddRule(op, 1, "ivanov");
+  const scada::NodeId other{900, 31};
+  node_service_.Add(
+      scada::NodeState{.node_id = other,
+                       .node_class = scada::NodeClass::Variable,
+                       .parent_id = scada::NodeId{1, 31},
+                       .reference_type_id = scada::id::HasProperty});
+  node_service_.SetStatus(other, scada::StatusCode::Bad_UserAccessDenied);
+
+  const auto roles = Read();
+  ASSERT_TRUE(roles.has_value());
+  EXPECT_EQ((*roles)[0].members, (std::vector<std::u16string>{u"ivanov"}));
+}
+
 // A Role nobody holds is a real state — an empty Role is how one starts.
 TEST_F(RoleMembershipTest, ARoleWithNoRulesHasNoMembers) {
   AddRoleSet();

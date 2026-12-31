@@ -23,11 +23,13 @@
 #include "aui/severity_colors.h"
 #include "base/awaitable.h"
 #include "model/security_node_ids.h"
+#include "node_service/node_awaitable.h"
 #include "user_access/qt/users_grid_panel.h"
 #include "user_access/users_grid.h"
 
 #include <QPointer>
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 #endif
@@ -50,6 +52,8 @@ GetSortCommands() {
 struct UsersReloadState {
   bool running = false;
   bool again = false;
+  // How many times the rows were asked for again since they were last whole.
+  int retries = 0;
 };
 
 // Re-reads the Users view's rows into `panel`. Holds nothing of the
@@ -77,11 +81,11 @@ void ReloadUsers(AnyExecutor executor,
   CoSpawn(executor,
           [executor, &node_service, &attribute_service, &session_service, state,
            panel]() -> Awaitable<void> {
+            bool is_whole = false;
             do {
               state->again = false;
               auto rows = co_await BuildUsersGrid(executor, node_service,
-                                                  attribute_service,
-                                                  [panel] { return !!panel; });
+                                                  attribute_service);
               if (!panel) {
                 break;
               }
@@ -96,8 +100,31 @@ void ReloadUsers(AnyExecutor executor,
               } else {
                 panel->ShowUnavailable();
               }
+              is_whole = rows &&
+                         std::ranges::all_of(*rows, [](const UserGridRow& row) {
+                           return row.roles.has_value();
+                         });
             } while (state->again);
             state->running = false;
+
+            // What failed may pass, and nothing else reads the view again. A
+            // server that has no such list answers the same each time.
+            constexpr int kMaxRetries = 2;
+            if (is_whole) {
+              state->retries = 0;
+            } else if (panel && state->retries < kMaxRetries) {
+              ++state->retries;
+              PostDelayedTask(executor, kNodeRereadPause,
+                              [executor, &node_service, &attribute_service,
+                               &session_service, state, panel] {
+                                // The services may be gone with the panel.
+                                if (panel) {
+                                  ReloadUsers(executor, node_service,
+                                              attribute_service,
+                                              session_service, state, panel);
+                                }
+                              });
+            }
           });
 }
 #endif
