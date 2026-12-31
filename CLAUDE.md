@@ -59,8 +59,8 @@ truth per image: [`screenshots/image_manifest.json`](screenshots/image_manifest.
   included) is committed. It is legitimately mixed-platform: **a changed image
   whose `captured.platform` also changed is churn; same platform means a UI
   change.** Publish in two steps (the second from the superproject root),
-  **always passing `SCADA_SCREENSHOT_GENERATOR`** so a stale PNG is refused,
-  then review `git diff` on the manual's `img/`. Only reviewed images join
+  which builds `SCADA_SCREENSHOT_GENERATOR`, renders and refuses a PNG that
+  comes out different, then review `git diff` on the manual's `img/`. Only reviewed images join
   `current_generator_owned_subset`.
 
   ```bash

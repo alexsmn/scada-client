@@ -143,10 +143,9 @@ Rules of the pipeline:
   the superproject root. The first regenerates the gallery; the second copies
   only the manifest's `current_generator_owned_subset` into scada-docs `img/`.
   The `update-screenshots-dev` workflow preset that used to do both is gone.
-  **Pass `SCADA_SCREENSHOT_GENERATOR`** — it is what enforces the order the
-  deleted target used to: the publish refuses when a PNG is older than the
-  generator that should have produced it. Without it the publish only warns,
-  and a publish on its own silently republishes the previous render. Review
+  The second builds `SCADA_SCREENSHOT_GENERATOR` and renders again, and refuses
+  the whole set when one PNG comes out different, so a publish on its own cannot
+  republish the previous render. Review
   with `git diff` on the manual's `img/`. An image graduates
   into that subset only after its rendering is reviewed against the page
   that embeds it. **The gallery is TWO passes, one per appearance** — the
@@ -163,8 +162,7 @@ Rules of the pipeline:
   keeps its own `captured` digest, so provenance stays self-consistent while
   the image documents a UI that has changed. Since 2026-09-26
   `python3 tools/screenshot_generator/capture_provenance.py --check-pairs`
-  reports it: a capture whose sibling changed after it was last rendered, with
-  render-path sources moving in between, or a themed capture with no sibling at
+  reports it: a pair that no one source is recorded to have rendered, or a themed capture with no sibling at
   all. `regenerate_client_screenshots` runs it after stamping, report-only,
   since that target renders one appearance. It reads
   `captured.last_rendered`, which `--stamp` now writes on every row a pass
