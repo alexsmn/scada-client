@@ -44,10 +44,14 @@ AccountRolesDialog::AccountRolesDialog(
   }
   layout->addWidget(list_);
 
-  // A change takes effect at the account's next sign-in, because rights are
-  // granted to a session when it is activated (OPC UA Part 18 §4.4.1); saying
-  // so stops an administrator from expecting an open session to change.
-  auto* note = new QLabel{Tr("The change takes effect at the next sign-in.")};
+  // An added role waits for the next sign-in, because rights are granted to a
+  // session when it is activated (OPC UA Part 18 §4.4.1). A removed one does
+  // not: the server closes the user's open sessions
+  // (GrantedRoleRegistry::SubscribeAccountRevoked). The web client says the
+  // same (`roles.takesEffect`).
+  auto* note = new QLabel{
+      Tr("An added role takes effect at the next sign-in. When a role is "
+         "removed, the Server closes the user's open sessions at once.")};
   note->setWordWrap(true);
   layout->addWidget(note);
 

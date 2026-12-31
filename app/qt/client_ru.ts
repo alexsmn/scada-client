@@ -1921,8 +1921,8 @@
         <translation>Роли пользователя %1. Права при входе определяются только ролями.</translation>
     </message>
     <message>
-        <source>The change takes effect at the next sign-in.</source>
-        <translation>Изменение вступит в силу при следующем входе.</translation>
+        <source>An added role takes effect at the next sign-in. When a role is removed, the Server closes the user&apos;s open sessions at once.</source>
+        <translation>Добавленная роль действует со следующего входа. Если роль снята, Сервер сразу закрывает открытые сеансы пользователя.</translation>
     </message>
     <message>
         <source>Enable</source>
