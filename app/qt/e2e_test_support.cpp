@@ -231,7 +231,8 @@ void WriteTimedDataCsvReport(TimedDataController& controller,
   auto export_data = controller.GetExportData();
   if (auto* table = std::get_if<ExportModel::TableExportData>(&export_data))
     if (!ExportToCsv(*table, CsvExportParams{}, path))
-      std::cerr << "Cannot write the report " << path << std::endl;
+      std::cerr << "Cannot write the report "
+                << UtfConvert<char>(path.u16string()) << std::endl;
 }
 
 TimedDataController* FindTimedDataView(ClientApplication& app) {

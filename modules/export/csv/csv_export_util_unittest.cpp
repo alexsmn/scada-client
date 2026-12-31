@@ -1,11 +1,18 @@
 #include "export/csv/csv_export_util.h"
 
+#include "aui/models/grid_model.h"
+#include "aui/models/header_model.h"
 #include "aui/models/table_model.h"
 #include "base/utf_convert.h"
 #include "common/test/scoped_temp_dir.h"
 
 #include <fstream>
 #include <gmock/gmock.h>
+
+#if !defined(_WIN32)
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 using namespace testing;
 
@@ -37,6 +44,37 @@ std::string EncodeFakeCp1251(std::u16string_view utf16) {
   }
   return result;
 }
+
+class OneCellGridModel : public scada::aui::GridModel {
+ public:
+  void GetCell(scada::aui::GridCell& cell) override { cell.text = u"5"; }
+};
+
+#if !defined(_WIN32)
+// Lets this process write no byte to a file, as a full disk would, although it
+// can still create one.
+class ScopedFullDisk {
+ public:
+  ScopedFullDisk() : handler_{std::signal(SIGXFSZ, SIG_IGN)} {
+    ::getrlimit(RLIMIT_FSIZE, &limit_);
+    rlimit none = limit_;
+    none.rlim_cur = 0;
+    ::setrlimit(RLIMIT_FSIZE, &none);
+  }
+
+  ~ScopedFullDisk() {
+    ::setrlimit(RLIMIT_FSIZE, &limit_);
+    std::signal(SIGXFSZ, handler_);
+  }
+
+  ScopedFullDisk(const ScopedFullDisk&) = delete;
+  ScopedFullDisk& operator=(const ScopedFullDisk&) = delete;
+
+ private:
+  rlimit limit_{};
+  void (*handler_)(int);
+};
+#endif
 
 class CsvExportUtilTest : public Test {
  protected:
@@ -80,6 +118,31 @@ TEST_F(CsvExportUtilTest, FileThatCannotBeWrittenIsAnError) {
   ExportModel::TableExportData table{.model = model_, .columns = columns_};
   EXPECT_FALSE(ExportToCsv(table, {}, temp_dir_.path() / "none" / "x.csv"));
 }
+
+TEST_F(CsvExportUtilTest, GridIsWrittenOrReported) {
+  OneCellGridModel model;
+  const scada::aui::TableColumn title{.id = 1, .title = u"A"};
+  scada::aui::ColumnHeaderModel rows;
+  rows.SetColumns(1, &title);
+  scada::aui::ColumnHeaderModel columns;
+  columns.SetColumns(1, &title);
+  ExportModel::GridExportData grid{.row_title_column = title,
+                                   .model = model,
+                                   .rows = rows,
+                                   .columns = columns};
+
+  EXPECT_TRUE(ExportToCsv(grid, {}, path_));
+  EXPECT_FALSE(ExportToCsv(grid, {}, temp_dir_.path() / "none" / "x.csv"));
+}
+
+#if !defined(_WIN32)
+// The file is smaller than the stream's buffer, so the only write is the last.
+TEST_F(CsvExportUtilTest, FullDiskIsAnError) {
+  ExportModel::TableExportData table{.model = model_, .columns = columns_};
+  const ScopedFullDisk full_disk;
+  EXPECT_FALSE(ExportToCsv(table, {}, path_));
+}
+#endif
 
 // Backlog 947: Excel splits a CSV file on the system list separator, so the
 // fixed `,` default produced one-column files under Russian settings.

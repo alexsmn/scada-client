@@ -197,7 +197,8 @@ void InitScreenshotOptions() {
       ParseScreenshotOptions(GetProcessArgs());
   if (!options) {
     std::cerr << options.error() << std::endl;
-    // Not exit(): the static destructors would run under a live QApplication.
+    // Not exit(): this may be under a test and a live QApplication, whose
+    // teardown has nothing to add to the message.
     std::_Exit(2);
   }
   g_options = *std::move(options);
