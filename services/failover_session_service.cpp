@@ -7,6 +7,7 @@
 #include <boost/asio/this_coro.hpp>
 
 #include <algorithm>
+#include <exception>
 #include <utility>
 
 namespace {
@@ -172,19 +173,23 @@ Awaitable<void> FailoverSessionService::Disconnect() {
 
 struct FailoverSessionService::ProbeRound {
   ProbeRound(AnyExecutor executor, std::size_t server_count)
-      : answered{executor},
-        all_ended{executor},
+      : executor{executor},
+        next_end{executor},
         ended(server_count),
-        levels(server_count, scada::StatusCode::Bad_Timeout) {
-    for (auto& gate : ended)
-      gate.emplace(executor);
+        levels(server_count, scada::StatusCode::Bad_Timeout) {}
+
+  // The probe of the server `index` has ended, and its session with it.
+  void OnProbeEnded(std::size_t index) {
+    ended[index] = true;
+    --pending;
+    std::exchange(next_end, scada::base::AsyncCompletion{executor}).Complete();
   }
 
-  // Completes with the first answer, or when every probe ended without one.
-  scada::base::AsyncCompletion answered;
-  scada::base::AsyncCompletion all_ended;
-  // By server: completes when its probe has ended and signed out.
-  std::vector<std::optional<scada::base::AsyncCompletion>> ended;
+  AnyExecutor executor;
+  // Completes when the next probe ends; every probe has one of its own.
+  scada::base::AsyncCompletion next_end;
+  // By server.
+  std::vector<bool> ended;
   std::vector<scada::StatusOr<scada::UInt8>> levels;
   std::size_t pending = 0;
 };
@@ -203,18 +208,30 @@ FailoverSessionService::ProbeServers(scada::SessionConnectParams set_params,
             [round, i, probe = probe_,
              params = CandidateParams(
                  set_params, addresses[i])]() mutable -> Awaitable<void> {
-              round->levels[i] = co_await probe(std::move(params));
-              round->ended[i]->Complete();
-              const bool last = --round->pending == 0;
-              if (last || round->levels[i].ok())
-                round->answered.TryComplete();
-              if (last)
-                round->all_ended.Complete();
+              std::exception_ptr error;
+              try {
+                round->levels[i] = co_await probe(std::move(params));
+              } catch (...) {
+                error = std::current_exception();
+              }
+              // Whatever happened, or the sign-in would wait for this probe
+              // for good.
+              round->OnProbeEnded(i);
+              if (error)
+                std::rethrow_exception(error);
             });
   }
-  if (round->pending != 0) {
-    co_await round->answered.Wait();
-    co_await round->all_ended.WaitFor(probe_timeout_);
+
+  if (round->pending == 0)
+    co_return round;
+  // A copy each time: the round replaces the gate it completes.
+  co_await scada::base::AsyncCompletion{round->next_end}.Wait();
+  const auto deadline = std::chrono::steady_clock::now() + probe_timeout_;
+  while (round->pending != 0) {
+    const auto left = deadline - std::chrono::steady_clock::now();
+    if (left <= left.zero())
+      break;
+    co_await scada::base::AsyncCompletion{round->next_end}.WaitFor(left);
   }
   co_return round;
 }
@@ -278,14 +295,20 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
   }
 
   scada::Status status{scada::StatusCode::Bad};
-  for (std::size_t index : order) {
+  while (!order.empty()) {
     // A server keeps one session per user, so a probe still under way there
-    // would refuse this session, or be the one it replaces.
-    if (round) {
-      co_await round->ended[index]->Wait();
+    // would refuse this session, or be the one it replaces. The servers whose
+    // probes have ended go first: one that is powered off holds up no other.
+    const auto next = std::ranges::find_if(
+        order, [&](std::size_t i) { return !round || round->ended[i]; });
+    if (next == order.end()) {
+      co_await scada::base::AsyncCompletion{round->next_end}.Wait();
       if (generation != generation_)
         co_return scada::StatusCode::Bad_Disconnected;
+      continue;
     }
+    const std::size_t index = *next;
+    order.erase(next);
     last_attempted_ = index;
     status = co_await inner_->ConnectStatus(
         CandidateParams(set_params, addresses[index]));

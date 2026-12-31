@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -251,6 +252,42 @@ TEST_F(FailoverSessionServiceTest, OverASlowLinkTheProbeEndsBeforeTheSignIn) {
   link.Complete();
   EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
+// A server that cannot be probed, such as one that refuses the password, is
+// still dialled without waiting for one that is powered off.
+TEST_F(FailoverSessionServiceTest, AFailedProbeDoesNotWaitForASilentServer) {
+  reachable_ = {"b"};
+  FailoverSessionService service{
+      inner_,
+      [this, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) == "a") {
+          scada::base::AsyncCompletion never{executor_};
+          co_await never.Wait();
+        }
+        co_return co_await answer(std::move(params));
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{100}};
+
+  EXPECT_TRUE(Connect(service, "a,b"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
+// Without the guard the sign-in waited for a probe that had already gone.
+TEST_F(FailoverSessionServiceTest, AProbeThatThrowsIsAFailedOne) {
+  reachable_ = {"a"};
+  FailoverSessionService service{
+      inner_,
+      [](scada::SessionConnectParams) -> scada::CoStatusOr<scada::UInt8> {
+        throw std::runtime_error{"no certificate"};
+        co_return scada::UInt8{0};
+      }};
+
+  EXPECT_TRUE(Connect(service, "a,b"));
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
 }
 
 TEST_F(FailoverSessionServiceTest, NoProbeAnsweredTriesTheListInOrder) {

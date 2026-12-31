@@ -70,9 +70,9 @@ using ServiceLevelProbe = std::function<scada::CoStatusOr<scada::UInt8>(
 // written as full OPC UA URLs.
 class FailoverSessionService final : public scada::SessionService {
  public:
-  // How long a server that answered the probe waits for the answers of the
-  // others. One that is powered off would otherwise hold the sign-in for the
-  // system's TCP connect timeout.
+  // How long the first server whose probe has ended waits for the others. One
+  // that is powered off would otherwise hold the sign-in for the system's TCP
+  // connect timeout.
   static constexpr std::chrono::seconds kProbeTimeout{3};
 
   FailoverSessionService(
@@ -100,7 +100,7 @@ class FailoverSessionService final : public scada::SessionService {
   struct ProbeRound;
 
   // Probes every one of `addresses` but `skip`. Returns when all have ended or
-  // `probe_timeout_` after the first answer; the rest go on by themselves.
+  // `probe_timeout_` after the first did; the rest go on by themselves.
   Awaitable<std::shared_ptr<ProbeRound>> ProbeServers(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
