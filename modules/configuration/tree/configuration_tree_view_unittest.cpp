@@ -12,6 +12,8 @@
 #include "node_service/static/static_node_service.h"
 #include "profile/window_definition.h"
 
+#include <QApplication>
+
 #include <gmock/gmock.h>
 
 #include <memory>
@@ -175,4 +177,31 @@ TEST_F(ConfigurationTreeViewSortTest, AFreshTreeActsOnItsRootBeforeAnyClick) {
   SelectionModel* selection = view_->GetSelectionModel();
   ASSERT_THAT(selection, NotNull());
   EXPECT_EQ(selection->node().node_id(), scada::data_items::id::DataItems);
+}
+
+// Backlog 120.
+TEST_F(ConfigurationTreeViewSortTest, AReopenedTreeKeepsWhatWasExpanded) {
+  const scada::NodeId group_id{3001, 1};
+  node_service_.Add(scada::NodeState{
+      .node_id = scada::NodeId{3005, 1},
+      .node_class = scada::NodeClass::Object,
+      .type_definition_id = kFirstTypeId,
+      .parent_id = group_id,
+      .reference_type_id = scada::id::Organizes,
+      .attributes =
+          scada::NodeAttributes{.display_name = scada::LocalizedText{u"Вяз"}}});
+  VisibleRows();
+  view_->tree_view().ExpandNode(view_->model().FindFirstTreeNode(group_id));
+  WindowDefinition definition;
+  view_->Save(definition);
+
+  ui_view_.reset();
+  view_ = std::make_unique<TestConfigurationTreeView>(
+      MakeContext(), MakeModel(), MakeDropHandler());
+  ui_view_ = view_->Init(definition);
+  VisibleRows();
+  QApplication::processEvents();
+
+  EXPECT_TRUE(view_->tree_view().IsExpanded(
+      view_->model().FindFirstTreeNode(group_id), /*up_to_root=*/false));
 }

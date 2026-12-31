@@ -6,6 +6,7 @@
 #include "configuration/tree/configuration_tree_drop_handler.h"
 #include "configuration/tree/configuration_tree_model.h"
 #include "controller/controller_delegate.h"
+#include "model/node_id_util.h"
 #include "node_service/node_util.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
@@ -211,6 +212,13 @@ ConfigurationTreeView::ConfigurationTreeView(
   // empty selection onto it, so the tree's own context menu and every
   // selection-driven command still act on the root when nothing is picked.
   tree_view_->SetSorted(true);
+
+  // The loading placeholder has a null node, hence no key.
+  tree_view_->SetNodeKeyHandler([](void* tree_node) {
+    const NodeRef& node =
+        static_cast<const ConfigurationTreeNode*>(tree_node)->node();
+    return node ? NodeIdToScadaString(node.node_id()) : std::string{};
+  });
 
   tree_view_->SetFocusHandler([this] { controller_delegate_.Focus(); });
 
