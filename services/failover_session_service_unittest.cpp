@@ -391,6 +391,38 @@ TEST_F(FailoverSessionServiceTest, OfTwoReasonsReportsThatOfTheBestServer) {
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a", "c"));
 }
 
+// The best server may be the last one dialled.
+TEST_F(FailoverSessionServiceTest, TheBestServersReasonCountsHoweverLate) {
+  levels_ = {{"b", 200}};
+  ON_CALL(*inner_, ConnectStatus(_))
+      .WillByDefault([this](scada::SessionConnectParams params) {
+        connected_.push_back(params);
+        return MakeStatus(Endpoint(params) == "a"
+                              ? scada::StatusCode::Bad_LicenseExpired
+                              : scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+      });
+  scada::base::AsyncCompletion link{executor_};
+  FailoverSessionService service{
+      inner_,
+      [link, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) == "b")
+          co_await link.Wait();
+        co_return co_await answer(std::move(params));
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
+  PollUntilDialled();
+  link.Complete();
+
+  EXPECT_EQ(WaitResult(executor_, std::move(result)).code(),
+            scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+}
+
 // Another vendor's transport error keeps its wire code, which is none of ours.
 TEST_F(FailoverSessionServiceTest, AForeignTransportErrorIsNoReason) {
   levels_ = {{"a", 200}, {"b", 100}};

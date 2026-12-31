@@ -314,9 +314,10 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
   }
 
   // The one reported when nothing could be connected: what tells the most, and
-  // among equals the first, for the servers are dialled the best one first.
+  // among equals what the server with the highest ServiceLevel said (-1 for one
+  // that gave none).
   scada::Status failure{scada::StatusCode::Bad};
-  FailureWeight failure_weight = FailureWeight::kNothing;
+  std::pair<FailureWeight, int> failure_weight{FailureWeight::kNothing, -1};
   std::vector<bool> answered_in_time(addresses.size(), !probe_);
   bool by_level = true;
   for (bool first_try = true; !untried.empty(); first_try = false) {
@@ -359,7 +360,9 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
     LOG_INFO(logger_) << "Cannot connect to redundant server"
                       << LOG_TAG("Endpoint", addresses[index])
                       << LOG_TAG("Status", ToString(status));
-    const FailureWeight weight = WeighFailure(status, answered_in_time[index]);
+    const std::pair weight{
+        WeighFailure(status, answered_in_time[index]),
+        round && round->levels[index].ok() ? int{*round->levels[index]} : -1};
     if (weight > failure_weight) {
       failure = status;
       failure_weight = weight;
