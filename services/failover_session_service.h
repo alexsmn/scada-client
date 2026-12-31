@@ -74,11 +74,15 @@ class FailoverSessionService final : public scada::SessionService {
   // that is powered off would otherwise hold the sign-in for the system's TCP
   // connect timeout.
   static constexpr std::chrono::seconds kProbeTimeout{3};
+  // How long a probe waits for an earlier one of the same server. One sent to a
+  // server that was off then may wait for an answer long after it is back.
+  static constexpr std::chrono::seconds kEarlierProbeTimeout{3};
 
   FailoverSessionService(
       std::shared_ptr<scada::SessionService> inner,
       ServiceLevelProbe probe,
-      std::chrono::milliseconds probe_timeout = kProbeTimeout);
+      std::chrono::milliseconds probe_timeout = kProbeTimeout,
+      std::chrono::milliseconds earlier_probe_timeout = kEarlierProbeTimeout);
 
   // scada::SessionService
   Awaitable<void> Connect(scada::SessionConnectParams params) override;
@@ -103,10 +107,14 @@ class FailoverSessionService final : public scada::SessionService {
   // with the probes, which may outlive the service.
   struct RunningProbes;
 
+  // Makes the attempts in flight stale.
+  void StartGeneration();
+
   // Starts probing every one of `addresses` but `skip`. An address that an
   // earlier round is still probing is not asked twice, since the server keeps
   // one session per user: that probe's answer counts, or, if it was for another
-  // sign-in, its end is waited for.
+  // sign-in, its end is waited for. Not for longer than
+  // `earlier_probe_timeout_`.
   Awaitable<std::shared_ptr<ProbeRound>> StartProbes(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
@@ -129,6 +137,7 @@ class FailoverSessionService final : public scada::SessionService {
   const std::shared_ptr<scada::SessionService> inner_;
   const ServiceLevelProbe probe_;
   const std::chrono::milliseconds probe_timeout_;
+  const std::chrono::milliseconds earlier_probe_timeout_;
   const std::shared_ptr<RunningProbes> running_probes_;
 
   // The parameters of the last connect, with every address of the set; unset
@@ -141,7 +150,7 @@ class FailoverSessionService final : public scada::SessionService {
   // Reconnect() repeats that one.
   std::optional<std::size_t> last_attempted_;
   bool reconnecting_ = false;
-  // Bumped by every Connect and Disconnect, so an attempt still in flight
+  // Renewed by every Connect and Disconnect, so an attempt still in flight
   // notices that the set it was connecting is gone.
   std::uint64_t generation_ = 0;
 

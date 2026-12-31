@@ -108,10 +108,12 @@ std::vector<std::string> SplitServerAddresses(std::string_view text) {
 FailoverSessionService::FailoverSessionService(
     std::shared_ptr<scada::SessionService> inner,
     ServiceLevelProbe probe,
-    std::chrono::milliseconds probe_timeout)
+    std::chrono::milliseconds probe_timeout,
+    std::chrono::milliseconds earlier_probe_timeout)
     : inner_{std::move(inner)},
       probe_{std::move(probe)},
       probe_timeout_{probe_timeout},
+      earlier_probe_timeout_{earlier_probe_timeout},
       running_probes_{std::make_shared<RunningProbes>()} {}
 
 Awaitable<void> FailoverSessionService::Connect(
@@ -125,7 +127,7 @@ scada::CoStatus FailoverSessionService::ConnectStatus(
       params.host.empty() ? params.connection_string : params.host);
   if (addresses.size() < 2) {
     // One address: exactly the connect there was before redundant sets.
-    ++generation_;
+    StartGeneration();
     params_.reset();
     addresses_.clear();
     current_.reset();
@@ -133,7 +135,7 @@ scada::CoStatus FailoverSessionService::ConnectStatus(
     co_return co_await inner_->ConnectStatus(std::move(params));
   }
 
-  ++generation_;
+  StartGeneration();
   params_ = std::move(params);
   addresses_ = std::move(addresses);
   current_.reset();
@@ -191,7 +193,7 @@ Awaitable<void> FailoverSessionService::Reconnect() {
 Awaitable<void> FailoverSessionService::Disconnect() {
   // A disconnect the operator asked for ends the set as well: a later
   // Reconnect() has nothing to repeat, as the wrapped session has nothing.
-  ++generation_;
+  StartGeneration();
   params_.reset();
   addresses_.clear();
   current_.reset();
@@ -244,13 +246,22 @@ struct FailoverSessionService::RunningProbes {
       ServiceLevelProbe probe,
       scada::SessionConnectParams params,
       std::string address,
-      std::uint64_t generation) {
+      std::uint64_t generation,
+      std::chrono::milliseconds earlier_timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + earlier_timeout;
     while (true) {
       const auto i = running->by_address.find(address);
       if (i == running->by_address.end())
         break;
       const std::shared_ptr<Probe> earlier = i->second;
-      co_await earlier->end.Wait();
+      const bool ended = co_await earlier->end.WaitFor(
+          std::max(deadline - std::chrono::steady_clock::now(),
+                   std::chrono::steady_clock::duration::zero()));
+      // Nobody waits for this answer any more.
+      if (running->generation != generation)
+        co_return scada::StatusCode::Bad_Disconnected;
+      if (!ended)
+        break;
       if (earlier->generation == generation)
         co_return earlier->level;
     }
@@ -259,7 +270,7 @@ struct FailoverSessionService::RunningProbes {
     const auto current = std::make_shared<Probe>(
         Probe{.generation = generation,
               .end = scada::base::AsyncCompletion{executor}});
-    running->by_address.emplace(address, current);
+    running->by_address.insert_or_assign(address, current);
     std::exception_ptr error;
     try {
       current->level = co_await probe(std::move(params));
@@ -267,7 +278,10 @@ struct FailoverSessionService::RunningProbes {
       error = std::current_exception();
     }
     // Whatever happened, or a later probe would wait for this one for good.
-    running->by_address.erase(address);
+    if (const auto i = running->by_address.find(address);
+        i != running->by_address.end() && i->second == current) {
+      running->by_address.erase(i);
+    }
     current->end.Complete();
     if (error)
       std::rethrow_exception(error);
@@ -275,7 +289,13 @@ struct FailoverSessionService::RunningProbes {
   }
 
   std::map<std::string, std::shared_ptr<Probe>> by_address;
+  // The sign-in under way, as the service has it.
+  std::uint64_t generation = 0;
 };
+
+void FailoverSessionService::StartGeneration() {
+  running_probes_->generation = ++generation_;
+}
 
 Awaitable<std::shared_ptr<FailoverSessionService::ProbeRound>>
 FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
@@ -290,13 +310,14 @@ FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
     CoSpawn(executor,
             [round, i, running = running_probes_, probe = probe_,
              params = CandidateParams(set_params, addresses[i]),
-             address = addresses[i],
-             generation = generation_]() mutable -> Awaitable<void> {
+             address = addresses[i], generation = generation_,
+             earlier_timeout =
+                 earlier_probe_timeout_]() mutable -> Awaitable<void> {
               std::exception_ptr error;
               try {
                 round->levels[i] = co_await RunningProbes::Run(
                     std::move(running), std::move(probe), std::move(params),
-                    std::move(address), generation);
+                    std::move(address), generation, earlier_timeout);
               } catch (...) {
                 error = std::current_exception();
               }
