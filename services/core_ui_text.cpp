@@ -191,8 +191,6 @@ constexpr StatusTextEntry kStatusTexts[] = {
      QT_TRANSLATE_NOOP("", "The signal or its device is misconfigured")},
     {scada::StatusCode::Bad_OutOfService,
      QT_TRANSLATE_NOOP("", "The link to the data source is down")},
-    {scada::StatusCode::Bad_ContinuationPointInvalid,
-     QT_TRANSLATE_NOOP("", "The server cannot continue this read")},
 };
 
 struct QualifierFlagTextEntry {

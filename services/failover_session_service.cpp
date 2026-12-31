@@ -6,6 +6,7 @@
 
 #include <boost/asio/this_coro.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -169,23 +170,31 @@ Awaitable<void> FailoverSessionService::Disconnect() {
   co_await inner_->Disconnect();
 }
 
-Awaitable<std::optional<std::size_t>>
-FailoverSessionService::SelectByServiceLevel(
-    scada::SessionConnectParams set_params,
-    std::vector<std::string> addresses,
-    std::optional<std::size_t> skip) {
-  // Shared with the probes: one abandoned at the deadline ends into it later.
-  struct Round {
-    explicit Round(AnyExecutor executor) : answered{std::move(executor)} {}
+struct FailoverSessionService::ProbeRound {
+  ProbeRound(AnyExecutor executor, std::size_t server_count)
+      : answered{executor},
+        all_ended{executor},
+        ended(server_count),
+        levels(server_count, scada::StatusCode::Bad_Timeout) {
+    for (auto& gate : ended)
+      gate.emplace(executor);
+  }
 
-    scada::base::AsyncCompletion answered;
-    std::vector<scada::StatusOr<scada::UInt8>> levels;
-    std::size_t pending = 0;
-  };
+  // Completes with the first answer, or when every probe ended without one.
+  scada::base::AsyncCompletion answered;
+  scada::base::AsyncCompletion all_ended;
+  // By server: completes when its probe has ended and signed out.
+  std::vector<std::optional<scada::base::AsyncCompletion>> ended;
+  std::vector<scada::StatusOr<scada::UInt8>> levels;
+  std::size_t pending = 0;
+};
 
+Awaitable<std::shared_ptr<FailoverSessionService::ProbeRound>>
+FailoverSessionService::ProbeServers(scada::SessionConnectParams set_params,
+                                     std::vector<std::string> addresses,
+                                     std::optional<std::size_t> skip) {
   const AnyExecutor executor = co_await boost::asio::this_coro::executor;
-  const auto round = std::make_shared<Round>(executor);
-  round->levels.assign(addresses.size(), scada::StatusCode::Bad_Timeout);
+  const auto round = std::make_shared<ProbeRound>(executor, addresses.size());
   round->pending = addresses.size() - (skip ? 1 : 0);
   for (std::size_t i = 0; i < addresses.size(); ++i) {
     if (i == skip)
@@ -195,19 +204,31 @@ FailoverSessionService::SelectByServiceLevel(
              params = CandidateParams(
                  set_params, addresses[i])]() mutable -> Awaitable<void> {
               round->levels[i] = co_await probe(std::move(params));
-              if (--round->pending == 0)
+              round->ended[i]->Complete();
+              const bool last = --round->pending == 0;
+              if (last || round->levels[i].ok())
                 round->answered.TryComplete();
+              if (last)
+                round->all_ended.Complete();
             });
   }
-  if (round->pending != 0)
-    co_await round->answered.WaitFor(probe_timeout_);
+  if (round->pending != 0) {
+    co_await round->answered.Wait();
+    co_await round->all_ended.WaitFor(probe_timeout_);
+  }
+  co_return round;
+}
 
+std::optional<std::size_t> FailoverSessionService::SelectByServiceLevel(
+    const ProbeRound& round,
+    const std::vector<std::string>& addresses,
+    std::optional<std::size_t> skip) {
   std::optional<std::size_t> best;
   scada::UInt8 best_level = 0;
   for (std::size_t i = 0; i < addresses.size(); ++i) {
     if (i == skip)
       continue;
-    const scada::StatusOr<scada::UInt8>& level = round->levels[i];
+    const scada::StatusOr<scada::UInt8>& level = round.levels[i];
     if (!level.ok()) {
       LOG_INFO(logger_) << "Redundant server did not answer the probe"
                         << LOG_TAG("Endpoint", addresses[i])
@@ -225,7 +246,7 @@ FailoverSessionService::SelectByServiceLevel(
                       << LOG_TAG("Endpoint", addresses[*best])
                       << LOG_TAG("ServiceLevel", static_cast<int>(best_level));
   }
-  co_return best;
+  return best;
 }
 
 scada::CoStatus FailoverSessionService::ConnectToSelected(
@@ -236,11 +257,13 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
   const scada::SessionConnectParams set_params = *params_;
   const std::vector<std::string> addresses = addresses_;
 
+  std::shared_ptr<ProbeRound> round;
   std::optional<std::size_t> selected;
   if (probe_) {
-    selected = co_await SelectByServiceLevel(set_params, addresses, skip);
+    round = co_await ProbeServers(set_params, addresses, skip);
     if (generation != generation_)
       co_return scada::StatusCode::Bad_Disconnected;
+    selected = SelectByServiceLevel(*round, addresses, skip);
   }
 
   // The selected address first, then -- if it cannot be connected, or nothing
@@ -256,6 +279,13 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
 
   scada::Status status{scada::StatusCode::Bad};
   for (std::size_t index : order) {
+    // A server keeps one session per user, so a probe still under way there
+    // would refuse this session, or be the one it replaces.
+    if (round) {
+      co_await round->ended[index]->Wait();
+      if (generation != generation_)
+        co_return scada::StatusCode::Bad_Disconnected;
+    }
     last_attempted_ = index;
     status = co_await inner_->ConnectStatus(
         CandidateParams(set_params, addresses[index]));

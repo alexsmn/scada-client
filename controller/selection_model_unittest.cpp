@@ -67,13 +67,15 @@ TEST_F(SelectionModelTest, SelectingAFileDoesNotReadIt) {
   node_service_.Add(
       scada::NodeState{.node_id = kFile,
                        .node_class = scada::NodeClass::Variable,
-                       .type_definition_id = scada::filesystem::id::FileType});
+                       .type_definition_id = scada::filesystem::id::FileType,
+                       .attributes = {.display_name = u"plan.vds"}});
   node_service_.Add(scada::NodeState{.node_id = kItem,
                                      .node_class = scada::NodeClass::Variable});
 
   EXPECT_CALL(timed_data_service_, GetNodeTimedData(_, _)).Times(0);
   selection_.SelectNode(node_service_.GetNode(kFile));
   EXPECT_EQ(selection_.node().node_id(), kFile);
+  EXPECT_EQ(selection_.GetTitle(), u"plan.vds");
   testing::Mock::VerifyAndClearExpectations(&timed_data_service_);
 
   EXPECT_CALL(timed_data_service_, GetNodeTimedData(kItem, _));

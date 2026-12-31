@@ -108,6 +108,9 @@ void SelectionModel::SelectMultiple() {
 }
 
 std::u16string SelectionModel::GetTitle() const {
+  // A node without a live value, a file or a folder, goes by its own name.
+  if (!timed_data_.connected() && node_)
+    return node_.display_name().text;
   return timed_data_.GetTitle().text;
 }
 

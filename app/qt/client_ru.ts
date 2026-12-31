@@ -3687,10 +3687,6 @@ Trust the new certificate only if the server&apos;s operator confirms that it wa
         <source>The link to the data source is down</source>
         <translation>Нет связи с источником данных</translation>
     </message>
-    <message>
-        <source>The server cannot continue this read</source>
-        <translation>Сервер не может продолжить это чтение</translation>
-    </message>
     <!-- Data-quality flags, rendered as a space-separated run
          (client/services/core_ui_text.cpp). Kept abbreviated exactly as before: the
          strip sits in a narrow grid cell. -->

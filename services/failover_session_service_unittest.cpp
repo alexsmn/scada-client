@@ -223,6 +223,36 @@ TEST_F(FailoverSessionServiceTest, DoesNotWaitForAServerThatStaysSilent) {
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
 }
 
+// A server keeps one session per user, so the sign-in must not run into a probe
+// still under way on the same server.
+TEST_F(FailoverSessionServiceTest, OverASlowLinkTheProbeEndsBeforeTheSignIn) {
+  reachable_ = {"a", "b"};
+  levels_ = {{"a", 100}, {"b", 200}};
+  scada::base::AsyncCompletion link{executor_};
+  FailoverSessionService service{
+      inner_,
+      [link, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        co_await link.Wait();
+        co_return co_await answer(std::move(params));
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
+  // Long after the time given to the probes; nothing may happen in it.
+  const auto end =
+      std::chrono::steady_clock::now() + std::chrono::milliseconds{50};
+  while (std::chrono::steady_clock::now() < end)
+    executor_.Poll();
+  EXPECT_THAT(ConnectedEndpoints(), IsEmpty());
+
+  link.Complete();
+  EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
 TEST_F(FailoverSessionServiceTest, NoProbeAnsweredTriesTheListInOrder) {
   FailoverSessionService service{inner_, MakeProbe()};
   reachable_ = {"b"};
