@@ -421,6 +421,21 @@ class GitInteraction(unittest.TestCase):
         self.assertNotEqual(
             self._commit("client/screenshots_other.cpp", "x"), self.first)
 
+    def test_the_published_client_is_hashed_whole(self):
+        # Its top level is the client itself, so none of RENDER_PATHS exists.
+        self._git("rm", "-rq", "client")
+        first = self._commit("app/f.cpp", "one")
+        second = self._commit("app/f.cpp", "two")
+        self.assertNotEqual(first, second)
+        gallery = self.repo / "screenshots"
+        before = cp.render_tree(self.repo, gallery)
+        self._commit("screenshots/a.png", "bytes")
+        self.assertEqual(cp.render_tree(self.repo, gallery), before)
+        (gallery / "a.png").write_text("rendered again")
+        self.assertFalse(cp.render_paths_dirty(self.repo, gallery))
+        (self.repo / "app/f.cpp").write_text("edited")
+        self.assertTrue(cp.render_paths_dirty(self.repo, gallery))
+
     def test_dirt_under_a_render_path_is_dirty(self):
         (self.repo / "client" / "f.txt").write_text("modified")
         self.assertTrue(cp.render_paths_dirty(self.repo))
