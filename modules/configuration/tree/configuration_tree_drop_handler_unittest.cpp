@@ -202,6 +202,10 @@ TEST_F(ConfigurationTreeDropHandlerTest,
   Drain(executor_);
 }
 
+scada::CoStatusOr<scada::NodeId> GoodInsertResult(const scada::NodeState&) {
+  co_return scada::NodeId{100, 1};
+}
+
 scada::CoStatus GoodReferenceResult(const scada::NodeId&,
                                     const scada::NodeId&,
                                     const scada::NodeId&) {
@@ -326,6 +330,37 @@ TEST_F(ConfigurationTreeDropHandlerTest, ANodeInsideADraggedOneStaysInIt) {
               PostAddReference(scada::NodeId{scada::id::Organizes},
                                new_parent_id_, data_group_id_))
       .WillOnce(&GoodReferenceResult);
+  action();
+  Drain(executor_);
+}
+
+// Channels are inside one another, and a signal is made of each.
+TEST_F(ConfigurationTreeDropHandlerTest, AChannelInsideAnotherIsTakenToo) {
+  auto target_node = MakeTargetNode(MakeTestNode(
+      data_group_id_,
+      {.type_definition_id = scada::data_items::id::DataGroupType}));
+  auto outer = MakeTestNode(
+      channel_id_,
+      {.type_definition_id = scada::devices::id::Iec61850DataVariableType});
+  auto inner = MakeTestNode(
+      data_item_id_,
+      {.type_definition_id = scada::devices::id::Iec61850DataVariableType,
+       .parent_id = channel_id_});
+  ON_CALL(node_service_, GetNode(channel_id_)).WillByDefault(Return(outer));
+  ON_CALL(node_service_, GetNode(data_item_id_)).WillByDefault(Return(inner));
+
+  DragData drag_data;
+  ItemDragData{std::vector<scada::NodeId>{channel_id_, data_item_id_}}.Save(
+      drag_data);
+  DropAction action;
+  auto handler = MakeHandler();
+  EXPECT_EQ(handler.GetDropAction(drag_data, target_node, action),
+            scada::aui::DragDropTypes::DRAG_COPY);
+  ASSERT_TRUE(action);
+
+  EXPECT_CALL(task_manager_, PostInsertTask(_))
+      .Times(2)
+      .WillRepeatedly(&GoodInsertResult);
   action();
   Drain(executor_);
 }

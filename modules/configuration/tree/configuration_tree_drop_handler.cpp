@@ -116,6 +116,12 @@ DropAction MakeAssignChannelAction(AnyExecutor executor,
   };
 }
 
+// A channel is copied or linked by a drop, not moved.
+bool IsIec61850Channel(const NodeRef& node) {
+  return IsInstanceOf(node, scada::devices::id::Iec61850DataVariableType) ||
+         IsInstanceOf(node, scada::devices::id::Iec61850ControlObjectType);
+}
+
 // Whether a node above `node` is one of `node_ids`.
 bool IsInsideOf(const NodeRef& node, std::span<const scada::NodeId> node_ids) {
   if (!node) {
@@ -148,11 +154,7 @@ int ConfigurationTreeDropHandler::GetDropAction(
 
   // Dropping of IEC-61850 channel into id::DataGroupType causes
   // creation of new id::DataItemType.
-  bool is_iec61850_channel =
-      IsInstanceOf(dragging_node,
-                   scada::devices::id::Iec61850DataVariableType) ||
-      IsInstanceOf(dragging_node,
-                   scada::devices::id::Iec61850ControlObjectType);
+  const bool is_iec61850_channel = IsIec61850Channel(dragging_node);
 
   if (is_iec61850_channel &&
       IsSubtypeOf(target_node->node().type_definition(),
@@ -224,8 +226,11 @@ int ConfigurationTreeDropHandler::GetDropAction(
   actions.reserve(dragging_ids.size());
   int operation = scada::aui::DragDropTypes::DRAG_NONE;
   for (const scada::NodeId& dragging_id : dragging_ids) {
-    // It goes with the node that holds it, and stays there.
-    if (IsInsideOf(node_service_.GetNode(dragging_id), dragging_ids)) {
+    // What is inside a node that moves goes with it, and stays there. Channels
+    // are inside one another, and each is taken.
+    if (const NodeRef dragging_node = node_service_.GetNode(dragging_id);
+        !IsIec61850Channel(dragging_node) &&
+        IsInsideOf(dragging_node, dragging_ids)) {
       continue;
     }
     DropAction node_action;
