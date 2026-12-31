@@ -322,6 +322,37 @@ TEST_F(PropertyDefsTest, DateTimeIsShownAndNotEdited) {
             scada::aui::EditData::EditorType::NONE);
 }
 
+// The name of a unit goes back in the language it was shown in: without one the
+// server would take the English name for the Russian.
+TEST_F(PropertyDefsTest, EditedUnitKeepsItsLanguage) {
+  const scada::NodeId& unit =
+      scada::data_items::id::AnalogItemType_EngineeringUnits;
+  const auto create = [&](unsigned number, scada::LocalizedText text) {
+    const scada::NodeId node_id{number, data_item_id.namespace_index()};
+    node_factory.CreateNode(scada::NodeState{
+        .node_id = node_id,
+        .node_class = scada::NodeClass::Variable,
+        .type_definition_id = scada::data_items::id::AnalogItemType,
+        .parent_id = data_group_id,
+        .reference_type_id = scada::id::Organizes,
+        .properties = {{unit, scada::Variant{std::move(text)}}}});
+    SyncNodeService();
+    return node_service->GetNode(node_id);
+  };
+  const auto expect_write = [&](const NodeRef& node,
+                                scada::LocalizedText expected) {
+    EXPECT_CALL(
+        task_manager,
+        PostUpdateTask(node.node_id(), _,
+                       ElementsAre(Pair(unit, scada::Variant{expected}))));
+    SetTextHelper(property_context, node, unit, expected.text);
+  };
+
+  expect_write(create(101, {"en", u"kW"}), {"en", u"MW"});
+  expect_write(create(102, scada::LocalizedText{u"кВт"}),
+               scada::LocalizedText{u"МВт"});
+}
+
 TEST_F(PropertyDefsTest, GetChildPropertyDefsAsync_ReturnsChildTypeProperties) {
   CreateDataItem("GROUP_DEVICE!device.channel.path");
 

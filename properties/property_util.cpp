@@ -9,6 +9,7 @@
 #include "node_service/node_service.h"
 #include "node_service/node_util.h"
 #include "properties/property_context.h"
+#include "scada/localized_text.h"
 #include "services/task_manager.h"
 
 #include <boost/range/adaptor/filtered.hpp>
@@ -58,6 +59,14 @@ void SetTextHelper(const PropertyContext& context,
   if (!StringToValue(text, ToBuiltInDataType(property.data_type().node_id()),
                      value)) {
     return;
+  }
+
+  // The text shown is in one language, and so is the one typed over it: without
+  // its locale the server would take an English name of a unit for the Russian
+  // one (OPC UA Part 4 §5.11.4.1,
+  // https://reference.opcfoundation.org/Core/Part4/v105/docs/5.11.4).
+  if (auto* edited = value.get_if<scada::LocalizedText>()) {
+    edited->locale = property.value().get_or(scada::LocalizedText{}).locale;
   }
 
   std::ignore = context.task_manager_.PostUpdateTask(
