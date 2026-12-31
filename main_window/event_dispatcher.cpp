@@ -129,7 +129,7 @@ void EventDispatcher::ShowEvents(bool added) {
 
     if (alarm_sound_handler_)
       alarm_sound_handler_(playing_alarm_sound_);
-    else
+    else if (!g_silent_for_testing)
       PlayAlarmSound(playing_alarm_sound_);
   }
 

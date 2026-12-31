@@ -59,6 +59,13 @@ class EventDispatcher final : private EventDispatcherContext,
   // `QApplication::beep` reports back, and is what the regression tests assert.
   bool playing_alarm_sound() const { return playing_alarm_sound_; }
 
+  // Keeps the platform's alarm tone off in this process, whatever the profile
+  // asks: a test or a capture run raises alarms beside whoever works on the
+  // machine. The request (`playing_alarm_sound`) stays.
+  static void SetSilentForTesting(bool silent = true) {
+    g_silent_for_testing = silent;
+  }
+
  private:
   void ShowEventsDelayed(bool added);
   void ShowEvents(bool added);
@@ -85,4 +92,6 @@ class EventDispatcher final : private EventDispatcherContext,
   boost::signals2::scoped_connection local_event_connection_;
 
   Cancelation cancelation_;
+
+  inline static bool g_silent_for_testing = false;
 };

@@ -16,6 +16,7 @@
 #include "core/global_command_context.h"
 #include "events/alarm_set.h"
 #include "events/local_events.h"
+#include "main_window/event_dispatcher.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
 #include "main_window/opened_view/opened_view.h"
@@ -265,6 +266,7 @@ class ClientApplicationTest : public ClientApplicationTestBase {
 
 ClientApplicationTestBase::ClientApplicationTestBase() {
   MainWindow::SetHideForTesting();
+  EventDispatcher::SetSilentForTesting();
 
   ON_CALL(login_handler_, Call(/*services_context=*/_, /*allow_auto_login=*/_))
       .WillByDefault([this](DataServicesContext&&,
@@ -948,6 +950,7 @@ class ClientApplicationConfiguratorTest : public Test {
  public:
   ClientApplicationConfiguratorTest() {
     MainWindow::SetHideForTesting();
+    EventDispatcher::SetSilentForTesting();
     ON_CALL(login_handler_,
             Call(/*services_context=*/_, /*allow_auto_login=*/_))
         .WillByDefault([this](DataServicesContext&&,

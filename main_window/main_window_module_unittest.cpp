@@ -12,6 +12,7 @@
 #include "events/event_module.h"
 #include "events/local_events.h"
 #include "favorites/favorites_module.h"
+#include "main_window/event_dispatcher.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
 #include "main_window/main_window_mock.h"
@@ -117,6 +118,7 @@ class MainWindowModuleTest : public Test {
 
 void MainWindowModuleTest::SetUp() {
   MainWindow::SetHideForTesting();
+  EventDispatcher::SetSilentForTesting();
 
   ControllerFactory controller_factory = [](unsigned command_id,
                                             ControllerDelegate& delegate,

@@ -7,6 +7,7 @@
 #include "base/utf_convert.h"
 #include "favorites/favourites.h"
 #include "fixture_translation.h"
+#include "main_window/event_dispatcher.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
 #include "model/node_id_util.h"
@@ -345,6 +346,9 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // PrintWindow(PW_RENDERFULLCONTENT) for that and it didn't reliably
   // capture child-widget content (see commit history).
   MainWindow::SetHideForTesting();
+  // The fixture holds an unacknowledged critical alarm, on which the client
+  // sounds its tone: a full pass beeped once per case and per main window.
+  EventDispatcher::SetSilentForTesting();
   // A main window's default size is 3/4 of the desktop it opens on. Offscreen
   // that is the plugin's built-in 800x800 screen — this target is not given
   // build-support/qt_offscreen_platform.json, measured 2026-11-28 — and the
