@@ -45,7 +45,7 @@ AccountRolesDialog::AccountRolesDialog(
   layout->addWidget(list_);
 
   // An added role waits for the next sign-in, because rights are granted to a
-  // session when it is activated (OPC UA Part 18 §4.4.1). A removed one does
+  // session when it is activated. A removed one does
   // not: the server closes the user's open sessions
   // (GrantedRoleRegistry::SubscribeAccountRevoked). The web client says the
   // same (`roles.takesEffect`).
