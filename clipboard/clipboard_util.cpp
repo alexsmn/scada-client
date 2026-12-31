@@ -19,8 +19,6 @@
 #include <Windows.h>
 #endif
 
-#include <stdexcept>
-
 void CopyNodesToClipboardSync(const std::vector<NodeRef>& nodes);
 
 namespace {
@@ -103,19 +101,20 @@ Awaitable<void> PasteNodesFromNodeTreeAsync(TaskManager& task_manager,
   }
 }
 
-Awaitable<void> PasteNodesFromClipboardAsync(TaskManager& task_manager,
-                                             scada::NodeId new_parent_id,
-                                             std::string buffer,
-                                             PasteLimits limits) {
+Awaitable<scada::Status> PasteNodesFromBufferAsync(TaskManager& task_manager,
+                                                   scada::NodeId new_parent_id,
+                                                   std::string buffer,
+                                                   PasteLimits limits) {
   if (buffer.empty())
-    throw std::runtime_error{"Clipboard does not contain node data"};
+    co_return scada::StatusCode::Bad_NothingToDo;
 
   protocol::NodeTree node_tree;
   if (!node_tree.ParseFromString(buffer))
-    throw std::runtime_error{"Clipboard node data is invalid"};
+    co_return scada::StatusCode::Bad_CantParseString;
 
   co_await PasteNodesFromNodeTreeAsync(task_manager, new_parent_id, node_tree,
                                        limits);
+  co_return scada::StatusCode::Good;
 }
 
 }  // namespace
@@ -190,10 +189,7 @@ void CopyNodesToClipboard(AnyExecutor executor,
   // the unlocked, executor-affine NodeService cache the GUI thread is
   // mutating meanwhile.
   CoSpawn(std::move(executor), [nodes]() -> Awaitable<void> {
-    try {
-      co_await CopyNodesToClipboardAsync(nodes);
-    } catch (...) {
-    }
+    co_await CopyNodesToClipboardAsync(nodes);
   });
 }
 
@@ -212,17 +208,18 @@ Awaitable<void> PasteNodesFromNodeTree(TaskManager& task_manager,
                                        limits);
 }
 
-Awaitable<void> PasteNodesFromClipboard(TaskManager& task_manager,
-                                        const scada::NodeId& new_parent_id,
-                                        PasteLimits limits) {
+Awaitable<scada::Status> PasteNodesFromClipboard(
+    TaskManager& task_manager,
+    const scada::NodeId& new_parent_id,
+    PasteLimits limits) {
 #ifdef _WIN32
-  co_await PasteNodesFromClipboardAsync(task_manager, new_parent_id,
-                                        ReadClipboard(kNodeTreeFormat), limits);
+  co_return co_await PasteNodesFromBufferAsync(
+      task_manager, new_parent_id, ReadClipboard(kNodeTreeFormat), limits);
 #else
   (void)task_manager;
   (void)new_parent_id;
   (void)limits;
-  throw std::runtime_error{"Clipboard is not supported on this platform"};
+  co_return scada::StatusCode::Bad_NotSupported;
 #endif
 }
 

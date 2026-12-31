@@ -4,6 +4,7 @@
 #include "base/cancelation.h"
 #include "controller/command_handler.h"
 #include "scada/session_service.h"
+#include "scada/status.h"
 
 class Controller;
 class CreateTree;
@@ -31,7 +32,9 @@ class OpenedViewPasteCommand final : private OpenedViewPasteCommandContext,
   virtual void ExecuteCommand(unsigned command_id) override;
 
  private:
-  Awaitable<void> PasteFromClipboardAsync();
+  // Pastes under the selected node, or the nearest parent that can hold what is
+  // on the clipboard.
+  Awaitable<scada::Status> PasteFromClipboardAsync();
 
   Cancelation cancelation_;
 };

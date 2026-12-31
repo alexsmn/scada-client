@@ -167,9 +167,9 @@ TEST(PasteNodesFromNodeStateRecursive, RejectedInsertPropagates) {
             co_return scada::StatusCode::Bad;
           });
 
-  WaitAwaitable(executor, PasteNodesFromNodeStateRecursive(
-                              task_manager, std::move(node_state),
-                              PasteLimits::kKeep));
+  WaitAwaitable(executor,
+                PasteNodesFromNodeStateRecursive(
+                    task_manager, std::move(node_state), PasteLimits::kKeep));
 }
 
 TEST(PasteNodesFromNodeStateRecursive,
@@ -225,9 +225,8 @@ TEST(PasteNodesFromNodeStateRecursive,
   }
 
   EXPECT_NO_THROW(WaitAwaitable(
-      executor,
-      PasteNodesFromNodeStateRecursive(task_manager, std::move(node_state),
-                                       PasteLimits::kKeep)));
+      executor, PasteNodesFromNodeStateRecursive(
+                    task_manager, std::move(node_state), PasteLimits::kKeep)));
 }
 
 // Backlog 864: a paster without the Control right gets the item without its
@@ -277,11 +276,11 @@ TEST(PasteNodesFromClipboard, EmptyClipboardRejects) {
   ClearClipboard();
   StrictMock<MockTaskManager> task_manager;
 
-  EXPECT_THROW(WaitAwaitable(executor, PasteNodesFromClipboard(
-                                           task_manager,
-                                           scada::data_items::id::DataItems,
-                                           PasteLimits::kKeep)),
-               std::runtime_error);
+  EXPECT_EQ(WaitAwaitable(executor,
+                          PasteNodesFromClipboard(
+                              task_manager, scada::data_items::id::DataItems,
+                              PasteLimits::kKeep)),
+            scada::StatusCode::Bad_NothingToDo);
 }
 
 TEST(PasteNodesFromClipboard, InvalidClipboardPayloadRejects) {
@@ -289,10 +288,22 @@ TEST(PasteNodesFromClipboard, InvalidClipboardPayloadRejects) {
   SetNodeTreeClipboardData("not a serialized node tree");
   StrictMock<MockTaskManager> task_manager;
 
-  EXPECT_THROW(WaitAwaitable(executor, PasteNodesFromClipboard(
-                                           task_manager,
-                                           scada::data_items::id::DataItems,
-                                           PasteLimits::kKeep)),
-               std::runtime_error);
+  EXPECT_EQ(WaitAwaitable(executor,
+                          PasteNodesFromClipboard(
+                              task_manager, scada::data_items::id::DataItems,
+                              PasteLimits::kKeep)),
+            scada::StatusCode::Bad_CantParseString);
+}
+#else
+// A paste where there is no node clipboard says so and creates nothing.
+TEST(PasteNodesFromClipboard, WithoutNodeClipboardIsNotSupported) {
+  TestExecutor executor;
+  StrictMock<MockTaskManager> task_manager;
+
+  EXPECT_EQ(WaitAwaitable(executor,
+                          PasteNodesFromClipboard(
+                              task_manager, scada::data_items::id::DataItems,
+                              PasteLimits::kKeep)),
+            scada::StatusCode::Bad_NotSupported);
 }
 #endif

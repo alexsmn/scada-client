@@ -3,6 +3,7 @@
 #include "base/any_executor.h"
 #include "base/awaitable.h"
 #include "node_service/node_ref.h"
+#include "scada/status.h"
 
 #include <vector>
 
@@ -27,9 +28,15 @@ void CopyNodesToClipboard(AnyExecutor executor,
 // SessionService::HasProcessPermission(Permission::kWrite).
 enum class PasteLimits { kKeep, kDrop };
 
-Awaitable<void> PasteNodesFromClipboard(TaskManager& task_manager,
-                                        const scada::NodeId& new_parent_id,
-                                        PasteLimits limits);
+// Creates the nodes on the OS clipboard under `new_parent_id`. Answers
+// Bad_NothingToDo when the clipboard holds no nodes, Bad_CantParseString when
+// what it holds cannot be read, and Bad_NotSupported on a platform without node
+// clipboard. A node the server refuses is not an error here: `task_manager`
+// reports each of its tasks itself.
+Awaitable<scada::Status> PasteNodesFromClipboard(
+    TaskManager& task_manager,
+    const scada::NodeId& new_parent_id,
+    PasteLimits limits);
 
 Awaitable<void> PasteNodesFromNodeStateRecursive(TaskManager& task_manager,
                                                  scada::NodeState&& node_state,
