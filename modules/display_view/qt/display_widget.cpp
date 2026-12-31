@@ -2,7 +2,6 @@
 
 #include "aui/qt/theme_qt.h"
 #include "aui/translation.h"
-#include "display_view/display_live_data.h"
 #include "scada/date_time.h"
 
 #include <QApplication>
@@ -64,28 +63,7 @@ int SizeHintDimension(double value, int fallback) {
   return static_cast<int>(std::clamp(std::ceil(value), 1.0, 8192.0));
 }
 
-// The object `action` is on: of an alarm tag, the one it watches.
-std::string ActionObject(const DisplayAction& action) {
-  return DisplayAlarmTagObject(action.target).value_or(action.target);
-}
-
 }  // namespace
-
-std::vector<DisplayAction> DoubleClickActions(
-    std::vector<DisplayAction> double_click,
-    std::vector<DisplayAction> click) {
-  const auto is_other = [&double_click](const DisplayAction& action) {
-    return action.kind != DisplayActionKind::kOpenDisplay &&
-           std::ranges::none_of(
-               double_click, [&action](const DisplayAction& own) {
-                 return own.kind != DisplayActionKind::kOpenDisplay &&
-                        ActionObject(own) == ActionObject(action);
-               });
-  };
-  std::erase_if(click, is_other);
-  std::ranges::move(click, std::back_inserter(double_click));
-  return double_click;
-}
 
 QRectF DisplayPageRectToWidget(const DisplayRect& page_rect,
                                const DisplayRect& page_bounds,
@@ -547,9 +525,10 @@ void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->modifiers() == Qt::NoModifier) {
       double_clicked_at_ = event->timestamp();
       double_click_pos_ = event->pos();
-      ReportActions(DoubleClickActions(
-          ActionsAt(event->pos(), DisplayTrigger::kDoubleClick),
-          std::move(held)));
+      std::vector<DisplayAction> actions =
+          ActionsAt(event->pos(), DisplayTrigger::kDoubleClick);
+      std::ranges::move(held, std::back_inserter(actions));
+      ReportActions(actions);
     }
     return;
   }
