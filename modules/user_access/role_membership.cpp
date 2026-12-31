@@ -112,9 +112,12 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
       rule[scada::security::id::IdentityMappingRuleType_CriteriaType];
   const NodeRef criteria_node =
       rule[scada::security::id::IdentityMappingRuleType_Criteria];
-  // A property that failed is not found by its declaration, so it may be one
-  // of the two unless both are here.
-  if (!failure && (!type_node || !criteria_node))
+  // A property that failed may not be found by its declaration, so it may be
+  // one of the two unless both are here and read.
+  const auto is_read = [](const NodeRef& node) {
+    return node && node.status();
+  };
+  if (!failure && !(is_read(type_node) && is_read(criteria_node)))
     co_return failure;
 
   scada::Int32 criteria_type = 0;
