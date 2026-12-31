@@ -113,8 +113,8 @@ class FailoverSessionService final : public scada::SessionService {
   // Starts probing every one of `addresses` but `skip`. An address that an
   // earlier round is still probing is not asked twice, since the server keeps
   // one session per user: that probe's answer counts, or, if it was for another
-  // sign-in, its end is waited for. Not for longer than
-  // `earlier_probe_timeout_`.
+  // sign-in, its end is waited for. After `earlier_probe_timeout_` the server
+  // counts as one that gave no level, and is dialled unprobed.
   Awaitable<std::shared_ptr<ProbeRound>> StartProbes(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
@@ -124,7 +124,7 @@ class FailoverSessionService final : public scada::SessionService {
   // the highest ServiceLevel, for which the others are waited `timeout` after
   // the first level came. Without a level, the first in the list whose probe
   // has ended, `timeout` after the first did. Never one whose probe is under
-  // way.
+  // way, unless the round gave up waiting for an earlier round's.
   static Awaitable<std::size_t> NextServer(std::shared_ptr<ProbeRound> round,
                                            std::vector<std::size_t> untried,
                                            bool by_level,

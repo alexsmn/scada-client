@@ -549,14 +549,12 @@ TEST_F(FailoverSessionServiceTest, ReconnectDoesNotWaitLongForAnEarlierProbe) {
   reachable_ = {"a", "b"};
   levels_ = {{"a", 100}, {"b", 200}};
   scada::base::AsyncCompletion never{executor_};
-  bool first = true;
   FailoverSessionService service{
       inner_,
-      [this, never, &first,
-       answer = MakeProbe()](scada::SessionConnectParams params)
+      [this, never, answer = MakeProbe()](scada::SessionConnectParams params)
           -> scada::CoStatusOr<scada::UInt8> {
         auto level = answer(params);
-        if (Endpoint(params) == "b" && std::exchange(first, false))
+        if (Endpoint(params) == "b")
           co_await never.Wait();
         co_return co_await std::move(level);
       },
@@ -569,7 +567,7 @@ TEST_F(FailoverSessionServiceTest, ReconnectDoesNotWaitLongForAnEarlierProbe) {
   reachable_.erase("a");
   WaitAwaitable(executor_, service.Reconnect());
 
-  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b", "b"));
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
   never.Complete();
   executor_.Poll();

@@ -72,7 +72,7 @@ FailureWeight WeighFailure(const scada::Status& status, bool answered_in_time) {
     default:
       // Another vendor's transport error arrives as a code that is none of
       // ours.
-      if (scada::StatusCodeFromName(ToString(status.code())))
+      if (StatusCodeFromName(ToString(status.code())))
         return FailureWeight::kReason;
   }
   return answered_in_time ? FailureWeight::kAnswered : FailureWeight::kSilent;
@@ -257,20 +257,21 @@ struct FailoverSessionService::RunningProbes {
       const bool ended = co_await earlier->end.WaitFor(
           std::max(deadline - std::chrono::steady_clock::now(),
                    std::chrono::steady_clock::duration::zero()));
-      // Nobody waits for this answer any more.
-      if (running->generation != generation)
-        co_return scada::StatusCode::Bad_Disconnected;
+      // No second probe beside a silent one: it may be signed in, or yet to be.
       if (!ended)
-        break;
+        co_return scada::StatusCode::Bad_Timeout;
       if (earlier->generation == generation)
         co_return earlier->level;
+      // Nobody waits for the answer of a sign-in given up.
+      if (running->generation != generation)
+        co_return scada::StatusCode::Bad_Disconnected;
     }
 
     const AnyExecutor executor = co_await boost::asio::this_coro::executor;
     const auto current = std::make_shared<Probe>(
         Probe{.generation = generation,
               .end = scada::base::AsyncCompletion{executor}});
-    running->by_address.insert_or_assign(address, current);
+    running->by_address.emplace(address, current);
     std::exception_ptr error;
     try {
       current->level = co_await probe(std::move(params));
@@ -278,10 +279,7 @@ struct FailoverSessionService::RunningProbes {
       error = std::current_exception();
     }
     // Whatever happened, or a later probe would wait for this one for good.
-    if (const auto i = running->by_address.find(address);
-        i != running->by_address.end() && i->second == current) {
-      running->by_address.erase(i);
-    }
+    running->by_address.erase(address);
     current->end.Complete();
     if (error)
       std::rethrow_exception(error);
