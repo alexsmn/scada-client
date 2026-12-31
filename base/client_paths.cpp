@@ -2,9 +2,14 @@
 
 #include "base/path_service.h"
 #include "base/program_options.h"
+#include "base/utf_convert.h"
+#ifdef _WIN32
+#include "base/win/format_hresult.h"
+#endif
 
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -50,6 +55,17 @@ std::filesystem::path GetInstallDirFromExeDir(std::filesystem::path exe_dir) {
 #endif
 
   return exe_dir.parent_path();
+}
+
+// `error` of a file system call, in UTF-8.
+std::string DescribeError(const std::error_code& error) {
+#ifdef _WIN32
+  // message() there is in the ANSI code page.
+  return UtfConvert<char>(
+      FormatHresultUTF16(HRESULT_FROM_WIN32(error.value())));
+#else
+  return error.message();
+#endif
 }
 
 }  // namespace
@@ -132,7 +148,7 @@ bool PathProvider(int key, std::filesystem::path* result) {
         return false;
       cur = cur / "Library/Logs/Telecontrol/SCADA Client";
 #endif
-      create_dir = true;
+      create_dir = false;
       break;
 
     default:
@@ -155,6 +171,21 @@ bool PathProvider(int key, std::filesystem::path* result) {
 void RegisterPathProvider() {
   scada::base::PathService::RegisterProvider(PathProvider, PATH_START,
                                              PATH_END);
+}
+
+std::expected<std::filesystem::path, std::string> PrepareLogDirectory() {
+  std::filesystem::path path;
+  if (!scada::base::PathService::Get(DIR_LOG, &path) || path.empty())
+    return std::unexpected{std::string{"Cannot resolve client log directory"}};
+
+  std::error_code ec;
+  std::filesystem::create_directories(path, ec);
+  if (ec) {
+    return std::unexpected{std::format(
+        "Cannot create client log directory {}: {} (error {})",
+        UtfConvert<char>(path.u16string()), DescribeError(ec), ec.value())};
+  }
+  return path;
 }
 
 }  // namespace client

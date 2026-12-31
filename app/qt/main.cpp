@@ -83,7 +83,7 @@ class SafeApplication final : public QApplication {
   }
 };
 
-// `message` is UTF-8.
+// `message` is UTF-8; bytes that are not are left out.
 void ShowStartupTrace(const std::string& message) {
 #ifdef _WIN32
   const std::wstring wide_message = UtfConvert<wchar_t>(message);

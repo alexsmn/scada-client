@@ -8,7 +8,6 @@
 #include "base/client_paths.h"
 #include "base/path_service.h"
 #include "base/program_options.h"
-#include "base/utf_convert.h"
 #ifdef _WIN32
 #include "base/win/dump.h"
 #endif
@@ -18,23 +17,9 @@
 #include <Windows.h>
 #endif
 #include <filesystem>
-#include <format>
 #include <string>
-#include <system_error>
 
 namespace {
-
-std::expected<void, std::string> CreateLogDirectory(
-    const std::filesystem::path& path) {
-  std::error_code error;
-  std::filesystem::create_directories(path, error);
-  if (error) {
-    return std::unexpected{std::format(
-        "Cannot create client log directory {}: {} (error {})",
-        UtfConvert<char>(path.u16string()), error.message(), error.value())};
-  }
-  return {};
-}
 
 void InitE2eLogPathOverride() {
   auto log_dir = client::GetOptionValue("test-log-dir");
@@ -66,16 +51,13 @@ void InitCrashDump() {
 
 // Path service must be initialized before calling this function.
 std::expected<void, std::string> InitLogging() {
-  std::filesystem::path log_path;
-  if (!scada::base::PathService::Get(client::DIR_LOG, &log_path) ||
-      log_path.empty()) {
-    return std::unexpected{std::string{"Cannot resolve client log directory"}};
-  }
-  if (auto created = CreateLogDirectory(log_path); !created)
-    return created;
+  const std::expected<std::filesystem::path, std::string> log_path =
+      client::PrepareLogDirectory();
+  if (!log_path)
+    return std::unexpected{log_path.error()};
 
   {
-    auto path = log_path / "components.log";
+    auto path = *log_path / "components.log";
     InitBoostLogging({.path = path});
   }
   return {};
