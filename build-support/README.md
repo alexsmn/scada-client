@@ -209,10 +209,10 @@ deliberate: the old preset `environment` block only reached the compiler through
 
 ## One copy of the vcpkg libraries per machine (macOS)
 
-Every build tree gets its own `vcpkg_installed`, and it is most of the tree:
-3.74 GB of a server tier's 4.95 GB, 96 % of that being the debug halves of the
-libraries (measured 2026-12-27). ccache cannot help, since it caches our
-compiles and not the packages vcpkg unpacks.
+Every build tree gets its own `vcpkg_installed`, and it is most of the tree: in
+one measured on 2026-12-27, three quarters, nearly all of that being the debug
+halves of the libraries. ccache cannot help, since it caches our compiles and
+not the packages vcpkg unpacks.
 
 Set `SCADA_VCPKG_TREES` to a directory, in the environment or in
 `.scada-local.cmake`, and a new tree starts from an APFS clone of a tree the
@@ -225,15 +225,15 @@ have their libraries are left as they are. Off by default.
 **Do not turn on ccache's `file_clone` for the same purpose.** It
 [needs the cached objects stored uncompressed](https://ccache.dev/manual/4.13.6.html#config_file_clone),
 and the cache here compresses 9.3 times (`ccache --show-compression`,
-2026-12-27): the 20 GB cache would hold a ninth of what it holds now, to save at
-most the 0.3 GB of object files in a tier's tree.
+2026-12-27): the 20 GB cache would hold a ninth of what it holds now, to save
+only the object files, a small part of a tree.
 
 Every change under `ports/` or in a product's library list makes a new key, and
 the first build of a key unpacks its libraries in full: on 2026-12-28 the store
-held 21 trees of 94 GB, 76 GB of it shared with nothing.
-`tools/build/prune_build_trees.py` collects trees unused for 30 days; with
-`--by-space`, those unused for 3 days and the longest unused above 40 GB. A
-build that started from a deleted tree has its own clone and is not affected.
+held 21 trees of 94 GB, 76 GB of it shared with nothing. Nothing here deletes old
+trees: `<key>/<hash>.used` is touched on every use, so its age says which ones
+are no longer needed. A build that started from a deleted tree has its own clone
+and is not affected.
 
 ## Presets
 

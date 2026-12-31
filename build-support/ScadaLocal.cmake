@@ -135,9 +135,8 @@ endfunction()
 #
 # vcpkg's manifest mode gives every build tree its own `vcpkg_installed`, and
 # ccache does not help there: it caches our compiles, not the unpacked
-# packages. Measured 2026-12-27 on macOS, a tier's tree was 4.95 GB, of which
-# 3.74 GB was `vcpkg_installed`; ten build trees in each of twenty worktrees
-# filled a 926 GB disk.
+# packages. In a tree measured on macOS on 2026-12-27 they were three quarters
+# of its size, so a few dozen trees fill a disk.
 #
 # With `SCADA_VCPKG_TREES` naming a directory (a CMake or environment
 # variable), a new build tree starts from an APFS clone of a tree that the same
@@ -157,7 +156,7 @@ endfunction()
 #
 # Layout: <SCADA_VCPKG_TREES>/<key>/<hash of vcpkg/status>/ is an immutable
 # tree, <key>/current names the one to start from, and <key>/<hash>.used is
-# touched on every use, for tools/build/prune_build_trees.py.
+# touched on every use, so that its age tells which trees can be deleted.
 
 # The directory of stored trees, or empty when the feature is off.
 function(scada_vcpkg_trees_dir out)
@@ -173,8 +172,8 @@ endfunction()
 
 # Names the library set of the product being configured: what its manifest asks
 # for, the overlay ports, and the vcpkg checkout. Products whose manifests
-# differ only in name share a key, as nine of the ten server products do. An
-# input missing here is not a correctness problem -- see above.
+# differ only in name share a key. An input missing here is not a correctness
+# problem -- see above.
 function(scada_vcpkg_tree_key out)
   file(READ "${CMAKE_SOURCE_DIR}/vcpkg.json" _manifest)
   set(_inputs "")

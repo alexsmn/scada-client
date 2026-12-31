@@ -3,8 +3,8 @@
 // scada_qt_import_offscreen_platform_into_tests() (ScadaProductBase.cmake)
 // compiles this file into every test executable, whatever its entry point. A
 // test linked with GoogleTest's own main used to miss the default: every case
-// of display_modus_tests that made a QApplication put a Dock icon on the
-// developer's screen and took the focus (measured on macOS 2026-12-29).
+// that made a QApplication put a Dock icon on the developer's screen and took
+// the focus (measured on macOS 2026-12-29).
 
 #include "scada_qt_offscreen_platform.h"
 

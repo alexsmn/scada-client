@@ -606,9 +606,9 @@ unset(_scada_linter)
 #
 # Whose default. `scada_qt_offscreen_default.cpp` beside this file goes into
 # every imported target and applies the header's default before main(), so no
-# test can miss it by its choice of entry point. `display_modus_tests` did,
-# linking GoogleTest's own main (2026-12-29). The entry points still apply it
-# themselves; the second call changes nothing.
+# test can miss it by its choice of entry point, as one that linked GoogleTest's
+# own main did (2026-12-29). The entry points still apply it themselves; the
+# second call changes nothing.
 #
 # Which plugin is left out. On macOS a test does not link the `cocoa` plugin,
 # which a static Qt adds by itself. Its qcocoatheme.mm asks AppKit for system
