@@ -2533,6 +2533,14 @@
         <translation>Отправка проверочной SMS</translation>
     </message>
     <message>
+        <source>Publishing a display</source>
+        <translation>Публикация мнемосхемы</translation>
+    </message>
+    <message>
+        <source>Discarding a display draft</source>
+        <translation>Удаление черновика мнемосхемы</translation>
+    </message>
+    <message>
         <source>Length</source>
         <translation>Длина</translation>
     </message>
