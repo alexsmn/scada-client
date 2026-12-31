@@ -104,10 +104,8 @@ DisplayWidget::DisplayWidget(QWidget* parent) : QWidget{parent} {
   blink_timer_.setTimerType(Qt::PreciseTimer);
   connect(&blink_timer_, &QTimer::timeout, this, [this] { Blink(); });
   held_click_timer_.setSingleShot(true);
-  connect(&held_click_timer_, &QTimer::timeout, this, [this] {
-    const std::vector<DisplayAction> actions = std::exchange(held_click_, {});
-    ReportActions(actions);
-  });
+  connect(&held_click_timer_, &QTimer::timeout, this,
+          [this] { ReportActions(TakeHeldClick()); });
 }
 
 DisplayWidget::~DisplayWidget() = default;
@@ -120,8 +118,7 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
   document_.reset();
   readings_.clear();
   blink_timer_.stop();
-  held_click_timer_.stop();
-  held_click_.clear();
+  TakeHeldClick();
   stale_region_.reset();
   // A selection is a position in the OLD document and means nothing in the
   // new one, so it goes before the load rather than being left to paint over
@@ -408,12 +405,15 @@ void DisplayWidget::showEvent(QShowEvent* event) {
 }
 
 void DisplayWidget::hideEvent(QHideEvent* event) {
+  TakeHeldClick();
   QWidget::hideEvent(event);
   blink_timer_.stop();
 }
 
 void DisplayWidget::mousePressEvent(QMouseEvent* event) {
   setFocus(Qt::MouseFocusReason);
+  // The second press of a double click does not come here.
+  TakeHeldClick();
   press_pos_.reset();
   menu_pos_.reset();
   if (event->button() == Qt::RightButton)
@@ -474,6 +474,16 @@ void DisplayWidget::TriggerClick(const QPoint& point) {
   ReportActions(actions);
 }
 
+std::vector<DisplayAction> DisplayWidget::TakeHeldClick() {
+  held_click_timer_.stop();
+  return std::exchange(held_click_, {});
+}
+
+void DisplayWidget::focusOutEvent(QFocusEvent* event) {
+  TakeHeldClick();
+  QWidget::focusOutEvent(event);
+}
+
 void DisplayWidget::ReportActions(const std::vector<DisplayAction>& actions) {
   // Last: opening another display may close this one.
   if (action_callback_ && !actions.empty())
@@ -481,6 +491,7 @@ void DisplayWidget::ReportActions(const std::vector<DisplayAction>& actions) {
 }
 
 void DisplayWidget::contextMenuEvent(QContextMenuEvent* event) {
+  TakeHeldClick();
   if (!menu_callback_ || !document_) {
     event->ignore();
     return;
@@ -504,11 +515,9 @@ void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   if (event->button() == Qt::LeftButton && action_callback_) {
     // With a modifier it is two picks for a multiple selection.
     if (event->modifiers() == Qt::NoModifier) {
-      held_click_timer_.stop();
       std::vector<DisplayAction> actions =
           ActionsAt(event->pos(), DisplayTrigger::kDoubleClick);
-      std::ranges::move(std::exchange(held_click_, {}),
-                        std::back_inserter(actions));
+      std::ranges::move(TakeHeldClick(), std::back_inserter(actions));
       ReportActions(actions);
     }
     return;

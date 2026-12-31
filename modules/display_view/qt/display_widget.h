@@ -125,8 +125,8 @@ class DisplayWidget : public QWidget {
   // or double-clicks: never empty, and the first there is anything to do for is
   // the one to do. Where a shape answers to a double click too, its click waits
   // to see whether it becomes one; a double click then names the click's
-  // actions after its own. A click is a press and a release at one place without a
-  // modifier key: a click with one only picks shapes.
+  // actions after its own. A click is a press and a release at one place
+  // without a modifier key: a click with one only picks shapes.
   using ActionCallback =
       std::function<void(const std::vector<DisplayAction>& actions)>;
   void set_action_callback(ActionCallback callback) {
@@ -201,6 +201,7 @@ class DisplayWidget : public QWidget {
   void paintEvent(QPaintEvent* event) override;
   void mousePressEvent(QMouseEvent* event) override;
   void mouseReleaseEvent(QMouseEvent* event) override;
+  void focusOutEvent(QFocusEvent* event) override;
   void mouseDoubleClickEvent(QMouseEvent* event) override;
   void contextMenuEvent(QContextMenuEvent* event) override;
   void showEvent(QShowEvent* event) override;
@@ -216,6 +217,9 @@ class DisplayWidget : public QWidget {
   // Reports what the display does on a click at `point`, when it does, or holds
   // it while it may still become a double click.
   void TriggerClick(const QPoint& point);
+  // Forgets the held click: the operator has gone on to something else. Returns
+  // what it asked for.
+  std::vector<DisplayAction> TakeHeldClick();
   void ReportActions(const std::vector<DisplayAction>& actions);
   void SetSelection(std::optional<DisplayShapeHit> selection);
 

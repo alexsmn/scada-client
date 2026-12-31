@@ -360,11 +360,16 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   QTest::mouseRelease(&widget, Qt::LeftButton, Qt::NoModifier, page);
   EXPECT_TRUE(done.empty());
   // An acknowledgement, which is the host's to send.
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  EXPECT_TRUE(done.empty());
   QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   // Then what the click it began with names, should nothing be waiting there.
   EXPECT_EQ(done, (std::vector<std::string>{"{TIT.1001}", "other.vds"}));
   done.clear();
 
+  // Forgotten when something else is pressed before it is known.
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, page);
   // Not before it is known to be no double click.
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
   EXPECT_TRUE(done.empty());
