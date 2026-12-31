@@ -1,6 +1,6 @@
 client_module(client_profile)
 
-client_module_link_libraries(client_profile PUBLIC aui)
+client_module_link_libraries(client_profile PUBLIC client_include_roots aui)
 
 client_module_link_libraries(client_profile PRIVATE
   client_base

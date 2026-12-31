@@ -3,6 +3,7 @@ add_subdirectory(transport)
 client_module(client_properties)
 
 client_module_link_libraries(client_properties PUBLIC
+  client_include_roots
   aui
   node_service
 )

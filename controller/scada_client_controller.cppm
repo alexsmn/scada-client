@@ -47,6 +47,7 @@ module;
 #include "controller/controller_registry.h"
 #include "controller/node_id_set.h"
 #include "controller/open_context.h"
+#include "controller/period_comparison.h"
 #include "controller/selection_model.h"
 #include "controller/time_model.h"
 #include "controller/window_info.h"
@@ -180,4 +181,11 @@ export {
   // and command_manager.h (CommandManager). Exported once, after all GMF
   // includes, so both overloads are captured.
   using ::GroupCommands;
+
+  // period_comparison.h
+  using ::PeriodComparison;
+  using ::PeriodComparisonShift;
+  using ::PeriodComparisonName;
+  using ::ParsePeriodComparison;
+  using ::PeriodComparisonSuffix;
 }  // export

@@ -43,18 +43,25 @@ module;
 // ---- Global module fragment: headers stay the source of truth ----
 #include "services/alias_resolver_factory.h"
 #include "services/alias_service.h"
+#include "services/connection_manager.h"
 #include "services/connection_state_reporter.h"
 #include "services/create_tree.h"
 #include "services/data_quality.h"
 #include "services/device_state_notifier.h"
+#include "services/failover_session_service.h"
 #include "services/legacy_event_severity.h"
+#include "services/limit_band.h"
+#include "services/operator_number.h"
 #include "services/server_kind.h"
+#include "services/sparkline.h"
 #include "services/speech_service.h"
 #include "services/speech_service_impl.h"
 #include "services/task_manager.h"
 #include "services/task_manager_impl.h"
 #include "services/telemetry.h"
 #include "services/telemetry_client.h"
+#include "services/tracing_data_services.h"
+#include "services/user_node_session.h"
 
 export module scada.client.services;
 
@@ -115,4 +122,46 @@ export {
   using ::TelemetryEvent;
   using ::TelemetrySender;
   using ::TelemetryType;
+
+  // connection_manager.h
+  using ::ConnectionDefinition;
+  using ::ConnectionDefinitionsToJson;
+  using ::ConnectionDefinitionsFromJson;
+  using ::kConnectionsSettingName;
+  using ::ReadConnectionDefinitions;
+  using ::WriteConnectionDefinitions;
+  using ::ConnectionManager;
+  using ::ConnectionManagerContext;
+
+  // failover_session_service.h
+  using ::SplitServerAddresses;
+  using ::SetServerAddress;
+  using ::ServiceLevelProbe;
+  using ::FailoverSessionService;
+
+  // limit_band.h
+  using ::LimitValues;
+  using ::LimitBand;
+  using ::LimitBandFor;
+  using ::IsAlarmBand;
+  using ::IsHighBand;
+  using ::ReadLimitValues;
+  using ::FetchLimitBands;
+
+  // operator_number.h
+  using ::ParseOperatorNumber;
+
+  // sparkline.h
+  using ::kSparklineWindow;
+  using ::SparklinePoint;
+  using ::ComputeSparklinePoints;
+  using ::NumericSeries;
+
+  // tracing_data_services.h
+  using ::TraceDataServices;
+  using ::ServiceContextUnder;
+
+  // user_node_session.h
+  using ::ResolveUserNode;
+  using ::UserNodeSessionService;
 }  // export
