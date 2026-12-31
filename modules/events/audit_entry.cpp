@@ -18,8 +18,8 @@ namespace {
 
 // The method names the Server writes, untranslated, at the head of a method
 // audit (the `method_name` choices in the security module's user_management,
-// role_set and security io managers, and the historian's alarm e-mail), each
-// with the English source of its action name. The Russian is in
+// role_set and security io managers, and the historian's alarm e-mail and
+// SMS), each with the English source of its action name. The Russian is in
 // app/qt/client_ru.ts.
 constexpr std::array<std::pair<std::u16string_view, std::string_view>, 13>
     kAuditedMethods = {{

@@ -79,8 +79,8 @@ TEST(AuditEntry, EveryAuditedMethodIsNamed) {
   for (std::u16string_view method :
        {u"AddUser", u"ModifyUser", u"RemoveUser", u"ChangePassword",
         u"VerifyPassword", u"AddRole", u"RemoveRole", u"AddIdentity",
-        u"RemoveIdentity", u"SetAlarmEmail", u"SendTestEmail",
-        u"SetAlarmSms", u"SendTestSms"}) {
+        u"RemoveIdentity", u"SetAlarmEmail", u"SendTestEmail", u"SetAlarmSms",
+        u"SendTestSms"}) {
     // gtest prints both u16 strings; a char message would narrow char16_t,
     // which MSVC rejects (C4244 as an error).
     EXPECT_NE(DescribeAuditEvent(MethodAudit(), method).action, method);
