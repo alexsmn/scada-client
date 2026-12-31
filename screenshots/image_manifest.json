@@ -1911,7 +1911,7 @@
       "published": true,
       "parity_key": "simulation-items",
       "referenced_from": [
-        "client/workbench.md"
+        "dev/simulation.md"
       ],
       "notes": "Simulation-signals admin table (SimulationItems window) under --theme: validates the generic aui::Grid token adoption (backlog 5.1) — flat themed header, hairline gridlines, accent selection — which every node-table admin surface (Formats / Simulation / Historical DBs) shares while keeping inline editing. Needs the SimulationSignals folder + SimulationSignalType added to scada_test_address_space.h and four fixture signals (SCADA.9301-9304). Published 2026-11-22 (1103) after two fixes: the fixture folder is typed with its own folder type and <placeholder>, without which the table had only its name columns; and the property service fetches each declaration's data type before choosing a definition, without which the «Тип» enumeration column was dropped (ScreenshotGenerator.AdminTablesOfferEveryPropertyColumn). Colours are palette indices, not RGB.",
       "captured": {
