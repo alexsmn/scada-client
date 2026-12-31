@@ -189,7 +189,7 @@ std::unique_ptr<UiView> GraphView::Init(const WindowDefinition& definition) {
   // The series' colour and display flags are the shell Inspector's to render,
   // through GetSeriesModel() — this view returns the bare chart. It carried a
   // SeriesInspector of its own down the right edge until 2026-08-30, which put
-  // two inspectors on screen naming the same series where trend.html draws one.
+  // two inspectors on screen naming the same series where graph.html draws one.
   return std::unique_ptr<UiView>{graph_};
 }
 

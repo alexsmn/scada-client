@@ -51,7 +51,7 @@ class MetrixGraph : private MetrixGraphContext, public Graph {
 
 #if defined(UI_QT)
     // The value-grid readout: per-series swatch + name and
-    // current/min/max/average/at-cursor columns (see trend.html). `ThemedSize`
+    // current/min/max/average/at-cursor columns (see graph.html). `ThemedSize`
     // is the size that layout requires for it.
     void PaintThemed(QPainter& painter) const;
     QSize ThemedSize() const;
