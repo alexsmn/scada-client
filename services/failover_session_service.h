@@ -74,8 +74,10 @@ class FailoverSessionService final : public scada::SessionService {
   // would otherwise hold the sign-in for the system's TCP connect timeout.
   static constexpr std::chrono::seconds kProbeTimeout{3};
 
-  FailoverSessionService(std::shared_ptr<scada::SessionService> inner,
-                         ServiceLevelProbe probe);
+  FailoverSessionService(
+      std::shared_ptr<scada::SessionService> inner,
+      ServiceLevelProbe probe,
+      std::chrono::milliseconds probe_timeout = kProbeTimeout);
 
   // scada::SessionService
   Awaitable<void> Connect(scada::SessionConnectParams params) override;
@@ -94,7 +96,7 @@ class FailoverSessionService final : public scada::SessionService {
 
  private:
   // Probes every one of `addresses` but `skip` at once and returns the index of
-  // the one to connect to, or nullopt when none answered within kProbeTimeout.
+  // the one to connect to, or nullopt when none answered in time.
   Awaitable<std::optional<std::size_t>> SelectByServiceLevel(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
@@ -106,6 +108,7 @@ class FailoverSessionService final : public scada::SessionService {
 
   const std::shared_ptr<scada::SessionService> inner_;
   const ServiceLevelProbe probe_;
+  const std::chrono::milliseconds probe_timeout_;
 
   // The parameters of the last connect, with every address of the set; unset
   // before the first connect and after a disconnect.

@@ -208,7 +208,8 @@ TEST_F(FailoverSessionServiceTest, DoesNotWaitForAServerThatStaysSilent) {
           co_await never.Wait();
         }
         co_return co_await answer(std::move(params));
-      }};
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{100}};
 
   auto result = StartAwaitable(
       executor_,
@@ -218,7 +219,6 @@ TEST_F(FailoverSessionServiceTest, DoesNotWaitForAServerThatStaysSilent) {
   EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
   EXPECT_THAT(ConnectedEndpoints(), IsEmpty());
 
-  executor_.Advance(FailoverSessionService::kProbeTimeout);
   EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
 }

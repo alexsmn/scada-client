@@ -78,8 +78,11 @@ std::vector<std::string> SplitServerAddresses(std::string_view text) {
 
 FailoverSessionService::FailoverSessionService(
     std::shared_ptr<scada::SessionService> inner,
-    ServiceLevelProbe probe)
-    : inner_{std::move(inner)}, probe_{std::move(probe)} {}
+    ServiceLevelProbe probe,
+    std::chrono::milliseconds probe_timeout)
+    : inner_{std::move(inner)},
+      probe_{std::move(probe)},
+      probe_timeout_{probe_timeout} {}
 
 Awaitable<void> FailoverSessionService::Connect(
     scada::SessionConnectParams params) {
@@ -197,7 +200,7 @@ FailoverSessionService::SelectByServiceLevel(
             });
   }
   if (round->pending != 0)
-    co_await round->answered.WaitFor(kProbeTimeout);
+    co_await round->answered.WaitFor(probe_timeout_);
 
   std::optional<std::size_t> best;
   scada::UInt8 best_level = 0;
