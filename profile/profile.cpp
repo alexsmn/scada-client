@@ -15,7 +15,7 @@
 #include "model/node_id_util.h"
 #include "model/scada_node_ids.h"
 
-#include <stdexcept>
+#include <exception>
 #include <system_error>
 
 namespace {
@@ -122,8 +122,14 @@ void Profile::RewritePageReferences(boost::json::value& page,
 void Profile::Load() {
   BOOST_LOG_TRIVIAL(info) << "Load profile";
 
+  const std::expected<std::filesystem::path, std::string> path = GetFilePath();
+  if (!path) {
+    BOOST_LOG_TRIVIAL(error) << "Profile load error " << path.error();
+    return;
+  }
+
   std::string error_message;
-  if (auto data = LoadJsonFromFile(GetFilePath(), &error_message)) {
+  if (auto data = LoadJsonFromFile(*path, &error_message)) {
     Load(*data);
   } else {
     BOOST_LOG_TRIVIAL(error) << "Profile load error " << error_message;
@@ -254,13 +260,16 @@ void Profile::Save() {
   BOOST_LOG_TRIVIAL(info) << "Save profile";
 
   // The writers and serializers are registered by modules that read
-  // `data_` back through as_object(), and GetFilePath() throws when the
-  // private directory cannot be resolved. This is called from a destructor,
-  // so nothing may escape.
+  // `data_` back through as_object(), which throws. This is called from a
+  // destructor, so nothing may escape.
   try {
     auto data = SaveToValue();
 
-    if (SaveJsonToFile(data, GetFilePath()))
+    const std::expected<std::filesystem::path, std::string> path =
+        GetFilePath();
+    if (!path)
+      BOOST_LOG_TRIVIAL(error) << "Profile save error: " << path.error();
+    else if (SaveJsonToFile(data, *path))
       BOOST_LOG_TRIVIAL(info) << "Profile saved";
     else
       BOOST_LOG_TRIVIAL(error) << "Profile save error";
@@ -382,11 +391,11 @@ boost::json::value Profile::SerializeToValue() const {
   return data;
 }
 
-std::filesystem::path Profile::GetFilePath() {
+std::expected<std::filesystem::path, std::string> Profile::GetFilePath() const {
   std::filesystem::path path;
   if (!scada::base::PathService::Get(client::DIR_PRIVATE, &path) ||
       path.empty()) {
-    throw std::runtime_error{"Cannot resolve client profile directory"};
+    return std::unexpected{"Cannot resolve client profile directory"};
   }
   if (file_suffix_.empty())
     return path / "profile.json";
@@ -394,12 +403,9 @@ std::filesystem::path Profile::GetFilePath() {
 }
 
 bool Profile::HasFile() {
-  try {
-    std::error_code ec;
-    return std::filesystem::is_regular_file(GetFilePath(), ec);
-  } catch (const std::exception&) {
-    return false;
-  }
+  const std::expected<std::filesystem::path, std::string> path = GetFilePath();
+  std::error_code ec;
+  return path && std::filesystem::is_regular_file(*path, ec);
 }
 
 void Profile::SetAccountKey(std::string_view account_key) {

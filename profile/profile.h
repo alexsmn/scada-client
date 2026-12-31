@@ -11,6 +11,7 @@
 
 #include <boost/json.hpp>
 #include <boost/signals2/signal.hpp>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -245,7 +246,8 @@ class Profile {
  private:
   boost::json::value SerializeToValue() const;
 
-  std::filesystem::path GetFilePath();
+  // The file of this account's profile, or why there is none.
+  std::expected<std::filesystem::path, std::string> GetFilePath() const;
 
   // Rewrites the node references in the window items of a serialized page, to
   // (`to_stored`) or from the stored `nsu=` form.

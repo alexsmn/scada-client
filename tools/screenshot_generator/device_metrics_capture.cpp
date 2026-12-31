@@ -56,9 +56,14 @@ void SaveDeviceMetricsScreenshot(const ScreenshotSpec& spec,
   scada::screenshot_generator::FetchNodesResident(executor, node_service,
                                                   supertypes);
 
-  WindowDefinition window_definition =
+  const scada::StatusOr<WindowDefinition> made =
       scada::screenshot_generator::WaitForAwaitable(
           executor, MakeDeviceMetricsWindowDefinitionAsync(executor, device));
+  if (!made.ok()) {
+    ADD_FAILURE() << spec.filename << ": " << ToString(made.status());
+    return;
+  }
+  const WindowDefinition& window_definition = *made;
 
   // A metrics sheet whose type declarations never became resident builds with
   // a header column and no metric cells, and renders as a bare frame — the

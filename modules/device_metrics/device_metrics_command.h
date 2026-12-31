@@ -3,6 +3,7 @@
 #include "base/any_executor.h"
 #include "base/awaitable.h"
 #include "profile/window_definition.h"
+#include "scada/status_or.h"
 
 #include <optional>
 #include <span>
@@ -29,6 +30,8 @@ WindowDefinition MakeDeviceMetricsWindowDefinitionSync(
     std::u16string title,
     std::span<const NodeRef> devices);
 
-Awaitable<WindowDefinition> MakeDeviceMetricsWindowDefinitionAsync(
-    AnyExecutor executor,
-    const NodeRef& device);
+// The metrics sheet of `device` and the devices under it. Answers
+// Bad_WrongTypeId when the type of `device` is not known.
+Awaitable<scada::StatusOr<WindowDefinition>>
+MakeDeviceMetricsWindowDefinitionAsync(AnyExecutor executor,
+                                       const NodeRef& device);

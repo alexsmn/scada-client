@@ -216,9 +216,10 @@ TEST_F(DeviceMetricsCommandTest, MakeDeviceMetricsWindowDefinitionAsync) {
       WaitAwaitable(executor_, MakeDeviceMetricsWindowDefinitionAsync(
                                    executor_, GetNode(device1->id())));
 
-  EXPECT_EQ(window_definition.title, u"Device 1");
+  ASSERT_TRUE(window_definition.ok());
+  EXPECT_EQ(window_definition->title, u"Device 1");
 
-  auto header_row = window_definition.items |
+  auto header_row = window_definition->items |
                     filtered([](const WindowItem& window_item) {
                       return window_item.name == "SheetCell" &&
                              window_item.GetInt("row", -1) == 1;
@@ -295,7 +296,8 @@ TEST_F(DeviceMetricsCommandTest, CollectNodesRecursiveAsyncUsesCoroutineBody) {
 
 TEST_F(DeviceMetricsCommandTest,
        MakeDeviceMetricsWindowDefinitionRejectsNodeWithoutTypeDefinition) {
-  EXPECT_THROW(WaitAwaitable(executor_, MakeDeviceMetricsWindowDefinitionAsync(
-                                            executor_, NodeRef{})),
-               std::runtime_error);
+  EXPECT_EQ(WaitAwaitable(executor_, MakeDeviceMetricsWindowDefinitionAsync(
+                                         executor_, NodeRef{}))
+                .status(),
+            scada::StatusCode::Bad_WrongTypeId);
 }

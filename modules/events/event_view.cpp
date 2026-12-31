@@ -3,7 +3,6 @@
 #include "aui/dialog_service.h"
 #include "aui/models/table_column.h"
 #include "aui/prompt_dialog.h"
-#include "aui/resource_error.h"
 #include "aui/show_message_box.h"
 #include "aui/table.h"
 #include "aui/translation.h"
@@ -28,6 +27,7 @@
 #include "ui/common/client_utils.h"
 
 #include <algorithm>
+#include <expected>
 
 #if defined(UI_QT)
 #include "aui/severity_colors.h"
@@ -94,11 +94,13 @@ scada::EventSeverity ToModelSeverityMin(scada::EventSeverity severity) {
                                          : severity;
 }
 
-scada::EventSeverity ParseSeverity(std::u16string_view str) {
+// Reads the threshold the operator typed, or answers what to tell them.
+std::expected<scada::EventSeverity, std::u16string> ParseSeverity(
+    std::u16string_view str) {
   unsigned severity = 0;
   if (!Parse(str, severity) || severity > scada::kSeverityMax) {
-    throw ResourceError{u16format(Translate("Enter a number from {} to {}."),
-                                  scada::kSeverityMin, scada::kSeverityMax)};
+    return std::unexpected{u16format(Translate("Enter a number from {} to {}."),
+                                     scada::kSeverityMin, scada::kSeverityMax)};
   }
 
   // TODO: Checked cast.
@@ -774,22 +776,14 @@ Awaitable<void> EventView::SelectSeverityAsync() {
   if (alive.canceled())
     co_return;
 
-  // Parse + apply. Preserve the original behavior where a bad value
-  // pops up an error message box via `ShowResourceError` and then
-  // rejects the coroutine with the same exception.
-  // MSVC rejects `co_await` inside a `catch` block, so the exception is
-  // captured here and awaited after the `try` has unwound.
-  std::exception_ptr parse_error;
-  try {
-    SetSeverityMin(ParseSeverity(text));
-  } catch (...) {
-    parse_error = std::current_exception();
+  const std::expected<scada::EventSeverity, std::u16string> severity =
+      ParseSeverity(text);
+  if (!severity) {
+    co_await dialog_service_.RunMessageBox(
+        severity.error(), /*title=*/FilterTitle(), MessageBoxMode::Error);
+    co_return;
   }
-  if (parse_error) {
-    co_await ShowResourceError<void>(dialog_service_, /*title=*/FilterTitle(),
-                                     parse_error);
-  }
-  co_return;
+  SetSeverityMin(*severity);
 }
 
 bool EventView::HasCustomSeverityMin() const {

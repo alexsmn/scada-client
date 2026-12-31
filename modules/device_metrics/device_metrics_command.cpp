@@ -2,6 +2,7 @@
 
 #include "aui/translation.h"
 #include "base/awaitable.h"
+#include "base/boost_log.h"
 #include "common/formula_util.h"
 #include "controller/action.h"
 #include "controller/command_registry.h"
@@ -33,11 +34,19 @@ DeviceMetricsModule::DeviceMetricsModule(DeviceMetricsModuleContext&& context)
                 executor,
                 [executor, main_window = context.main_window.GetRef(),
                  node = context.selection.node()]() mutable -> Awaitable<void> {
-                  auto window_definition =
+                  const scada::StatusOr<WindowDefinition> window_definition =
                       co_await MakeDeviceMetricsWindowDefinitionAsync(executor,
                                                                       node);
+                  if (!window_definition.ok()) {
+                    BoostLogger logger{LOG_NAME("DeviceMetrics")};
+                    LOG_WARNING(logger)
+                        << "The metrics of the device cannot be shown"
+                        << LOG_TAG("Status",
+                                   ToString(window_definition.status()));
+                    co_return;
+                  }
                   if (MainWindowInterface* window = main_window.get())
-                    co_await window->OpenView(window_definition);
+                    co_await window->OpenView(*window_definition);
                   co_return;
                 });
           },
@@ -107,11 +116,11 @@ WindowDefinition MakeDeviceMetricsWindowDefinitionSync(
   return win;
 }
 
-Awaitable<WindowDefinition> MakeDeviceMetricsWindowDefinitionAsync(
-    AnyExecutor executor,
-    const NodeRef& device) {
+Awaitable<scada::StatusOr<WindowDefinition>>
+MakeDeviceMetricsWindowDefinitionAsync(AnyExecutor executor,
+                                       const NodeRef& device) {
   if (!device.type_definition()) {
-    throw std::runtime_error{"Device type"};
+    co_return scada::StatusCode::Bad_WrongTypeId;
   }
 
   auto devices = co_await CollectNodesRecursiveAsync(
