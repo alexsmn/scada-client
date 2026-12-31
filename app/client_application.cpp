@@ -636,15 +636,16 @@ scada::CoStatus ClientApplication::SaveProfileToServer(
   co_return status;
 }
 
-Awaitable<void> ClientApplication::Start() {
+Awaitable<bool> ClientApplication::Start() {
   return StartAsync();
 }
 
-Awaitable<void> ClientApplication::StartAsync() {
+Awaitable<bool> ClientApplication::StartAsync() {
   RegisterClientApplicationModules();
-  co_await LoginAsync(/*allow_auto_login=*/true);
+  if (!co_await LoginAsync(/*allow_auto_login=*/true))
+    co_return false;
   co_await PostLoginAsync();
-  co_return;
+  co_return true;
 }
 
 Awaitable<void> ClientApplication::PostLoginAsync() {
@@ -1087,15 +1088,7 @@ void ClientApplication::CreateMainWindow(const PostLoginContext& ctx) {
               [this] { CoSpawn(executor_, [this] { return Quit(); }); },
           .scada_services_ = ctx.audited_scada_services,
           .login_handler_ =
-              [this] {
-                CoSpawn(executor_, [this]() -> Awaitable<void> {
-                  try {
-                    co_await Login();
-                  } catch (const LoginCanceled&) {
-                    // The user closed the dialog; the session stays as it was.
-                  }
-                });
-              },
+              [this] { CoSpawn(executor_, [this] { return Login(); }); },
           .sign_out_handler_ =
               [this] { CoSpawn(executor_, [this] { return SignOut(); }); },
           .task_manager_ = *task_manager_,
@@ -1148,7 +1141,8 @@ void ClientApplication::CreateMainWindow(const PostLoginContext& ctx) {
 // else -- or follows a sign-out whose own dialog was cancelled -- the session
 // is rebuilt for them, exactly as a completed sign-out would have.
 Awaitable<void> ClientApplication::Login() {
-  co_await LoginAsync(/*allow_auto_login=*/false);
+  if (!co_await LoginAsync(/*allow_auto_login=*/false))
+    co_return;
   if (session_rebuild_pending_ || SignedInAccountChanged())
     co_await RebuildSessionAsync();
   co_return;
@@ -1163,7 +1157,7 @@ bool ClientApplication::SignedInAccountChanged() const {
   return user_id != profile_user_id_;
 }
 
-Awaitable<void> ClientApplication::LoginAsync(bool allow_auto_login) {
+Awaitable<bool> ClientApplication::LoginAsync(bool allow_auto_login) {
   LOG_INFO(*logger_) << ("Login");
 
   DataServicesContext services_context{logger_,
@@ -1175,11 +1169,10 @@ Awaitable<void> ClientApplication::LoginAsync(bool allow_auto_login) {
 
   auto services =
       co_await login_handler_(std::move(services_context), allow_auto_login);
-  if (!services) {
-    throw LoginCanceled{};
-  }
+  if (!services)
+    co_return false;
   OnLoginCompleted(std::move(*services));
-  co_return;
+  co_return true;
 }
 
 void ClientApplication::OnLoginCompleted(const DataServices& data_services) {
@@ -1248,9 +1241,7 @@ Awaitable<void> ClientApplication::SignOutAsync() {
 
   // Never an automatic login here: signing out is how one operator hands the
   // workstation to the next (backlog 934).
-  try {
-    co_await LoginAsync(/*allow_auto_login=*/false);
-  } catch (const LoginCanceled&) {
+  if (!co_await LoginAsync(/*allow_auto_login=*/false)) {
     LOG_INFO(*logger_) << ("Sign out: login dialog cancelled");
     session_rebuild_pending_ = true;
     co_return;

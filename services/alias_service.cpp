@@ -192,7 +192,7 @@ Awaitable<void> AliasService::Load(CancelationRef cancelation) {
     // Nothing would read the aliases again, nor answer those who wait, if this
     // ended here.
     if (cancelation.canceled())
-      throw;
+      co_return;
   }
   loading_ = false;
   const bool changed = std::exchange(stale_, false);

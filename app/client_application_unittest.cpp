@@ -252,7 +252,7 @@ class ClientApplicationTest : public ClientApplicationTestBase {
   ~ClientApplicationTest();
 
  protected:
-  void StartApp() { Wait(app_.Start()); }
+  void StartApp() { EXPECT_TRUE(Wait(app_.Start())); }
 
   // Answers `Cancel` unless a test stubs it, which declines a retry.
   NiceMock<MockDialogService> session_end_dialog_;
@@ -312,7 +312,7 @@ TEST(ShutdownStackTest, RunsSinglePushedAction) {
   EXPECT_TRUE(ran);
 }
 
-TEST_F(ClientApplicationTest, LoginFailed) {
+TEST_F(ClientApplicationTest, StartSaysThatTheLoginWasCanceled) {
   EXPECT_CALL(login_handler_,
               Call(/*services_context=*/_, /*allow_auto_login=*/_))
       .WillOnce([](DataServicesContext&&,
@@ -321,7 +321,7 @@ TEST_F(ClientApplicationTest, LoginFailed) {
       });
 
   auto started = app_.Start();
-  EXPECT_THROW(Wait(std::move(started)), LoginCanceled);
+  EXPECT_FALSE(Wait(std::move(started)));
 }
 
 TEST_F(ClientApplicationTest, QuitAfterCanceledLoginResolves) {
@@ -333,7 +333,7 @@ TEST_F(ClientApplicationTest, QuitAfterCanceledLoginResolves) {
       });
 
   auto started = app_.Start();
-  EXPECT_THROW(Wait(std::move(started)), LoginCanceled);
+  EXPECT_FALSE(Wait(std::move(started)));
   EXPECT_NO_THROW(Wait(app_.Quit()));
 }
 
@@ -394,7 +394,7 @@ TEST_F(ClientApplicationTest, StartWaitsForLoginBeforePostLogin) {
 
   // Resolve the login and verify Start() now completes.
   pending_login.Complete();
-  WaitForClientApplicationAwaitable(io_context_, started);
+  EXPECT_TRUE(WaitForClientApplicationAwaitable(io_context_, started));
 }
 
 // Backlog 934: only the sign-in at application start may be submitted by a
@@ -935,7 +935,7 @@ TEST_F(ClientApplicationTestBase, DisplaysActualDataOnStart) {
                                .node_service_override_ = node_service_override_,
                                .module_configurator_ = MakeUnitTestModules()}};
 
-  Wait(app.Start());
+  EXPECT_TRUE(Wait(app.Start()));
 
   TimedDataSpec timed_data;
   timed_data.Connect(app.timed_data_service(), node_id);
@@ -1025,7 +1025,7 @@ TEST_F(ClientApplicationConfiguratorTest,
       .module_configurator_ = std::move(capturing_configurator),
   }};
 
-  Wait(app.Start());
+  EXPECT_TRUE(Wait(app.Start()));
 
   EXPECT_TRUE(called);
   EXPECT_EQ(captured_profile, &app.profile());

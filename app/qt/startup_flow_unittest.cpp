@@ -17,9 +17,13 @@ Awaitable<void> Resolve() {
   co_return;
 }
 
-Awaitable<void> Reject(std::exception_ptr error) {
+Awaitable<bool> Started(bool signed_in) {
+  co_return signed_in;
+}
+
+Awaitable<bool> Reject(std::exception_ptr error) {
   std::rethrow_exception(error);
-  co_return;
+  co_return false;
 }
 
 class QtStartupFlowTest : public testing::Test {
@@ -30,7 +34,7 @@ class QtStartupFlowTest : public testing::Test {
         .start =
             [this] {
               order_.push_back("start");
-              return Resolve();
+              return Started(true);
             },
         .run_object_view_values_check =
             [this] {
@@ -123,6 +127,22 @@ TEST_F(QtStartupFlowTest, StartupFailureReportsFailureAndQuits) {
 
   EXPECT_THAT(order_, testing::ElementsAre("start", "failure", "quit"));
   EXPECT_TRUE(logged_exception_);
+}
+
+// The operator who closed the login dialog sees the client close, and the log
+// does not call it an error.
+TEST_F(QtStartupFlowTest, CanceledLoginQuitsWithoutAnError) {
+  auto context = MakeContext();
+  context.start = [this] {
+    order_.push_back("start");
+    return Started(false);
+  };
+
+  WaitAwaitable(executor_, RunQtStartupFlow(std::move(context)));
+  Drain(executor_);
+
+  EXPECT_THAT(order_, testing::ElementsAre("start", "failure", "quit"));
+  EXPECT_FALSE(logged_exception_);
 }
 
 TEST_F(QtStartupFlowTest, E2eModeReportsRunCompletionInsteadOfQuitting) {

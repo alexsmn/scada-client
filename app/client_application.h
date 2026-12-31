@@ -5,7 +5,6 @@
 #include "base/lifetime.h"
 
 #include "app/client_application_modules.h"
-#include "app/login_canceled.h"
 #include "base/async_completion.h"
 #include "base/awaitable.h"
 #include "configuration/configuration_module.h"
@@ -209,8 +208,9 @@ class ClientApplication : private ClientApplicationContext {
   [[nodiscard]] scada::CoStatus SaveProfileToServer(
       scada::NodeId target_user_id = {});
 
-  // Load profile and start.
-  [[nodiscard]] Awaitable<void> Start();
+  // Signs in, loads the profile and opens the main window. False when the
+  // operator closed the login dialog, after which there is nothing to run.
+  [[nodiscard]] Awaitable<bool> Start();
   // Enter the main loop.
   [[nodiscard]] Awaitable<void> Run();
   [[nodiscard]] Awaitable<void> Quit();
@@ -315,9 +315,10 @@ class ClientApplication : private ClientApplicationContext {
   ClientApplicationModuleContext BuildModuleContext(
       const PostLoginContext& ctx);
 
-  Awaitable<void> StartAsync();
+  Awaitable<bool> StartAsync();
   Awaitable<void> Login();
-  Awaitable<void> LoginAsync(bool allow_auto_login);
+  // False when the operator closed the dialog; the session stays as it was.
+  [[nodiscard]] Awaitable<bool> LoginAsync(bool allow_auto_login);
 
   // End the current session and offer the login dialog again. Cancelling that
   // dialog leaves the client connected to nothing rather than quitting: a

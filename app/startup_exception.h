@@ -1,11 +1,10 @@
 #pragma once
 
 #include <exception>
-#include <optional>
 #include <string>
 
-std::optional<std::string> DescribeStartupException(
-    std::exception_ptr exception);
+// What `exception`, which ended the startup, says of itself.
+std::string DescribeStartupException(std::exception_ptr exception);
 
-std::optional<std::string> GetStartupErrorMessage(
-    std::exception_ptr exception);
+// The same for the person who started the client.
+std::string GetStartupErrorMessage(std::exception_ptr exception);

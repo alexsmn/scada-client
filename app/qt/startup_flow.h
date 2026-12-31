@@ -12,7 +12,8 @@ namespace client {
 struct QtStartupFlowContext {
   AnyExecutor executor;
 
-  std::function<Awaitable<void>()> start;
+  // False when the operator closed the login dialog.
+  std::function<Awaitable<bool>()> start;
   std::function<Awaitable<void>()> run_object_view_values_check;
   std::function<Awaitable<void>()> run_operator_use_case_smoke;
   std::function<Awaitable<void>()> run_object_tree_labels_check;

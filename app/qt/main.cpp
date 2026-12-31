@@ -13,6 +13,7 @@
 #include "base/boost_log.h"
 #include "base/e2e_test_hooks.h"
 #include "base/program_options.h"
+#include "base/utf_convert.h"
 #include "services/core_ui_text.h"
 #ifdef _WIN32
 #include "base/win/gdiplus_initializer.h"
@@ -82,23 +83,22 @@ class SafeApplication final : public QApplication {
   }
 };
 
-void ShowStartupTrace(const wchar_t* message) {
+// `message` is UTF-8.
+void ShowStartupTrace(const std::string& message) {
 #ifdef _WIN32
-  OutputDebugStringW(message);
+  const std::wstring wide_message = UtfConvert<wchar_t>(message);
+  OutputDebugStringW(wide_message.c_str());
   OutputDebugStringW(L"\n");
-  MessageBoxW(nullptr, message, L"SCADA Client Startup", MB_OK | MB_ICONERROR);
+  MessageBoxW(nullptr, wide_message.c_str(), L"SCADA Client Startup",
+              MB_OK | MB_ICONERROR);
 #else
-  std::wstring wide_message{message};
-  BOOST_LOG_TRIVIAL(error) << "SCADA Client Startup: "
-                           << std::string{wide_message.begin(),
-                                          wide_message.end()};
+  BOOST_LOG_TRIVIAL(error) << "SCADA Client Startup: " << message;
 #endif
 }
 
 void LogStartupException(std::exception_ptr exception) {
-  if (auto description = DescribeStartupException(exception)) {
-    BOOST_LOG_TRIVIAL(error) << "Client startup failed: " << *description;
-  }
+  BOOST_LOG_TRIVIAL(error) << "Client startup failed: "
+                           << DescribeStartupException(exception);
 }
 
 // Redirects QSettings into `--test-data-dir` when the E2E harness supplied one.
@@ -131,6 +131,10 @@ int main(int argc, char* argv[]) {
   try {
     AppInit app_init{argc, argv};
     std::set_terminate(&OnTerminate);
+    if (!app_init.status()) {
+      ShowStartupTrace(app_init.status().error());
+      return -1;
+    }
 
 #ifdef _WIN32
     GdiplusInitializer gdiplus;
@@ -268,14 +272,10 @@ int main(int argc, char* argv[]) {
     return QApplication::exec();
   } catch (const std::exception&) {
     auto exception = std::current_exception();
-    if (auto message = GetStartupErrorMessage(exception)) {
-      std::wstring wide_message{message->begin(), message->end()};
-      ShowStartupTrace(wide_message.c_str());
-      return -1;
-    }
-    return 0;
+    ShowStartupTrace(GetStartupErrorMessage(exception));
+    return -1;
   } catch (...) {
-    ShowStartupTrace(L"main() failed with an unknown exception");
+    ShowStartupTrace("main() failed with an unknown exception");
     return -1;
   }
 }

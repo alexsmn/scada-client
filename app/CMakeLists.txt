@@ -30,7 +30,6 @@ list(APPEND UNITTESTS_QT
 # only `scada_base` + `base_unittest` instead of the full
 # `client_qt_app_shared` graph used by `client_qt_unittests`.
 add_executable(client_startup_exception_tests
-  "${CMAKE_CURRENT_SOURCE_DIR}/login_canceled.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/startup_exception.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/startup_exception.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/startup_exception_unittest.cpp"

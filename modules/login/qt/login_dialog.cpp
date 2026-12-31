@@ -275,7 +275,7 @@ void LoginDialog::reject() {
   }
 
   // Close the dialog *before* completing. Completing resumes the startup
-  // coroutine, which on cancel throws LoginCanceled and ends in
+  // coroutine, which on cancel starts nothing and ends in
   // QCoreApplication::quit() (client::RunQtStartupFlow). On macOS a visible
   // modal dialog keeps QCocoaEventDispatcher inside an AppKit modal session
   // (-[NSApplication runModalSession:]), and a quit issued from inside that

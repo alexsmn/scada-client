@@ -8,6 +8,7 @@
 #include "base/client_paths.h"
 #include "base/path_service.h"
 #include "base/program_options.h"
+#include "base/utf_convert.h"
 #ifdef _WIN32
 #include "base/win/dump.h"
 #endif
@@ -17,17 +18,28 @@
 #include <Windows.h>
 #endif
 #include <filesystem>
-#include <stdexcept>
+#include <format>
+#include <string>
+#include <system_error>
 
 namespace {
 
+std::expected<void, std::string> CreateLogDirectory(
+    const std::filesystem::path& path) {
+  std::error_code error;
+  std::filesystem::create_directories(path, error);
+  if (error) {
+    return std::unexpected{std::format(
+        "Cannot create client log directory {}: {} (error {})",
+        UtfConvert<char>(path.u16string()), error.message(), error.value())};
+  }
+  return {};
+}
+
 void InitE2eLogPathOverride() {
   auto log_dir = client::GetOptionValue("test-log-dir");
-  if (log_dir.empty())
-    return;
-
-  std::filesystem::create_directories(log_dir);
-  scada::base::PathService::Override(client::DIR_LOG, log_dir);
+  if (!log_dir.empty())
+    scada::base::PathService::Override(client::DIR_LOG, log_dir);
 }
 
 #ifdef _WIN32
@@ -53,18 +65,20 @@ void InitCrashDump() {
 }
 
 // Path service must be initialized before calling this function.
-void InitLogging() {
+std::expected<void, std::string> InitLogging() {
   std::filesystem::path log_path;
   if (!scada::base::PathService::Get(client::DIR_LOG, &log_path) ||
       log_path.empty()) {
-    throw std::runtime_error{"Cannot resolve client log directory"};
+    return std::unexpected{std::string{"Cannot resolve client log directory"}};
   }
-  std::filesystem::create_directories(log_path);
+  if (auto created = CreateLogDirectory(log_path); !created)
+    return created;
 
   {
     auto path = log_path / "components.log";
     InitBoostLogging({.path = path});
   }
+  return {};
 }
 
 AppInit::AppInit(int argc, char* argv[]) {
@@ -83,7 +97,7 @@ AppInit::AppInit(int argc, char* argv[]) {
   InitE2eLogPathOverride();
 
   InitCrashDump();
-  InitLogging();
+  status_ = InitLogging();
 }
 
 AppInit::~AppInit() {
