@@ -175,10 +175,12 @@ class ScreenshotGenerator : public ::testing::Test {
 #if defined(Q_OS_MACOS)
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
       qputenv("QT_QPA_PLATFORM", "cocoa");
-    if (qgetenv("QT_QPA_PLATFORM") == "cocoa" &&
-        qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR")) {
-      qputenv("QT_SCALE_FACTOR",
-              QByteArray::number(1.0 / MainScreenBackingScale()));
+    if (qgetenv("QT_QPA_PLATFORM") == "cocoa") {
+      if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR")) {
+        qputenv("QT_SCALE_FACTOR",
+                QByteArray::number(1.0 / MainScreenBackingScale()));
+      }
+      HideCaptureWindows();
     }
 #endif
 

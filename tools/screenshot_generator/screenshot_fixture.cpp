@@ -297,6 +297,9 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // InstallDisplayNumberFormat gives it.
   SetDisplayDecimalSeparator(DecimalSeparatorForLocale(locale_name));
 
+  if (QGuiApplication::platformName() == QStringLiteral("cocoa"))
+    HideWindowsOf(*qApp);
+
   // Pin the capture style (MakeScreenshotStyle): the native macOS style when
   // the generator runs on cocoa — the Mac gallery shows what a Mac operator
   // sees (decided 2026-11-28) — and Fusion everywhere else, including the

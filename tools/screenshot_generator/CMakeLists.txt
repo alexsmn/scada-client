@@ -111,8 +111,11 @@ if(APPLE)
   enable_language(OBJCXX)
   add_library(client_screenshot_appearance_mac STATIC
     screenshot_appearance_mac.mm)
+  target_compile_options(client_screenshot_appearance_mac
+    PRIVATE -fobjc-arc)
   target_link_libraries(client_screenshot_appearance_mac
-    PUBLIC "-framework AppKit")
+    PUBLIC "-framework AppKit"
+    PRIVATE scada_base Qt6::Gui)
   target_link_libraries(client_screenshot_generator PRIVATE
     client_screenshot_appearance_mac)
 endif()

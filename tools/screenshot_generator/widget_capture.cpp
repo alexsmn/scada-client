@@ -79,9 +79,9 @@ bool IsActiveForGrab(const QWidget& window) {
 // Makes `window` the active window, waiting up to a second for cocoa to say so.
 void ActivateForGrab(QWidget& window) {
   namespace sg = scada::screenshot_generator;
-  sg::ActivateApplicationForCapture();
   window.raise();
   window.activateWindow();
+  sg::MakeKeyWindowForCapture(reinterpret_cast<void*>(window.winId()));
   QElapsedTimer activation;
   activation.start();
   while (!IsActiveForGrab(window) && activation.elapsed() < 1000)
@@ -140,10 +140,8 @@ QPixmap GrabWhenSettled(QWidget* widget) {
     ADD_FAILURE() << "the captured window was not the active window when it "
                      "was grabbed, in "
                   << kActivationAttempts
-                  << " attempts: something else on this Mac keeps taking "
-                     "focus, so the capture shows inactive chrome (grey "
-                     "default buttons and checkboxes, no focus ring). "
-                     "Re-render with nothing else running on screen.";
+                  << " attempts, so the capture shows inactive chrome (grey "
+                     "default buttons and checkboxes, no focus ring).";
     // Hand back nothing rather than the inactive frame: WriteCapture refuses
     // an empty image, so the tracked capture is left as it was instead of
     // being overwritten with one known to be wrong.

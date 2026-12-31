@@ -1,6 +1,7 @@
 // The capture style must not hide a control the operator can see: this pins
 // the idle line-edit frame without rendering a published image.
 
+#include "screenshot_appearance.h"
 #include "screenshot_fixture.h"
 
 #include <gtest/gtest.h>
@@ -17,6 +18,9 @@
 
 namespace {
 
+using scada::screenshot_generator::IsHiddenFromScreen;
+using scada::screenshot_generator::IsKeyWindowForCapture;
+using scada::screenshot_generator::MakeKeyWindowForCapture;
 using scada::screenshot_generator::ScreenshotGenerator;
 
 bool Near(const QColor& a, const QColor& b) {
@@ -69,4 +73,19 @@ TEST_F(ScreenshotGenerator, NativeCaptureStyleKeepsPlatformCheckBoxes) {
   ASSERT_NE(app, nullptr);
   EXPECT_FALSE(app->styleSheet().contains(QLatin1String("indicator")))
       << app->styleSheet().toStdString();
+}
+
+// A capture run shows nothing to whoever works on the Mac meanwhile, yet its
+// window counts as the key one, which the native style draws accents for.
+TEST_F(ScreenshotGenerator, CocoaCaptureWindowIsKeyButInvisible) {
+  if (QGuiApplication::platformName() != QStringLiteral("cocoa"))
+    GTEST_SKIP() << "only cocoa captures open real windows";
+  QLineEdit edit;
+  edit.show();
+  void* const native_view = reinterpret_cast<void*>(edit.winId());
+  EXPECT_FALSE(IsKeyWindowForCapture(native_view));
+  MakeKeyWindowForCapture(native_view);
+  EXPECT_TRUE(IsKeyWindowForCapture(native_view));
+  EXPECT_EQ(QApplication::activeWindow(), &edit);
+  EXPECT_TRUE(IsHiddenFromScreen(native_view));
 }

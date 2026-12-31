@@ -1,27 +1,38 @@
 #pragma once
 
+class QCoreApplication;
+
 namespace scada::screenshot_generator {
 
-// Makes this process the active application. On cocoa a window draws its
-// default button and focus ring in the accent colour only while its app is
-// active, so a capture taken while the operator worked in another app showed
-// every dialog's default button grey. macOS only; a no-op elsewhere.
+// A capture run must not disturb whoever works on the Mac meanwhile, yet the
+// native macOS style draws only in real, active cocoa windows. So the windows
+// are real but transparent, the process has no Dock icon and never becomes the
+// active application, and AppKit is told, inside this process alone, that it is
+// active and that the window being grabbed is its key window. macOS only;
+// no-ops elsewhere.
 #if defined(__APPLE__)
-void ActivateApplicationForCapture();
-#else
-inline void ActivateApplicationForCapture() {}
-#endif
-
-// Whether AppKit itself draws the native window behind `native_view` (a
-// QWidget's winId() on cocoa) as the key window of the active application.
-// Qt's own QApplication::activeWindow() can still name a window macOS has
-// already taken key status from, so a grab checked against Qt alone published
-// inactive chrome. macOS only; true elsewhere.
-#if defined(__APPLE__)
+// Call before QApplication exists, once per process.
+void HideCaptureWindows();
+// Call for each QApplication, before it shows a window.
+void HideWindowsOf(QCoreApplication& app);
+// Makes the window behind `native_view` (a QWidget's winId() on cocoa) the one
+// that Qt and AppKit take for the key window.
+void MakeKeyWindowForCapture(void* native_view);
+// Whether AppKit draws the window behind `native_view` as the key window of the
+// active application.
 bool IsKeyWindowForCapture(void* native_view);
+// Whether the window behind `native_view` cannot be seen, and its process has
+// no Dock icon.
+bool IsHiddenFromScreen(void* native_view);
 #else
+inline void HideCaptureWindows() {}
+inline void HideWindowsOf(QCoreApplication&) {}
+inline void MakeKeyWindowForCapture(void*) {}
 inline bool IsKeyWindowForCapture(void*) {
   return true;
+}
+inline bool IsHiddenFromScreen(void*) {
+  return false;
 }
 #endif
 
