@@ -317,8 +317,10 @@ TEST_F(VidiconDisplayNativeViewTest, AFormulasOperandsAreAcknowledged) {
               testing::ElementsAre(false));
 
   ON_CALL(*operand, IsAlerting()).WillByDefault(Return(true));
-  EXPECT_THAT(EnabledItems({Acknowledge("{Breaker.1}")}),
-              testing::ElementsAre(true));
+  // No window opens for several objects.
+  EXPECT_THAT(EnabledItems({Acknowledge("{Breaker.1}"), Control("{Breaker.1}"),
+                            ManualInput("{Breaker.1}")}),
+              testing::ElementsAre(true, false, false));
   EXPECT_CALL(*bound_, Acknowledge());
   view_.RunAction(Acknowledge("{Breaker.1}"));
 }
@@ -339,6 +341,13 @@ TEST_F(VidiconDisplayNativeViewTest, AClickDoesTheFirstThereIsAnythingToDoFor) {
   // Nothing to do, and a reason for it.
   view_.RunFirstAction({Control("{Gone}")});
   Drain(env_.executor_);
+  EXPECT_EQ(errors_, 1);
+
+  // An account that may only watch still follows the link.
+  SetMayCall(false);
+  view_.RunFirstAction({Control("{Breaker.1}"), Open("b.vds")});
+  Drain(env_.executor_);
+  EXPECT_EQ(opened_.size(), 2u);
   EXPECT_EQ(errors_, 1);
 }
 

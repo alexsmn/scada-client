@@ -115,8 +115,9 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   // this account may not. Does nothing when it has none.
   void Acknowledge(const std::string& data_source);
 
-  // Whether there is anything `action` can be done to: a tag that was not
-  // found has no window, and an object without an alarm nothing to acknowledge.
+  // Whether there is anything `action` can be done to, and this account may: a
+  // tag that was not found and a formula have no window, and an object without
+  // an alarm nothing to acknowledge.
   bool IsActionAvailable(const DisplayAction& action) const;
 
   // Opens the display `file` names, relative to this one. Says so when it is no

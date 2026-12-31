@@ -17,6 +17,8 @@
 #include "node_service/node_util.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
+#include "scada/authorization.h"
+#include "scada/session_service.h"
 #include "services/display_selection_registry.h"
 #include "timed_data/timed_data.h"
 #include "timed_data/timed_data_service.h"
@@ -299,7 +301,11 @@ bool VidiconDisplayNativeView::IsActionAvailable(
     case DisplayActionKind::kControl: {
       const std::shared_ptr<TimedData> data =
           timed_data_service_.GetFormulaTimedData(action.target, {});
-      return data && !data->IsError();
+      // A formula over several objects has no window, and an account that may
+      // only watch gets none (WriteModule).
+      return data && !data->IsError() && data->GetOperands().empty() &&
+             session_service_.HasProcessPermission(
+                 scada::RequiredPermissions(scada::Capability::kControl));
     }
     case DisplayActionKind::kAcknowledge: {
       const std::shared_ptr<TimedData> data =

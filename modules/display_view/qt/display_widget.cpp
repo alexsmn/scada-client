@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -102,6 +103,11 @@ DisplayWidget::DisplayWidget(QWidget* parent) : QWidget{parent} {
   // A coarse timer may be 5% late, which shows beside another drawing.
   blink_timer_.setTimerType(Qt::PreciseTimer);
   connect(&blink_timer_, &QTimer::timeout, this, [this] { Blink(); });
+  held_click_timer_.setSingleShot(true);
+  connect(&held_click_timer_, &QTimer::timeout, this, [this] {
+    const std::vector<DisplayAction> actions = std::exchange(held_click_, {});
+    ReportActions(actions);
+  });
 }
 
 DisplayWidget::~DisplayWidget() = default;
@@ -114,6 +120,8 @@ bool DisplayWidget::Open(const std::filesystem::path& path,
   document_.reset();
   readings_.clear();
   blink_timer_.stop();
+  held_click_timer_.stop();
+  held_click_.clear();
   stale_region_.reset();
   // A selection is a position in the OLD document and means nothing in the
   // new one, so it goes before the load rather than being left to paint over
@@ -441,7 +449,7 @@ void DisplayWidget::mouseReleaseEvent(QMouseEvent* event) {
   const std::optional<QPoint> pressed = std::exchange(press_pos_, std::nullopt);
   if (pressed && (event->pos() - *pressed).manhattanLength() <
                      QApplication::startDragDistance()) {
-    TriggerAction(*pressed, DisplayTrigger::kClick);
+    TriggerClick(*pressed);
   }
 }
 
@@ -452,12 +460,23 @@ std::vector<DisplayAction> DisplayWidget::ActionsAt(const QPoint& point,
                    : std::vector<DisplayAction>{};
 }
 
-void DisplayWidget::TriggerAction(const QPoint& point, DisplayTrigger trigger) {
+void DisplayWidget::TriggerClick(const QPoint& point) {
   if (!action_callback_)
     return;
-  const std::vector<DisplayAction> actions = ActionsAt(point, trigger);
+  std::vector<DisplayAction> actions = ActionsAt(point, DisplayTrigger::kClick);
+  // A window opened at once would take the second click.
+  if (!actions.empty() &&
+      !ActionsAt(point, DisplayTrigger::kDoubleClick).empty()) {
+    held_click_ = std::move(actions);
+    held_click_timer_.start(QApplication::doubleClickInterval());
+    return;
+  }
+  ReportActions(actions);
+}
+
+void DisplayWidget::ReportActions(const std::vector<DisplayAction>& actions) {
   // Last: opening another display may close this one.
-  if (!actions.empty())
+  if (action_callback_ && !actions.empty())
     action_callback_(actions);
 }
 
@@ -484,8 +503,14 @@ void DisplayWidget::contextMenuEvent(QContextMenuEvent* event) {
 void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   if (event->button() == Qt::LeftButton && action_callback_) {
     // With a modifier it is two picks for a multiple selection.
-    if (event->modifiers() == Qt::NoModifier)
-      TriggerAction(event->pos(), DisplayTrigger::kDoubleClick);
+    if (event->modifiers() == Qt::NoModifier) {
+      held_click_timer_.stop();
+      std::vector<DisplayAction> actions =
+          ActionsAt(event->pos(), DisplayTrigger::kDoubleClick);
+      std::ranges::move(std::exchange(held_click_, {}),
+                        std::back_inserter(actions));
+      ReportActions(actions);
+    }
     return;
   }
   if (double_click_callback_) {

@@ -361,10 +361,14 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   EXPECT_TRUE(done.empty());
   // An acknowledgement, which is the host's to send.
   QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
-  EXPECT_EQ(done, std::vector<std::string>{"{TIT.1001}"});
+  // Then what the click it began with names, should nothing be waiting there.
+  EXPECT_EQ(done, (std::vector<std::string>{"{TIT.1001}", "other.vds"}));
   done.clear();
 
+  // Not before it is known to be no double click.
   QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  EXPECT_TRUE(done.empty());
+  EXPECT_TRUE(QTest::qWaitFor([&done] { return !done.empty(); }));
   EXPECT_EQ(done, std::vector<std::string>{"other.vds"});
 
   // Two picks for a multiple selection are no double click.
