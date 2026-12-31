@@ -12,6 +12,7 @@
 #include "services/task_manager.h"
 #include "ui/dragdrop/item_drag_data.h"
 
+#include <algorithm>
 #include <span>
 #include <vector>
 
@@ -115,6 +116,19 @@ DropAction MakeAssignChannelAction(AnyExecutor executor,
   };
 }
 
+// Whether a node above `node` is one of `node_ids`.
+bool IsInsideOf(const NodeRef& node, std::span<const scada::NodeId> node_ids) {
+  if (!node) {
+    return false;
+  }
+  for (NodeRef parent = node.parent(); parent; parent = parent.parent()) {
+    if (std::ranges::contains(node_ids, parent.node_id())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 ConfigurationTreeDropHandler::ConfigurationTreeDropHandler(
@@ -210,6 +224,10 @@ int ConfigurationTreeDropHandler::GetDropAction(
   actions.reserve(dragging_ids.size());
   int operation = scada::aui::DragDropTypes::DRAG_NONE;
   for (const scada::NodeId& dragging_id : dragging_ids) {
+    // It goes with the node that holds it, and stays there.
+    if (IsInsideOf(node_service_.GetNode(dragging_id), dragging_ids)) {
+      continue;
+    }
     DropAction node_action;
     int node_operation = GetDropAction(dragging_id, target_node, node_action);
     if (node_operation == scada::aui::DragDropTypes::DRAG_NONE ||

@@ -250,8 +250,9 @@ TEST_F(ConfigurationTreeDropHandlerTest, MultiNodeMoveDropMovesEveryNode) {
   auto first_node = MakeTestNode(channel_id_, movable);
   auto second_node = MakeTestNode(second_id, movable);
 
-  EXPECT_CALL(node_service_, GetNode(channel_id_)).WillOnce(Return(first_node));
-  EXPECT_CALL(node_service_, GetNode(second_id)).WillOnce(Return(second_node));
+  ON_CALL(node_service_, GetNode(channel_id_))
+      .WillByDefault(Return(first_node));
+  ON_CALL(node_service_, GetNode(second_id)).WillByDefault(Return(second_node));
   for (const scada::NodeId& node_id : {channel_id_, second_id}) {
     EXPECT_CALL(task_manager_,
                 PostAddReference(scada::NodeId{scada::id::Organizes},
@@ -292,6 +293,41 @@ TEST_F(ConfigurationTreeDropHandlerTest, ATargetThatTakesNoSuchNodeRefusesIt) {
   EXPECT_EQ(handler.GetDropAction(data_group_id_, target_node, action),
             scada::aui::DragDropTypes::DRAG_NONE);
   EXPECT_FALSE(action);
+}
+
+// What is inside a dragged node goes with it, and is not taken out of it.
+TEST_F(ConfigurationTreeDropHandlerTest, ANodeInsideADraggedOneStaysInIt) {
+  auto group_type = MakeTestNode(scada::data_items::id::DataGroupType, {});
+  auto target_node = MakeTargetNode(
+      MakeTestNode(new_parent_id_,
+                   {.type_definition_id = scada::data_items::id::DataGroupType,
+                    .creates = {group_type}}));
+  auto outer =
+      MakeTestNode(data_group_id_,
+                   {.type_definition_id = scada::data_items::id::DataGroupType,
+                    .parent_id = old_parent_id_});
+  auto inner = MakeTestNode(
+      channel_id_, {.type_definition_id = scada::data_items::id::DataGroupType,
+                    .parent_id = data_group_id_});
+  ON_CALL(node_service_, GetNode(data_group_id_)).WillByDefault(Return(outer));
+  ON_CALL(node_service_, GetNode(channel_id_)).WillByDefault(Return(inner));
+
+  DragData drag_data;
+  ItemDragData{std::vector<scada::NodeId>{data_group_id_, channel_id_}}.Save(
+      drag_data);
+  DropAction action;
+  auto handler = MakeHandler();
+  EXPECT_EQ(handler.GetDropAction(drag_data, target_node, action),
+            scada::aui::DragDropTypes::DRAG_MOVE);
+  ASSERT_TRUE(action);
+
+  // The strict mock fails on a second one.
+  EXPECT_CALL(task_manager_,
+              PostAddReference(scada::NodeId{scada::id::Organizes},
+                               new_parent_id_, data_group_id_))
+      .WillOnce(&GoodReferenceResult);
+  action();
+  Drain(executor_);
 }
 
 // One node the target cannot take refuses the whole drop, rather than moving
