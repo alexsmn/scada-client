@@ -4,9 +4,8 @@
 Runs in milliseconds and needs no build, no Qt and no generator binary: every
 case builds its own manifest and image files in a temp dir. The git-dependent
 paths are exercised against a real throwaway repository rather than a mock,
-because the behaviour under test *is* what git reports — an ancestor check
-against a rebased commit is the case the entry was filed about, and a fake
-would only assert that the fake was called.
+because the behaviour under test *is* what git reports: a record that a rebase
+must not move (task 817), and a fake would only assert that it was called.
 """
 
 import argparse
@@ -43,7 +42,7 @@ class GeneratorOwnership(unittest.TestCase):
             self.assertTrue(cp.is_generator_owned(tag), tag)
 
     def test_hand_captured_tags_are_not(self):
-        # A hand-captured image has no capture commit to record, so stamping
+        # A hand-captured image has no source to record, so stamping
         # one would invent provenance rather than record it.
         for tag in ("manual-diagram", "manual-os", "manual-annotated"):
             self.assertFalse(cp.is_generator_owned(tag), tag)
@@ -54,7 +53,7 @@ class Stamping(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        self.provenance = {"commit": "abc1234", "platform": "windows", "dirty": False}
+        self.provenance = {"tree": "abc1234", "platform": "windows", "dirty": False}
 
     def test_stamps_a_generated_image_that_has_no_provenance(self):
         write_image(self.dir, "a.png", b"one")
@@ -66,10 +65,10 @@ class Stamping(unittest.TestCase):
         )
 
     def test_leaves_an_unchanged_image_alone(self):
-        # The older commit is still the one that produced those bytes;
+        # The older source is still the one that produced those bytes;
         # restamping would claim a freshness this render did not establish.
         write_image(self.dir, "a.png", b"one")
-        old = {"commit": "old0000", "platform": "macos", "dirty": False,
+        old = {"tree": "old0000", "platform": "macos", "dirty": False,
                "sha256": sha(b"one")}
         m = manifest_with({"file": "a.png", "tag": "auto-view", "captured": dict(old)})
         self.assertEqual(cp.stamp(m, self.dir, self.provenance, ["a.png"]), [])
@@ -79,12 +78,32 @@ class Stamping(unittest.TestCase):
         write_image(self.dir, "a.png", b"two")
         m = manifest_with({
             "file": "a.png", "tag": "auto-view",
-            "captured": {"commit": "old0000", "platform": "macos",
+            "captured": {"tree": "old0000", "platform": "macos",
                          "dirty": False, "sha256": sha(b"one")},
         })
         self.assertEqual(cp.stamp(m, self.dir, self.provenance, ["a.png"]), ["a.png"])
-        self.assertEqual(m["images"][0]["captured"]["commit"], "abc1234")
+        self.assertEqual(m["images"][0]["captured"]["tree"], "abc1234")
         self.assertEqual(m["images"][0]["captured"]["sha256"], sha(b"two"))
+
+    def test_a_clean_run_replaces_a_record_that_names_no_source(self):
+        # A dirty capture is reproducible from nothing, and a row stamped with
+        # a commit predates the hash. The same bytes from a clean tree do have
+        # a source.
+        write_image(self.dir, "a.png", b"one")
+        for old in ({"tree": "old0000", "dirty": True}, {"commit": "old0000"}):
+            m = manifest_with({"file": "a.png", "tag": "auto-view",
+                               "captured": {**old, "sha256": sha(b"one")}})
+            self.assertEqual(
+                cp.stamp(m, self.dir, self.provenance, ["a.png"]), ["a.png"])
+
+    def test_a_dirty_run_is_no_better_than_the_dirty_record_it_meets(self):
+        write_image(self.dir, "a.png", b"one")
+        old = {"tree": "old0000", "dirty": True, "sha256": sha(b"one")}
+        m = manifest_with({"file": "a.png", "tag": "auto-view",
+                           "captured": dict(old)})
+        self.assertEqual(cp.stamp(
+            m, self.dir, {**self.provenance, "dirty": True}, ["a.png"]), [])
+        self.assertEqual(m["images"][0]["captured"], old)
 
     def test_never_stamps_a_hand_captured_image(self):
         write_image(self.dir, "hand.png", b"x")
@@ -115,7 +134,7 @@ class StampsOnlyWhatTheRunRendered(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        self.provenance = {"commit": "abc1234", "platform": "macos", "dirty": False}
+        self.provenance = {"tree": "abc1234", "platform": "macos", "dirty": False}
 
     def test_a_row_this_run_did_not_render_keeps_its_own_provenance(self):
         # The reported failure: a partial render in a checkout where some other
@@ -124,7 +143,7 @@ class StampsOnlyWhatTheRunRendered(unittest.TestCase):
         # code stamped this run's commit onto an image this run never touched.
         write_image(self.dir, "mine.png", b"fresh")
         write_image(self.dir, "peers.png", b"somebody elses render")
-        old = {"commit": "old0000", "platform": "macos", "dirty": False,
+        old = {"tree": "old0000", "platform": "macos", "dirty": False,
                "sha256": sha(b"the bytes that were stamped")}
         m = manifest_with(
             {"file": "mine.png", "tag": "auto-view"},
@@ -155,13 +174,13 @@ class StampsOnlyWhatTheRunRendered(unittest.TestCase):
         m = manifest_with({"file": "a.png", "tag": "auto-view"})
         self.assertEqual(
             cp.stamp(m, self.dir, self.provenance, ["a.png"]), ["a.png"])
-        self.assertEqual(m["images"][0]["captured"]["commit"], "abc1234")
+        self.assertEqual(m["images"][0]["captured"]["tree"], "abc1234")
 
-    def test_a_rendered_row_whose_bytes_are_identical_keeps_the_older_commit(self):
-        # That commit did produce those bytes; restamping would claim a
+    def test_a_rendered_row_whose_bytes_are_identical_keeps_the_older_source(self):
+        # That source did produce those bytes; restamping would claim a
         # freshness this render did not establish.
         write_image(self.dir, "a.png", b"one")
-        old = {"commit": "old0000", "platform": "macos", "dirty": False,
+        old = {"tree": "old0000", "platform": "macos", "dirty": False,
                "sha256": sha(b"one")}
         m = manifest_with({"file": "a.png", "tag": "auto-view",
                            "captured": dict(old)})
@@ -198,19 +217,19 @@ class Reporting(unittest.TestCase):
     def test_unstamped_image_reads_as_unknown_not_as_fresh(self):
         write_image(self.dir, "a.png", b"one")
         m = manifest_with({"file": "a.png", "tag": "auto-view"})
-        lines = cp.report(m, self.dir, None)
+        lines = cp.report(m, self.dir)
         self.assertEqual(len(lines), 1)
         self.assertIn("provenance unknown", lines[0])
 
-    def test_changed_bytes_make_a_recorded_commit_stale(self):
+    def test_changed_bytes_make_a_recorded_source_stale(self):
         # The defect the entry is about: the image moved and nothing said so.
         write_image(self.dir, "a.png", b"changed")
         m = manifest_with({
             "file": "a.png", "tag": "auto-view",
-            "captured": {"commit": "abc1234", "platform": "macos",
+            "captured": {"tree": "abc1234", "platform": "macos",
                          "dirty": False, "sha256": sha(b"one")},
         })
-        lines = cp.report(m, self.dir, None)
+        lines = cp.report(m, self.dir)
         self.assertEqual(len(lines), 1)
         self.assertIn("STALE", lines[0])
         self.assertIn("abc1234", lines[0])
@@ -219,74 +238,40 @@ class Reporting(unittest.TestCase):
         write_image(self.dir, "a.png", b"one")
         m = manifest_with({
             "file": "a.png", "tag": "auto-view",
-            "captured": {"commit": "abc1234", "platform": "macos",
+            "captured": {"tree": "abc1234", "platform": "macos",
                          "dirty": True, "sha256": sha(b"one")},
         })
-        lines = cp.report(m, self.dir, None)
+        lines = cp.report(m, self.dir)
         self.assertEqual(len(lines), 1)
         self.assertIn("dirty tree", lines[0])
 
-    def test_a_dirty_capture_is_still_checked_against_history(self):
-        # Task 815. `dirty` and "not in this history" are independent facts --
-        # one about the worktree a capture came from, the other about whether
-        # the commit it names still exists -- and report() used to return on
-        # the first. Because render_paths_dirty() examined `client` while the
-        # gallery lives under `client/`, 144 of the 150 stamped rows carried a
-        # dirty flag that was never true, so the history check below had never
-        # run on a row that reached it and the report read as passing.
-        #
-        # The git half is real rather than faked: an abandoned commit is what
-        # a rebase-heavy shared checkout actually produces.
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp)
-            run = lambda *a: subprocess.run(("git", *a), cwd=repo, check=True,
-                                            capture_output=True)
-            run("init", "-q", "-b", "main")
-            run("config", "user.email", "t@example.com")
-            run("config", "user.name", "t")
-            (repo / "f.txt").write_text("one")
-            run("add", "-A")
-            run("commit", "-qm", "one")
-            run("checkout", "-q", "-b", "side")
-            (repo / "f.txt").write_text("side")
-            run("commit", "-qam", "side")
-            abandoned = cp.head_commit(repo)
-            run("checkout", "-q", "main")
-
-            write_image(self.dir, "a.png", b"one")
-            m = manifest_with({
-                "file": "a.png", "tag": "auto-view",
-                "captured": {"commit": abandoned, "platform": "macos",
-                             "dirty": True, "sha256": sha(b"one")},
-            })
-            lines = cp.report(m, self.dir, repo)
-
-        self.assertEqual(len(lines), 2, lines)
-        self.assertIn("dirty tree", lines[0])
-        self.assertIn("not in this history", lines[1])
-
-    def test_an_unstamped_row_stops_before_the_history_check(self):
-        # The two checks above `dirty` DO still stop, and for a reason it does
-        # not share: an unstamped row has no commit to ask about at all.
+    def test_a_row_stamped_with_a_commit_has_no_source(self):
+        # The shape before task 817, which a branch cut earlier may still land.
         write_image(self.dir, "a.png", b"one")
-        m = manifest_with({"file": "a.png", "tag": "auto-view"})
-        lines = cp.report(m, self.dir, Path("/nonexistent"))
-        self.assertEqual(len(lines), 1)
-        self.assertIn("provenance unknown", lines[0])
+        m = manifest_with({"file": "a.png", "tag": "auto-view",
+                           "captured": {"commit": "abc1234", "dirty": False,
+                                        "sha256": sha(b"one")}})
+        self.assertIn("provenance unknown", cp.report(m, self.dir)[0])
+
+    def test_the_summary_counts_what_the_current_source_rendered(self):
+        m = manifest_with(row("a.png", "dark", {"tree": "now"}),
+                          row("b.png", "dark", {"tree": "old", "last_rendered": "now"}),
+                          row("c.png", "dark", {"tree": "old"}))
+        self.assertTrue(cp.current_source_summary(m, "now").startswith("2 of 3 "))
 
     def test_a_clean_verifiable_capture_reports_nothing(self):
         write_image(self.dir, "a.png", b"one")
         m = manifest_with({
             "file": "a.png", "tag": "auto-view",
-            "captured": {"commit": "abc1234", "platform": "macos",
+            "captured": {"tree": "abc1234", "platform": "macos",
                          "dirty": False, "sha256": sha(b"one")},
         })
-        self.assertEqual(cp.report(m, self.dir, None), [])
+        self.assertEqual(cp.report(m, self.dir), [])
 
     def test_hand_captured_images_are_not_reported(self):
         write_image(self.dir, "hand.png", b"x")
         m = manifest_with({"file": "hand.png", "tag": "manual-os"})
-        self.assertEqual(cp.report(m, self.dir, None), [])
+        self.assertEqual(cp.report(m, self.dir), [])
 
     def test_platform_summary_counts_unknown_separately(self):
         write_image(self.dir, "a.png", b"one")
@@ -294,10 +279,10 @@ class Reporting(unittest.TestCase):
         write_image(self.dir, "c.png", b"three")
         m = manifest_with(
             {"file": "a.png", "tag": "auto-view",
-             "captured": {"commit": "c", "platform": "macos", "dirty": False,
+             "captured": {"tree": "c", "platform": "macos", "dirty": False,
                           "sha256": sha(b"one")}},
             {"file": "b.png", "tag": "auto-view",
-             "captured": {"commit": "c", "platform": "windows", "dirty": False,
+             "captured": {"tree": "c", "platform": "windows", "dirty": False,
                           "sha256": sha(b"two")}},
             {"file": "c.png", "tag": "auto-view"},
         )
@@ -400,30 +385,41 @@ class GitInteraction(unittest.TestCase):
         (self.repo / "client" / "f.txt").write_text("one")
         run("add", "-A")
         run("commit", "-qm", "one")
-        self.first = cp.head_commit(self.repo)
+        self.first = cp.render_tree(self.repo)
 
-    def _commit(self, text: str) -> str:
-        (self.repo / "client" / "f.txt").write_text(text)
-        subprocess.run(("git", "commit", "-qam", text), cwd=self.repo, check=True,
+    def _git(self, *args: str) -> None:
+        subprocess.run(("git", *args), cwd=self.repo, check=True,
                        capture_output=True)
-        return cp.head_commit(self.repo)
 
-    def test_an_ancestor_commit_is_in_history(self):
-        self._commit("two")
-        self.assertTrue(cp.commit_is_in_history(self.repo, self.first))
+    def _commit(self, rel: str, text: str) -> str:
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        self._git("add", "-A")
+        self._git("commit", "-qm", text)
+        return cp.render_tree(self.repo, self.repo / "client" / "screenshots")
 
-    def test_a_commit_from_an_abandoned_branch_is_not(self):
-        # The neither-side-correct case: a capture stamped on work that was
-        # rebased away names a tree this history does not contain.
-        subprocess.run(("git", "checkout", "-q", "-b", "side"), cwd=self.repo,
-                       check=True, capture_output=True)
-        abandoned = self._commit("side")
-        subprocess.run(("git", "checkout", "-q", "main"), cwd=self.repo,
-                       check=True, capture_output=True)
-        self.assertFalse(cp.commit_is_in_history(self.repo, abandoned))
+    def test_a_rebase_does_not_move_the_hash(self):
+        # Task 817: a capture is stamped, then its branch is rebased and landed.
+        self._git("checkout", "-q", "-b", "side")
+        stamped = self._commit("client/f.txt", "side")
+        commit = cp.git(self.repo, "rev-parse", "HEAD")
+        self._git("checkout", "-q", "main")
+        self._commit("docs/other.md", "landed meanwhile")
+        self._git("checkout", "-q", "side")
+        self._git("rebase", "-q", "main")
+        self.assertNotEqual(cp.git(self.repo, "rev-parse", "HEAD"), commit)
+        self.assertEqual(cp.render_tree(self.repo), stamped)
 
-    def test_an_unknown_commit_is_not_in_history(self):
-        self.assertFalse(cp.commit_is_in_history(self.repo, "0" * 40))
+    def test_a_source_change_moves_the_hash_and_undoing_it_restores_it(self):
+        self.assertNotEqual(self._commit("client/f.txt", "two"), self.first)
+        self.assertEqual(self._commit("client/f.txt", "one"), self.first)
+
+    def test_the_gallery_is_not_part_of_the_hash(self):
+        self.assertEqual(
+            self._commit("client/screenshots/a.png", "bytes"), self.first)
+        self.assertNotEqual(
+            self._commit("client/screenshots_other.cpp", "x"), self.first)
 
     def test_dirt_under_a_render_path_is_dirty(self):
         (self.repo / "client" / "f.txt").write_text("modified")
@@ -458,38 +454,38 @@ class GitInteraction(unittest.TestCase):
 
 
 class RecordingRenders(unittest.TestCase):
-    """`last_rendered` answers what `captured.commit` deliberately does not."""
+    """`last_rendered` answers what `captured.tree` deliberately does not."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
 
-    def test_an_identical_rerender_records_the_render_but_keeps_the_commit(self):
+    def test_an_identical_rerender_records_the_render_but_keeps_the_source(self):
         # The whole reason the field exists (task 785): stamp() rightly keeps
-        # the older commit for unchanged bytes, which left no trace that the
+        # the older source for unchanged bytes, which left no trace that the
         # image had been looked at again.
         write_image(self.dir, "a.png", b"one")
-        old = {"commit": "old0000", "platform": "macos", "dirty": False,
+        old = {"tree": "old0000", "platform": "macos", "dirty": False,
                "sha256": sha(b"one")}
         m = manifest_with({"file": "a.png", "tag": "auto-view", "captured": dict(old)})
-        provenance = {"commit": "new1111", "platform": "macos", "dirty": False}
+        provenance = {"tree": "new1111", "platform": "macos", "dirty": False}
         self.assertEqual(cp.stamp(m, self.dir, provenance, ["a.png"]), [])
         self.assertEqual(cp.record_renders(m, self.dir, "new1111", ["a.png"]), ["a.png"])
-        self.assertEqual(m["images"][0]["captured"]["commit"], "old0000")
+        self.assertEqual(m["images"][0]["captured"]["tree"], "old0000")
         self.assertEqual(m["images"][0]["captured"]["last_rendered"], "new1111")
 
     def test_a_row_the_run_did_not_render_is_untouched(self):
         write_image(self.dir, "a.png", b"one")
         m = manifest_with({"file": "a.png", "tag": "auto-view",
-                           "captured": {"commit": "old0000", "sha256": sha(b"one")}})
+                           "captured": {"tree": "old0000", "sha256": sha(b"one")}})
         self.assertEqual(cp.record_renders(m, self.dir, "new1111", []), [])
         self.assertNotIn("last_rendered", m["images"][0]["captured"])
 
     def test_recording_the_same_render_twice_changes_nothing(self):
         write_image(self.dir, "a.png", b"one")
         m = manifest_with({"file": "a.png", "tag": "auto-view",
-                           "captured": {"commit": "c", "sha256": sha(b"one"),
+                           "captured": {"tree": "c", "sha256": sha(b"one"),
                                         "last_rendered": "new1111"}})
         self.assertEqual(cp.record_renders(m, self.dir, "new1111", ["a.png"]), [])
 
@@ -548,112 +544,48 @@ class Pairing(unittest.TestCase):
 
 
 class PairStaleness(unittest.TestCase):
-    """The pair predicate, against a real throwaway repository."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.repo = Path(self._tmp.name)
-        self.addCleanup(self._tmp.cleanup)
-        self._git("init", "-q", "-b", "main")
-        self._git("config", "user.email", "t@example.com")
-        self._git("config", "user.name", "t")
-        (self.repo / "client" / "screenshots").mkdir(parents=True)
-        (self.repo / "docs").mkdir()
-        self.base = self._commit("client/src.cpp", "v1")
-
-    def _git(self, *args: str) -> None:
-        subprocess.run(("git", *args), cwd=self.repo, check=True, capture_output=True)
-
-    def _commit(self, rel: str, text: str) -> str:
-        path = self.repo / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        self._git("add", "-A")
-        self._git("commit", "-qm", f"{rel}={text}")
-        return cp.head_commit(self.repo)
+    """Whether one source is recorded to have rendered both appearances."""
 
     def _check(self, dark: dict, light: dict, baseline: dict | None = None):
         m = manifest_with(row("a.png", "dark", dark), row("a-light.png", "light", light))
-        return cp.check_pairs(m, self.repo, self.repo / "client" / "screenshots",
-                              baseline)
+        return cp.check_pairs(m, "now", baseline)
 
     def test_dark_rerendered_after_a_source_change_leaves_light_behind(self):
         # The case the entry was filed about: the Explorer sort fix, the
         # fixture fix and V56 all landed dark-only.
-        fix = self._commit("client/src.cpp", "v2")
-        failures, _ = self._check({"commit": fix}, {"commit": self.base})
+        failures, _ = self._check({"tree": "now"}, {"tree": "old"})
         self.assertEqual(len(failures), 1)
-        self.assertTrue(failures[0].startswith("a-light.png: behind a.png"), failures)
-
-    def test_a_sibling_rendered_after_the_change_is_current(self):
-        fix = self._commit("client/src.cpp", "v2")
-        later = self._commit("client/other.cpp", "x")
-        failures, _ = self._check({"commit": fix},
-                                  {"commit": self.base, "last_rendered": later})
-        self.assertEqual(failures, [])
-
-    def test_the_bytes_commit_alone_would_flag_an_identical_rerender(self):
-        # What the predicate the entry proposed would have done: without
-        # last_rendered, a light re-render that came out identical after the
-        # fix is indistinguishable from no re-render at all. This pins that the
-        # check falls back to the conservative answer rather than guessing.
-        fix = self._commit("client/src.cpp", "v2")
-        failures, _ = self._check({"commit": fix}, {"commit": self.base})
-        self.assertEqual(len(failures), 1)
-
-    def test_a_pair_rerendered_together_is_in_step_whatever_its_bytes_commit(self):
-        # Both rows' bytes first appeared at a commit rebased out of this
-        # history, and both were re-rendered identically at one later commit.
-        # Whatever that lost commit changed, each side has since been rendered
-        # on a tree containing the other's current bytes.
-        self._git("checkout", "-q", "-b", "side")
-        lost = self._commit("client/src.cpp", "side")
-        self._git("checkout", "-q", "main")
-        later = self._commit("client/other.cpp", "x")
-        rec = {"commit": lost, "last_rendered": later}
-        failures, _ = self._check(dict(rec), dict(rec))
-        self.assertEqual(failures, [])
-
-    def test_a_lost_commit_with_only_one_side_rerendered_is_still_behind(self):
-        # The refinement above must not excuse the case the check exists for.
-        self._git("checkout", "-q", "-b", "side")
-        lost = self._commit("client/src.cpp", "side")
-        self._git("checkout", "-q", "main")
-        later = self._commit("client/other.cpp", "x")
-        failures, _ = self._check({"commit": lost}, {"commit": self.base,
-                                                     "last_rendered": later})
-        self.assertEqual(len(failures), 1, failures)
-
-    def test_a_change_outside_the_render_paths_owes_nothing(self):
-        later = self._commit("docs/readme.md", "x")
-        failures, _ = self._check({"commit": later}, {"commit": self.base})
-        self.assertEqual(failures, [])
-
-    def test_committing_the_other_appearances_pngs_is_not_a_render_change(self):
-        # The gallery lives under client/, a render path. Without excluding it,
-        # the commit that tracked the dark PNGs would count as a change to what
-        # renders the light ones.
-        later = self._commit("client/screenshots/a.png", "bytes")
-        failures, _ = self._check({"commit": later}, {"commit": self.base})
-        self.assertEqual(failures, [])
+        self.assertTrue(failures[0].startswith("a-light.png: "), failures)
 
     def test_both_directions_are_checked(self):
-        fix = self._commit("client/src.cpp", "v2")
-        failures, _ = self._check({"commit": self.base}, {"commit": fix})
+        failures, _ = self._check({"tree": "old"}, {"tree": "now"})
         self.assertEqual(len(failures), 1)
-        self.assertTrue(failures[0].startswith("a.png: behind a-light.png"), failures)
+        self.assertTrue(failures[0].startswith("a.png: "), failures)
+
+    def test_a_sibling_rerendered_identically_is_current(self):
+        failures, _ = self._check({"tree": "now"},
+                                  {"tree": "old", "last_rendered": "now"})
+        self.assertEqual(failures, [])
+
+    def test_a_pair_rerendered_together_is_in_step_whatever_changed_its_bytes(self):
+        failures, _ = self._check({"tree": "a", "last_rendered": "c"},
+                                  {"tree": "b", "last_rendered": "c"})
+        self.assertEqual(failures, [])
+
+    def test_a_pair_in_step_owes_nothing_when_the_source_moves_on(self):
+        failures, _ = self._check({"tree": "old"}, {"tree": "old"})
+        self.assertEqual(failures, [])
+
+    def test_when_neither_is_current_both_owe_a_render(self):
+        failures, _ = self._check({"tree": "a"}, {"tree": "b"})
+        self.assertEqual(len(failures), 2, failures)
 
     def test_an_unstamped_sibling_fails_closed(self):
-        failures, _ = self._check({"commit": self.base}, {})
-        self.assertTrue(any("no recorded capture" in f for f in failures), failures)
-
-    def test_a_commit_git_cannot_resolve_fails_closed(self):
-        failures, _ = self._check({"commit": "0" * 40}, {"commit": self.base})
-        self.assertTrue(any("cannot be compared" in f for f in failures), failures)
+        failures, _ = self._check({"tree": "now"}, {})
+        self.assertEqual(failures, ["a-light.png: has no recorded source"])
 
     def test_a_baselined_finding_is_a_note_not_a_failure(self):
-        fix = self._commit("client/src.cpp", "v2")
-        failures, notes = self._check({"commit": fix}, {"commit": self.base},
+        failures, notes = self._check({"tree": "now"}, {"tree": "old"},
                                       {"behind": {"a-light.png": "x"}})
         self.assertEqual(failures, [])
         self.assertEqual(len(notes), 1)
@@ -661,7 +593,7 @@ class PairStaleness(unittest.TestCase):
     def test_a_baseline_entry_that_no_longer_applies_fails(self):
         # Self-cleaning, like every other worklist in this tree: closing a gap
         # forces deleting its entry.
-        failures, _ = self._check({"commit": self.base}, {"commit": self.base},
+        failures, _ = self._check({"tree": "now"}, {"tree": "now"},
                                   {"behind": {"a-light.png": "x"}})
         self.assertEqual(len(failures), 1)
         self.assertIn("no longer behind", failures[0])

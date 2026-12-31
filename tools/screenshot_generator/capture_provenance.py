@@ -14,14 +14,21 @@ is expensive: it needs Qt and a build. It no longer needs Windows — that
 requirement was retired on 2026-09-12 and survives only for the `manual-modus`
 ActiveX family, which this script's `generated_rows` never covers. This script
 is the cheap half:
-it records, per generated image, the commit and platform it was captured at,
+it records, per generated image, the source and platform it was captured from,
 so staleness becomes **visible** without a re-render.
 
-    captured: {commit, platform, dirty, sha256}
+    captured: {tree, platform, dirty, sha256, last_rendered}
+
+`tree` is a hash of the committed content of RENDER_PATHS (`render_tree`), not
+a commit. A capture is stamped before its branch is rebased and landed, and a
+rebase rewrites the commit: ten rows named one that never existed on `main`
+(task 817). The hash of the content stays true whatever happens to the history,
+and two captures of one source carry the same one whichever commits they were
+taken at. To find a commit with a given source, hash its tree the same way.
 
 `sha256` is what makes the record self-verifying, and it is why this works at
 all in a repository where nobody can be trusted to re-stamp by hand: if the
-bytes on disk no longer match the digest, the recorded commit describes some
+bytes on disk no longer match the digest, the recorded source describes some
 *other* image and the provenance is stale, whoever wrote it.
 
 What the digest does **not** answer is which files a run rendered, and this
@@ -31,7 +38,7 @@ pass having to say". It does not (tasks 642 and 816). "The bytes differ from
 what is recorded" and "this run produced these bytes" coincide only once a row
 has a record to differ from, and only when nothing else in the gallery moved:
 a partial render followed by `--stamp`, in a checkout where a peer holds an
-unrelated capture modified, stamps that peer's image with this run's commit.
+unrelated capture modified, stamps that peer's image with this run's source.
 That is an ordinary evening in this tree. The web mirror had the identical
 shape and one `--only` run wrote its commit onto all 22 of its rows
 (`b52ad74e9`, task 599).
@@ -41,12 +48,13 @@ says so with `--produced`, `--produced-from` or `--produced-since`, and a
 `--stamp` that says nothing fails rather than guessing: defaulting to
 "everything" restores the backfill and defaulting to "nothing" would quietly
 stop recording provenance at all. Within that list the digest still governs —
-a rendered image whose bytes came out identical keeps the older commit that
+a rendered image whose bytes came out identical keeps the older source that
 genuinely produced them, which is correct and keeps a no-op run from churning
-the manifest.
+the manifest. The exception is a record from a dirty tree: it names no source
+at all, so a clean run that makes the same bytes replaces it.
 
 `dirty` matters more than it looks. A capture taken from a modified worktree is
-reproducible from *no* commit, so its `commit` is not a claim anyone can check.
+reproducible from *no* commit, so its `tree` is not a claim anyone can check.
 Recording it is the difference between "stale" and "never verifiable".
 
 Three modes:
@@ -59,14 +67,14 @@ Three modes:
 generated capture is rendered twice, dark and light, in two separate passes,
 and a fix re-rendered in one appearance leaves its sibling documenting the old
 UI while both records stay self-consistent. It pairs the rows by their `theme`
-field and reports a capture whose sibling changed after it was last rendered
-with something under RENDER_PATHS moving in between. That needs to know when
-an image was last *rendered*, not only when its bytes last changed, so
-`--stamp` also records `captured.last_rendered` on every row the run rendered.
+field and reports a pair that no one source is recorded to have rendered. That
+needs to know what an image was last *rendered* from, not only what last
+changed its bytes, so `--stamp` also records `captured.last_rendered`, the same
+hash, on every row the run rendered.
 
 Nothing here backfills. An image with no `captured` block reads as *unknown*,
 which is the honest state of every image tracked before this existed — writing
-a plausible commit for one would manufacture exactly the false baseline the
+a plausible source for one would manufacture exactly the false baseline the
 entry is about.
 """
 
@@ -80,8 +88,8 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-# Tracked paths whose content can change what a capture renders. Used only to
-# decide the `dirty` flag: this repository is a shared checkout in which
+# Tracked paths whose content can change what a capture renders: what
+# `render_tree` hashes, and what decides the `dirty` flag. This repository is a shared checkout in which
 # several sessions hold unrelated edits at once, so "the worktree is dirty" is
 # always true and says nothing. Dirt *under these paths* is what makes a render
 # unreproducible.
@@ -92,7 +100,7 @@ def is_generator_owned(tag: str) -> bool:
     """Whether the generator produces this image, so it has provenance to record.
 
     Kept in step with validate_image_manifest.py's predicate of the same name: a
-    hand-captured image has no capture commit to record, so stamping one would
+    hand-captured image has no source to record, so stamping one would
     invent provenance rather than record it. `auto-*` is the whole set — a
     second tag, `reshell-theme`, sat beside it for the captures that existed
     only under the opt-in design-token theme, and went with that opt-in on
@@ -128,8 +136,31 @@ def git(repo_root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def head_commit(repo_root: Path) -> str:
-    return git(repo_root, "rev-parse", "--short", "HEAD")
+def gallery_path(repo_root: Path, images_dir: Path | None) -> str | None:
+    """`images_dir` relative to the repository, or None when it is outside."""
+    if images_dir is None:
+        return None
+    try:
+        return images_dir.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def render_tree(repo_root: Path, images_dir: Path | None = None,
+                commit: str = "HEAD") -> str:
+    """A hash of everything `commit` holds under RENDER_PATHS.
+
+    The gallery is left out, for the reason `render_paths_dirty` gives: what a
+    render produces must not change the name of what it was rendered from.
+    """
+    gallery = gallery_path(repo_root, images_dir)
+    listing = git(repo_root, "ls-tree", "-r", "-z", commit, "--", *RENDER_PATHS)
+    entries = [
+        entry for entry in listing.split("\0")
+        if entry and not (
+            gallery and entry.split("\t", 1)[1].startswith(f"{gallery}/"))
+    ]
+    return hashlib.sha256("\0".join(entries).encode()).hexdigest()[:12]
 
 
 def render_paths_dirty(repo_root: Path, images_dir: Path | None = None) -> bool:
@@ -142,8 +173,7 @@ def render_paths_dirty(repo_root: Path, images_dir: Path | None = None) -> bool:
     `"dirty": true` when this was measured (2026-09-20), including rows stamped
     from an otherwise pristine checkout. A flag that is always set carries no
     information, and this one was worse than useless -- `report()` returns on
-    it, so the "captured at a commit that is not in this history" check below
-    never ran for any image.
+    it, so the check that then stood below it never ran for any image.
 
     What a render consumes is the source; what it produces is the gallery. Only
     the first can make a capture unreproducible.
@@ -152,33 +182,10 @@ def render_paths_dirty(repo_root: Path, images_dir: Path | None = None) -> bool:
     if not existing:
         return False
     pathspec = list(existing)
-    if images_dir is not None:
-        try:
-            rel = images_dir.resolve().relative_to(repo_root.resolve())
-        except ValueError:
-            rel = None
-        if rel is not None:
-            pathspec.append(f":(exclude){rel.as_posix()}")
+    gallery = gallery_path(repo_root, images_dir)
+    if gallery:
+        pathspec.append(f":(exclude){gallery}")
     return bool(git(repo_root, "status", "--porcelain", "--", *pathspec))
-
-
-def commit_is_in_history(repo_root: Path, commit: str) -> bool:
-    """Whether `commit` is an ancestor of HEAD (or HEAD itself).
-
-    A capture stamped on a branch that was never merged, or on a commit that a
-    rebase has since rewritten, names a tree this history does not contain —
-    which is precisely the neither-side-correct case that motivated the entry.
-    """
-    try:
-        subprocess.run(
-            ("git", "merge-base", "--is-ancestor", commit, "HEAD"),
-            cwd=repo_root,
-            check=True,
-            capture_output=True,
-        )
-        return True
-    except subprocess.CalledProcessError:
-        return False
 
 
 def digest(path: Path) -> str:
@@ -198,10 +205,12 @@ def stamp(manifest: dict, images_dir: Path, provenance: dict,
     different, and answering the second with the first is tasks 642 and 816.
     A row outside `produced` is never touched whatever its digest says.
 
-    Returns the filenames restamped. Two cases inside `produced` are easy to
-    lose and are both deliberate. A rendered row whose digest still matches
-    keeps the provenance it had — that older commit did produce those bytes,
+    Returns the filenames restamped. Three cases inside `produced` are easy to
+    lose and are all deliberate. A rendered row whose digest still matches
+    keeps the provenance it had — that older source did produce those bytes,
     and overwriting it would claim a freshness this render did not establish.
+    Unless that record is from a dirty tree, which names no source: a clean run
+    that makes the same bytes takes its place.
     A rendered row with no record at all *does* get its first one, which is not
     a backfill: this run is what made those bytes.
 
@@ -223,24 +232,26 @@ def stamp(manifest: dict, images_dir: Path, provenance: dict,
         if not image.exists():
             continue
         current = digest(image)
-        if row.get("captured", {}).get("sha256") == current:
-            continue
+        recorded = row.get("captured") or {}
+        if recorded.get("sha256") == current and recorded.get("tree"):
+            if provenance["dirty"] or not recorded.get("dirty"):
+                continue
         row["captured"] = {**provenance, "sha256": current}
         restamped.append(row["file"])
     return restamped
 
 
-def record_renders(manifest: dict, images_dir: Path, commit: str,
+def record_renders(manifest: dict, images_dir: Path, tree: str,
                    produced: Iterable[str]) -> list[str]:
-    """Record `commit` as the last render of every row in `produced`.
+    """Record `tree` as the last source rendered of every row in `produced`.
 
-    This is the half `stamp()` deliberately does not answer. `captured.commit`
-    is the commit that last CHANGED an image's bytes -- a re-render that comes
-    out identical keeps the older commit, correctly, because that commit did
-    produce those bytes. So it says nothing about when the image was last
-    looked at, and "was the light sibling rendered after the dark one changed?"
-    is exactly that question (task 785). `captured.last_rendered` records it:
-    every row this run rendered gets it, whether or not its bytes moved.
+    This is the half `stamp()` deliberately does not answer. `captured.tree` is
+    the source that last CHANGED an image's bytes -- a re-render that comes out
+    identical keeps the older one, correctly, because it did produce those
+    bytes. So it says nothing about what the image was last checked against,
+    and "has the light sibling been rendered from what the dark one shows?" is
+    exactly that question (task 785). `captured.last_rendered` records it: every
+    row this run rendered gets it, whether or not its bytes moved.
 
     Only rows that already carry a `captured` record are touched -- call this
     after `stamp()`, which gives a first record to every rendered row that had
@@ -253,9 +264,9 @@ def record_renders(manifest: dict, images_dir: Path, commit: str,
         if row["file"] not in rendered or not (images_dir / row["file"]).exists():
             continue
         captured = row.get("captured")
-        if not captured or captured.get("last_rendered") == commit:
+        if not captured or captured.get("last_rendered") == tree:
             continue
-        captured["last_rendered"] = commit
+        captured["last_rendered"] = tree
         touched.append(row["file"])
     return touched
 
@@ -301,122 +312,49 @@ def theme_pairs(manifest: dict) -> tuple[list[tuple[dict, dict]], list[str]]:
     return pairs, findings
 
 
-def _merge_base(repo_root: Path, a: str, b: str) -> str | None:
-    try:
-        return git(repo_root, "merge-base", a, b) or None
-    except subprocess.CalledProcessError:
-        return None
+def rendered_from(row: dict) -> set[str]:
+    """The sources a row's current bytes are recorded to come out of."""
+    captured = row.get("captured") or {}
+    return {captured[key] for key in ("tree", "last_rendered")
+            if captured.get(key)}
 
 
-def render_paths_changed(repo_root: Path, since: str, until: str,
-                         images_dir: Path | None) -> list[str] | None:
-    """Files under RENDER_PATHS that differ between `since` and `until`.
+def pair_findings(manifest: dict, current: str) -> dict[str, str]:
+    """Captures out of step with their sibling in the other appearance, keyed
+    by the capture that owes a render (task 785). `current` is `render_tree`
+    of the checkout.
 
-    The gallery itself is excluded, for the reason `render_paths_dirty` gives:
-    the images and the manifest live under `client/`, so without the exclusion
-    the commit that tracked the other appearance's PNGs would count as a change
-    to what renders them. None when git cannot answer (an unknown commit).
-    """
-    pathspec = [p for p in RENDER_PATHS if (repo_root / p).exists()]
-    if images_dir is not None:
-        try:
-            rel = images_dir.resolve().relative_to(repo_root.resolve())
-            pathspec.append(f":(exclude){rel.as_posix()}")
-        except ValueError:
-            pass
-    try:
-        out = git(repo_root, "diff", "--name-only", f"{since}..{until}", "--",
-                  *pathspec)
-    except subprocess.CalledProcessError:
-        return None
-    return out.split() if out else []
+    A pair is in step when one source is recorded to have rendered both: each
+    side's bytes come out of its `tree` and of its `last_rendered`, so a source
+    the two sets share shows one UI in both. Nothing less proves it. A light
+    render from a LATER source than the one that changed the dark capture is a
+    finding too, because that later source may have changed the dark one again.
 
+    The predicate is deliberately NOT "the two have the same `tree`". That is
+    what last changed each side's bytes, and an identical re-render keeps it;
+    comparing the two directly flagged 60 of 75 pairs on the day the check was
+    written.
 
-def pair_findings(manifest: dict, repo_root: Path,
-                  images_dir: Path | None = None) -> dict[str, str]:
-    """Captures whose sibling in the other appearance changed after they were
-    last rendered, keyed by the capture that is BEHIND (task 785).
-
-    For a pair (A, B) and each direction: A's bytes last changed at
-    `A.captured.commit`; B was last rendered at `B.captured.last_rendered`
-    (falling back to `B.captured.commit` for a row recorded before that field
-    existed -- the latest render the record can vouch for). B is behind when
-    its last render is not on or after A's change AND something under
-    RENDER_PATHS moved in between. If nothing moved, A's change came from no
-    source change B could have missed, and B is not owed a render.
-
-    The predicate is deliberately NOT "the two were captured at the same
-    commit". The themes are always two passes, so that is false for nearly
-    every pair; and `captured.commit` is when the bytes last changed rather than
-    when they were last rendered, so comparing the two recorded commits directly
-    flagged 60 of 75 pairs on the day this was written, every one a pair where
-    an identical re-render had simply left no trace. That is what
-    `last_rendered` is for.
-
-    Unstamped rows and commits git cannot resolve are findings too: this check
-    fails closed, and `--report` says which of those it is.
+    Hashes have no order, so which side is behind is known only when the other
+    was rendered from the current source. Otherwise both owe a render.
     """
     findings: dict[str, str] = {}
-    diff_cache: dict[tuple[str, str], list[str] | None] = {}
-
-    def behind(changed: dict, other: dict) -> str | None:
-        changed_at = (changed.get("captured") or {}).get("commit")
-        other_rec = other.get("captured") or {}
-        seen_at = other_rec.get("last_rendered") or other_rec.get("commit")
-        if not changed_at or not seen_at:
-            return (f"cannot be compared with {changed['file']} - "
-                    f"one of the pair has no recorded capture")
-        if changed_at == seen_at:
-            return None
-        if commit_is_ancestor(repo_root, changed_at, seen_at):
-            return None
-        # The changed side's current bytes were ALSO produced at its own last
-        # render. If the other side has been rendered on that tree or a later
-        # one, it has seen whatever those bytes reflect, wherever
-        # `captured.commit` points. This is what settles a pair stamped at a
-        # commit that was rebased away: both sides re-rendered identically at
-        # one commit are in step, though the commit their bytes first appeared
-        # at is not in this history (device-watch, 2026-09-26).
-        changed_seen = (changed.get("captured") or {}).get("last_rendered")
-        if changed_seen and commit_is_ancestor(repo_root, changed_seen, seen_at):
-            return None
-        base = seen_at if commit_is_ancestor(repo_root, seen_at, changed_at) \
-            else _merge_base(repo_root, seen_at, changed_at)
-        if base is None:
-            return (f"cannot be compared with {changed['file']} - git cannot "
-                    f"relate {seen_at} and {changed_at}")
-        key = (base, changed_at)
-        if key not in diff_cache:
-            diff_cache[key] = render_paths_changed(repo_root, base, changed_at,
-                                                   images_dir)
-        moved = diff_cache[key]
-        if moved is None:
-            return (f"cannot be compared with {changed['file']} - git cannot "
-                    f"diff {base}..{changed_at}")
-        if not moved:
-            return None
-        return (f"behind {changed['file']} - that changed at {changed_at}, "
-                f"this was last rendered at {seen_at}, and {len(moved)} "
-                f"render-path file(s) moved in between (e.g. {moved[0]})")
-
     pairs, _ = theme_pairs(manifest)
     for first, second in pairs:
-        for changed, other in ((first, second), (second, first)):
-            reason = behind(changed, other)
-            if reason:
-                findings[other["file"]] = reason
+        if rendered_from(first) & rendered_from(second):
+            continue
+        for row, other in ((first, second), (second, first)):
+            if not rendered_from(row):
+                findings[row["file"]] = "has no recorded source"
+            elif current not in rendered_from(row):
+                findings[row["file"]] = (
+                    f"no source is recorded to have rendered both it and "
+                    f"{other['file']} ({' '.join(sorted(rendered_from(row)))} "
+                    f"/ {' '.join(sorted(rendered_from(other))) or 'none'})")
     return findings
 
 
-def commit_is_ancestor(repo_root: Path, ancestor: str, descendant: str) -> bool:
-    """Whether `ancestor` is `descendant` or one of its ancestors."""
-    return subprocess.run(
-        ("git", "merge-base", "--is-ancestor", ancestor, descendant),
-        cwd=repo_root, capture_output=True).returncode == 0
-
-
-def check_pairs(manifest: dict, repo_root: Path, images_dir: Path | None,
-                baseline: dict | None) -> tuple[list[str], list[str]]:
+def check_pairs(manifest: dict, current: str, baseline: dict | None) -> tuple[list[str], list[str]]:
     """The `--check-pairs` verdict: (failures, notes).
 
     Failures are orphans, pair findings the baseline does not carry, and
@@ -426,7 +364,7 @@ def check_pairs(manifest: dict, repo_root: Path, images_dir: Path | None,
     does carry, printed so the worklist stays visible.
     """
     _, orphans = theme_pairs(manifest)
-    findings = pair_findings(manifest, repo_root, images_dir)
+    findings = pair_findings(manifest, current)
     carried = set((baseline or {}).get("behind", {}))
     failures = list(orphans)
     notes = []
@@ -470,27 +408,12 @@ def produced_since(images_dir: Path, manifest: dict, marker: Path) -> set[str]:
     }
 
 
-def report(manifest: dict, images_dir: Path, repo_root: Path | None) -> list[str]:
-    """One line per finding about a generated image's provenance.
+def report(manifest: dict, images_dir: Path) -> list[str]:
+    """One line per generated image whose provenance is absent or not credible.
 
-    Silence means every tracked generated image records a clean capture, from a
-    commit in this history, whose bytes are still the ones that were stamped.
-
-    One image can raise more than one finding, and that is the point of the
-    ordering below. `dirty` and "not in this history" are independent facts
-    about different parts of the record — one is about the worktree the capture
-    came from, the other about whether the commit it names still exists — so a
-    dirty capture is *also* checked against history. It was not until task 815:
-    this function returned on the flag, and because `render_paths_dirty()`
-    examined `client` while the gallery it stamps lives under `client/`, every
-    row stamped before `d59515aa9` reads `dirty: true` whatever the tree held.
-    144 of the 150 stamped rows did, so the history check below had never run
-    on a row that reached it and read as passing.
-
-    The earlier two checks *do* stop, and for a reason the other two do not
-    share: an unstamped row has no commit to ask about, and a row whose bytes
-    no longer match the digest has a commit that describes some other image.
-    Neither leaves a question the history check could answer.
+    Silence means every tracked generated image records the source of a clean
+    capture whose bytes are still the ones that were stamped. It does not mean
+    that source is today's: see `current_source_summary`.
     """
     lines = []
     for row in sorted(generated_rows(manifest), key=lambda r: r["file"]):
@@ -498,28 +421,28 @@ def report(manifest: dict, images_dir: Path, repo_root: Path | None) -> list[str
         image = images_dir / name
         if not image.exists():
             continue
-        captured = row.get("captured")
-        if not captured:
+        captured = row.get("captured") or {}
+        if not captured.get("tree"):
             lines.append(f"{name}: provenance unknown - never stamped")
-            continue
-        if captured.get("sha256") != digest(image):
+        elif captured.get("sha256") != digest(image):
             lines.append(
                 f"{name}: provenance STALE - the file has changed since it was "
-                f"stamped at {captured.get('commit', '?')}"
+                f"stamped from {captured['tree']}"
             )
-            continue
-        if captured.get("dirty"):
+        elif captured.get("dirty"):
             lines.append(
-                f"{name}: captured from a dirty tree at {captured.get('commit', '?')} "
+                f"{name}: captured from a dirty tree over {captured['tree']} "
                 f"- reproducible from no commit"
             )
-        commit = captured.get("commit")
-        if repo_root and commit and not commit_is_in_history(repo_root, commit):
-            lines.append(
-                f"{name}: captured at {commit}, which is not in this history "
-                f"- rebased away, or never merged"
-            )
     return lines
+
+
+def current_source_summary(manifest: dict, current: str) -> str:
+    """How much of the gallery was last rendered from the current source."""
+    rows = [row for row in generated_rows(manifest) if row.get("captured")]
+    fresh = sum(current in rendered_from(row) for row in rows)
+    return (f"{fresh} of {len(rows)} stamped image(s) were rendered from the "
+            f"current source ({current})")
 
 
 def platform_summary(manifest: dict, images_dir: Path) -> list[str]:
@@ -649,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 1
         provenance = {
-            "commit": head_commit(repo_root),
+            "tree": render_tree(repo_root, images_dir),
             "platform": platform_name(),
             "dirty": render_paths_dirty(repo_root, images_dir),
         }
@@ -660,14 +583,14 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         restamped = stamp(manifest, images_dir, provenance, rendered)
         # After stamp(), so a row it just gave a first record also gets this.
-        seen = record_renders(manifest, images_dir, provenance["commit"], rendered)
+        seen = record_renders(manifest, images_dir, provenance["tree"], rendered)
         if restamped or seen:
             manifest_path.write_text(
                 json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
         print(f"capture provenance: {len(restamped)} of {len(rendered)} "
-              f"rendered image(s) restamped at {provenance['commit']} on "
+              f"rendered image(s) restamped from {provenance['tree']} on "
               f"{provenance['platform']}"
               + (" (DIRTY TREE)" if provenance["dirty"] else ""))
         for name in restamped:
@@ -682,7 +605,8 @@ def main(argv: list[str] | None = None) -> int:
         baseline = None
         if args.baseline is not None:
             baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-        failures, notes = check_pairs(manifest, repo_root, images_dir, baseline)
+        failures, notes = check_pairs(
+            manifest, render_tree(repo_root, images_dir), baseline)
         if notes:
             print(f"{len(notes)} capture(s) behind their sibling, carried by "
                   f"the baseline:")
@@ -699,7 +623,9 @@ def main(argv: list[str] | None = None) -> int:
               + (" beyond the baseline's worklist" if notes else ""))
         return 0
 
-    lines = report(manifest, images_dir, repo_root)
+    lines = report(manifest, images_dir)
+    if repo_root is not None:
+        print(current_source_summary(manifest, render_tree(repo_root, images_dir)))
     print("capture provenance by platform:")
     for line in platform_summary(manifest, images_dir):
         print(line)
