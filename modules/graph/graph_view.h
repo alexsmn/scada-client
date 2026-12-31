@@ -112,9 +112,13 @@ class GraphView : protected ControllerContext,
 
   MetrixGraph::MetrixLine* GetConfigurableLine() const;
 
-  void ChooseLineColor();
-  void SetupLine();
-  void ChooseGraphColor();
+  // Asks for the color of the selected pane's line.
+  Awaitable<void> ChooseLineColor();
+  // Asks for the color and weight of the configurable line, which also become
+  // the defaults for new lines.
+  Awaitable<void> SetupLine();
+  // Asks for the color of the canvas.
+  Awaitable<void> ChooseGraphColor();
 
   void UndoZoom();
 

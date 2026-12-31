@@ -2,6 +2,7 @@
 
 #include "aui/color.h"
 #include "aui/grid.h"
+#include "aui/qt/color_dialog.h"
 #include "base/utf_convert.h"
 #include "common/formula_util.h"
 #include "controller/controller_delegate.h"
@@ -15,8 +16,9 @@
 #include "scada/session_service.h"
 #include "ui/common/client_utils.h"
 
+#include <optional>
+
 #if defined(UI_QT)
-#include <QColorDialog>
 #include <QLayout>
 #include <QLineEdit>
 #endif
@@ -86,7 +88,10 @@ std::unique_ptr<UiView> SheetController::Init(
 
   command_registry_.AddCommand(
       Command{ID_GRAPH_COLOR}
-          .set_execute_handler([this] { ChooseSelectionColor(); })
+          .set_execute_handler([this] {
+            CoSpawn(executor_, cancelation_,
+                    [this] { return ChooseSelectionColor(); });
+          })
           .set_enabled_handler([this] { return model_->is_editing(); }));
 
   UpdateEditing();
@@ -121,15 +126,16 @@ CommandHandler* SheetController::GetCommandHandler(unsigned command_id) {
   return command_registry_.GetCommandHandler(command_id);
 }
 
-void SheetController::ChooseSelectionColor() {
-#if defined(UI_QT)
-  const auto& range = grid_->GetSelectionRange();
-  const auto& current_color = model_->GetRangeColor(range);
+Awaitable<void> SheetController::ChooseSelectionColor() {
+  const CancelationRef alive = cancelation_.ref();
+  const scada::aui::GridRange range = grid_->GetSelectionRange();
+  if (range.empty())
+    co_return;
 
-  const auto& new_color = QColorDialog::getColor(current_color.qcolor(), grid_);
-  if (new_color.isValid())
-    model_->SetRangeColor(range, new_color);
-#endif
+  const std::optional<QColor> color = co_await scada::aui::ChooseColor(
+      model_->GetRangeColor(range).qcolor(), grid_);
+  if (!alive.canceled() && color)
+    model_->SetRangeColor(range, *color);
 }
 
 void SheetController::ClearSelection() {

@@ -1,6 +1,7 @@
 #include "graph/graph_setup_dialog.h"
 
 #include "aui/dialog_service.h"
+#include "aui/qt/dialog_util.h"
 #include "aui/translation.h"
 
 #include <QComboBox>
@@ -12,6 +13,9 @@
 #include <QSpinBox>
 #include <QString>
 #include <QVBoxLayout>
+
+#include <memory>
+#include <utility>
 
 namespace {
 
@@ -57,9 +61,10 @@ class GraphSetupDialogQt final : public QDialog {
     layout->addWidget(button_box);
   }
 
-  void Save(GraphSetupDialog& setup) const {
-    setup.color = scada::aui::GetColor(color_combo_->currentData().toInt());
-    setup.line_weight_ = line_weight_spin_->value();
+  // What the fields hold now.
+  GraphSetupDialog setup() const {
+    return {.color = scada::aui::GetColor(color_combo_->currentData().toInt()),
+            .line_weight_ = line_weight_spin_->value()};
   }
 
  private:
@@ -69,13 +74,17 @@ class GraphSetupDialogQt final : public QDialog {
 
 }  // namespace
 
-bool RunGraphSetupDialog(DialogService& dialog_service,
-                         GraphSetupDialog& setup) {
-  GraphSetupDialogQt dialog{setup, dialog_service.GetParentWidget()};
-  if (dialog.exec() != QDialog::Accepted) {
-    return false;
-  }
-
-  dialog.Save(setup);
-  return true;
+Awaitable<std::optional<GraphSetupDialog>> RunGraphSetupDialog(
+    DialogService& dialog_service,
+    GraphSetupDialog setup) {
+  auto dialog = std::make_unique<GraphSetupDialogQt>(
+      setup, dialog_service.GetParentWidget());
+  co_return co_await StartFinishedModalDialog(
+      std::move(dialog),
+      [](GraphSetupDialogQt& dialog,
+         int result) -> std::optional<GraphSetupDialog> {
+        if (result != QDialog::Accepted)
+          return std::nullopt;
+        return dialog.setup();
+      });
 }

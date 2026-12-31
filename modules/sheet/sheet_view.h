@@ -1,6 +1,8 @@
 #pragma once
 
 #include "aui/color.h"
+#include "base/awaitable.h"
+#include "base/cancelation.h"
 #include "controller/command_registry.h"
 #include "controller/contents_model.h"
 #include "controller/controller.h"
@@ -46,7 +48,8 @@ class SheetController : protected ControllerContext,
   void UpdateFormulaRow();
   void ClearSelection();
 
-  void ChooseSelectionColor();
+  // Asks for the color of the selected cells.
+  Awaitable<void> ChooseSelectionColor();
 
   NodeIdSet GetSelectedNodeIdList();
 
@@ -69,6 +72,9 @@ class SheetController : protected ControllerContext,
   // Cross-platform context menu, backed by `command_registry_`. Declared after
   // it so the registry outlives the menu's delegate.
   SheetMenuModel sheet_menu_model_{command_registry_};
+
+  // Expires with the view, for coroutines that wait on a dialog.
+  Cancelation cancelation_;
 
   friend class SheetCell;
 };

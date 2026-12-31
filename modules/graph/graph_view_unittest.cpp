@@ -24,10 +24,16 @@
 #include "graph/graph_empty_state.h"
 #include "scada/co_result.h"
 
+#include <algorithm>
+
+#include <QApplication>
+#include <QColorDialog>
+#include <QDialog>
 #include <QImage>
 #include <QPainter>
 #include <QPalette>
 #include <QSet>
+#include <QSpinBox>
 #include <QWidget>
 
 using namespace testing;
@@ -168,6 +174,147 @@ TEST_F(GraphViewTest, SaveImageWritesThePictureAtItsOnScreenSize) {
     for (int x = 0; x < saved.width(); x += 4)
       colours.insert(saved.pixel(x, y));
   EXPECT_GT(colours.size(), 1);
+}
+
+// The color dialog on screen, or null.
+QColorDialog* FindColorDialog() {
+  for (QWidget* widget : QApplication::topLevelWidgets()) {
+    auto* dialog = qobject_cast<QColorDialog*>(widget);
+    if (dialog && dialog->isVisible())
+      return dialog;
+  }
+  return nullptr;
+}
+
+TEST_F(GraphViewTest, ColorDialogRecolorsTheLineAndMarksTheViewModified) {
+  graph_view_.AddContainedItem(kTestNodeId, 0);
+  graph_view_.GetCommandHandler(ID_GRAPH_COLOR)->ExecuteCommand(ID_GRAPH_COLOR);
+  Drain(env_.executor_);
+
+  QColorDialog* dialog = FindColorDialog();
+  ASSERT_THAT(dialog, NotNull());
+  EXPECT_EQ(dialog->currentColor(), graph_view_.GetSeriesColor().qcolor());
+  EXPECT_CALL(env_.controller_delegate_, SetModified(true));
+  dialog->setCurrentColor(Qt::magenta);
+  dialog->accept();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(graph_view_.GetSeriesColor().qcolor(), QColor{Qt::magenta});
+}
+
+TEST_F(GraphViewTest, CancelledColorDialogKeepsTheLineColor) {
+  graph_view_.AddContainedItem(kTestNodeId, 0);
+  const QColor before = graph_view_.GetSeriesColor().qcolor();
+  graph_view_.GetCommandHandler(ID_GRAPH_COLOR)->ExecuteCommand(ID_GRAPH_COLOR);
+  Drain(env_.executor_);
+
+  QColorDialog* dialog = FindColorDialog();
+  ASSERT_THAT(dialog, NotNull());
+  dialog->setCurrentColor(Qt::magenta);
+  dialog->reject();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(graph_view_.GetSeriesColor().qcolor(), before);
+}
+
+// On macOS a second color dialog would leave the first open for good.
+TEST_F(GraphViewTest, SecondColorCommandKeepsTheOpenDialog) {
+  graph_view_.AddContainedItem(kTestNodeId, 0);
+  graph_view_.GetCommandHandler(ID_GRAPH_COLOR)->ExecuteCommand(ID_GRAPH_COLOR);
+  Drain(env_.executor_);
+  graph_view_.GetCommandHandler(ID_GRAPH_BK_COLOR)
+      ->ExecuteCommand(ID_GRAPH_BK_COLOR);
+  Drain(env_.executor_);
+
+  EXPECT_EQ(std::ranges::count_if(QApplication::topLevelWidgets(),
+                                  [](QWidget* widget) {
+                                    return widget->isVisible() &&
+                                           qobject_cast<QColorDialog*>(widget);
+                                  }),
+            1);
+
+  QColorDialog* dialog = FindColorDialog();
+  ASSERT_THAT(dialog, NotNull());
+  dialog->setCurrentColor(Qt::magenta);
+  dialog->accept();
+  Drain(env_.executor_);
+  EXPECT_EQ(graph_view_.GetSeriesColor().qcolor(), QColor{Qt::magenta});
+}
+
+TEST_F(GraphViewTest, ViewClosedAfterAcceptedColorDialogIsLeftAlone) {
+  for (unsigned command : {ID_GRAPH_COLOR, ID_GRAPH_BK_COLOR}) {
+    auto view = std::make_unique<GraphView>(env_.MakeControllerContext());
+    std::unique_ptr<UiView> ui_view = view->Init(WindowDefinition{});
+    view->AddContainedItem(kTestNodeId, 0);
+    view->GetCommandHandler(command)->ExecuteCommand(command);
+    Drain(env_.executor_);
+
+    QColorDialog* dialog = FindColorDialog();
+    ASSERT_THAT(dialog, NotNull());
+    EXPECT_CALL(env_.controller_delegate_, SetModified(_)).Times(0);
+    dialog->accept();
+    view.reset();
+    ui_view.reset();
+    Drain(env_.executor_);
+    Mock::VerifyAndClearExpectations(&env_.controller_delegate_);
+  }
+}
+
+// The setup dialog on screen, or null.
+QDialog* FindSetupDialog() {
+  for (QWidget* widget : QApplication::topLevelWidgets()) {
+    auto* dialog = qobject_cast<QDialog*>(widget);
+    if (dialog && dialog->isVisible() && dialog->findChild<QSpinBox*>())
+      return dialog;
+  }
+  return nullptr;
+}
+
+TEST_F(GraphViewTest, SetupDialogSetsTheDefaultLineWeight) {
+  env_.profile_.graph_view.default_width = 2;
+  graph_view_.GetCommandHandler(ID_GRAPH_SETUP)->ExecuteCommand(ID_GRAPH_SETUP);
+  Drain(env_.executor_);
+
+  QDialog* dialog = FindSetupDialog();
+  ASSERT_THAT(dialog, NotNull());
+  EXPECT_EQ(dialog->findChild<QSpinBox*>()->value(), 2);
+  dialog->findChild<QSpinBox*>()->setValue(5);
+  dialog->accept();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(env_.profile_.graph_view.default_width, 5);
+}
+
+TEST_F(GraphViewTest, CancelledSetupDialogChangesNothing) {
+  env_.profile_.graph_view.default_width = 2;
+  graph_view_.GetCommandHandler(ID_GRAPH_SETUP)->ExecuteCommand(ID_GRAPH_SETUP);
+  Drain(env_.executor_);
+
+  QDialog* dialog = FindSetupDialog();
+  ASSERT_THAT(dialog, NotNull());
+  dialog->findChild<QSpinBox*>()->setValue(5);
+  dialog->reject();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(env_.profile_.graph_view.default_width, 2);
+}
+
+TEST_F(GraphViewTest, ViewClosedUnderSetupDialogChangesNothing) {
+  env_.profile_.graph_view.default_width = 2;
+  auto view = std::make_unique<GraphView>(env_.MakeControllerContext());
+  std::unique_ptr<UiView> ui_view = view->Init(WindowDefinition{});
+  view->GetCommandHandler(ID_GRAPH_SETUP)->ExecuteCommand(ID_GRAPH_SETUP);
+  Drain(env_.executor_);
+
+  QDialog* dialog = FindSetupDialog();
+  ASSERT_THAT(dialog, NotNull());
+  view.reset();
+  ui_view.reset();
+  dialog->findChild<QSpinBox*>()->setValue(5);
+  dialog->accept();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(env_.profile_.graph_view.default_width, 2);
 }
 
 // Backlog 727: the view can close while its save dialog is up.
@@ -617,6 +764,24 @@ TEST_F(GraphViewTest, SavePersistsOperatorChosenCanvasColor) {
   WindowDefinition def;
   graph_view_.Save(def);
 
+  ASSERT_TRUE(SavedCanvasColor(def).has_value());
+  EXPECT_EQ(scada::aui::StringToColor(*SavedCanvasColor(def)).qcolor(),
+            QColor(20, 30, 40));
+}
+
+TEST_F(GraphViewTest, ColorDialogSetsTheCanvasColor) {
+  graph_view_.GetCommandHandler(ID_GRAPH_BK_COLOR)
+      ->ExecuteCommand(ID_GRAPH_BK_COLOR);
+  Drain(env_.executor_);
+
+  QColorDialog* dialog = FindColorDialog();
+  ASSERT_THAT(dialog, NotNull());
+  dialog->setCurrentColor(QColor{20, 30, 40});
+  dialog->accept();
+  Drain(env_.executor_);
+
+  WindowDefinition def;
+  graph_view_.Save(def);
   ASSERT_TRUE(SavedCanvasColor(def).has_value());
   EXPECT_EQ(scada::aui::StringToColor(*SavedCanvasColor(def)).qcolor(),
             QColor(20, 30, 40));

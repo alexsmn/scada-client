@@ -83,10 +83,9 @@ void CsvExportDialog::accept() {
     params_.delimiter = delimiter.front().toLatin1();
   else {
     ui.delimiterComboBox->setFocus();
-    QMessageBox::critical(this,
+    QMessageBox::critical(this, windowTitle(),
                           tr("Please enter a symbol for the delimiter or "
-                             "choose one from the drop-down list."),
-                          windowTitle());
+                             "choose one from the drop-down list."));
     return;
   }
 
@@ -95,10 +94,9 @@ void CsvExportDialog::accept() {
     params_.quote = quote.front().toLatin1();
   else {
     ui.quoteComboBox->setFocus();
-    QMessageBox::critical(this,
+    QMessageBox::critical(this, windowTitle(),
                           tr("Please enter a symbol for the quote or choose "
-                             "one from the drop-down list."),
-                          windowTitle());
+                             "one from the drop-down list."));
     return;
   }
 

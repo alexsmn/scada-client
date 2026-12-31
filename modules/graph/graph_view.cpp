@@ -4,6 +4,7 @@
 #include "base/time_utils.h"
 
 #include "aui/dialog_service.h"
+#include "aui/qt/color_dialog.h"
 #include "aui/qt/trend_pens.h"
 #include "base/check.h"
 #include "common/formula_util.h"
@@ -21,10 +22,10 @@
 #include <algorithm>
 #include <cmath>
 #include <list>
+#include <optional>
 #include <vector>
 
 #if defined(UI_QT)
-#include <QColorDialog>
 #include <QImage>
 #include <QPainter>
 #include <QScrollBar>
@@ -118,21 +119,28 @@ std::unique_ptr<UiView> GraphView::Init(const WindowDefinition& definition) {
     return !!graph_->selected_pane();
   };
 
-  command_registry_.AddCommand(
-      Command{ID_GRAPH_COLOR}
-          .set_execute_handler([this] { ChooseLineColor(); })
-          .set_enabled_handler(line_enabled_handler));
+  command_registry_.AddCommand(Command{ID_GRAPH_COLOR}
+                                   .set_execute_handler([this] {
+                                     CoSpawn(executor_, cancelation_, [this] {
+                                       return ChooseLineColor();
+                                     });
+                                   })
+                                   .set_enabled_handler(line_enabled_handler));
 
   command_registry_.AddCommand(
-      Command{ID_GRAPH_SETUP}.set_execute_handler([this] { SetupLine(); }));
+      Command{ID_GRAPH_SETUP}.set_execute_handler([this] {
+        CoSpawn(executor_, cancelation_, [this] { return SetupLine(); });
+      }));
 
   command_registry_.AddCommand(
       Command{ID_EXPORT_IMAGE}.set_execute_handler([this] {
         CoSpawn(executor_, cancelation_, [this] { return SaveImageAs(); });
       }));
 
-  command_registry_.AddCommand(Command{ID_GRAPH_BK_COLOR}.set_execute_handler(
-      [this] { ChooseGraphColor(); }));
+  command_registry_.AddCommand(
+      Command{ID_GRAPH_BK_COLOR}.set_execute_handler([this] {
+        CoSpawn(executor_, cancelation_, [this] { return ChooseGraphColor(); });
+      }));
 
   command_registry_.AddCommand(
       Command{ID_GRAPH_DOTS}
@@ -713,51 +721,58 @@ void GraphView::OnGraphModified() {
     profile_.graph_view.default_span = span;
 }
 
-void GraphView::ChooseLineColor() {
+Awaitable<void> GraphView::ChooseLineColor() {
+  const CancelationRef alive = cancelation_.ref();
   MetrixGraph::MetrixLine* line = graph_->primary_line();
   if (!line)
-    return;
+    co_return;
 
-#if defined(UI_QT)
-  QColor new_color = QColorDialog::getColor(line->color(), graph_);
-  if (new_color.isValid()) {
-    line->SetColor(new_color);
-    NotifySeriesChanged();
-  }
-#endif
+  const std::optional<QColor> color =
+      co_await scada::aui::ChooseColor(line->color(), graph_);
+  if (alive.canceled() || !color)
+    co_return;
+
+  // The line may be gone by now, or another one be the primary line.
+  if (line == graph_->primary_line())
+    SetSeriesColor(*color);
 }
 
-void GraphView::SetupLine() {
+Awaitable<void> GraphView::SetupLine() {
+  const CancelationRef alive = cancelation_.ref();
   MetrixGraph::MetrixLine* line = GetConfigurableLine();
 
-  GraphSetupDialog setup{
+  const GraphSetupDialog current{
       .color = line ? scada::aui::Color{line->color()}
                     : profile_.graph_view.default_color,
       .line_weight_ =
           line ? line->line_weight() : profile_.graph_view.default_width};
-  if (!RunGraphSetupDialog(dialog_service_, setup))
-    return;
+  const std::optional<GraphSetupDialog> setup =
+      co_await RunGraphSetupDialog(dialog_service_, current);
+  // The view can be closed under the dialog.
+  if (alive.canceled() || !setup)
+    co_return;
 
-  profile_.graph_view.default_color = setup.color;
-  profile_.graph_view.default_width = setup.line_weight_;
+  profile_.graph_view.default_color = setup->color;
+  profile_.graph_view.default_width = setup->line_weight_;
 
-  if (line) {
-    line->SetColor(setup.color.qcolor());
-    line->SetLineWeight(setup.line_weight_);
+  // The line may be gone by now, or another one be the configurable line.
+  if (line && line == GetConfigurableLine()) {
+    line->SetColor(setup->color.qcolor());
+    line->SetLineWeight(setup->line_weight_);
     controller_delegate_.SetModified(true);
     NotifySeriesChanged();
   }
 }
 
-void GraphView::ChooseGraphColor() {
-#if defined(UI_QT)
-  QPalette palette = graph_->palette();
-  const QColor new_color =
-      QColorDialog::getColor(palette.color(graph_->backgroundRole()), graph_);
-  if (new_color.isValid()) {
-    SetGraphColor(new_color);
-  }
-#endif
+Awaitable<void> GraphView::ChooseGraphColor() {
+  const CancelationRef alive = cancelation_.ref();
+  const std::optional<QColor> color = co_await scada::aui::ChooseColor(
+      graph_->palette().color(graph_->backgroundRole()), graph_);
+  if (alive.canceled() || !color)
+    co_return;
+
+  SetGraphColor(*color);
+  controller_delegate_.SetModified(true);
 }
 
 void GraphView::SetGraphColor(scada::aui::Color color) {

@@ -2,6 +2,7 @@
 
 #include "aui/grid.h"
 #include "aui/test/app_environment.h"
+#include "base/test/awaitable_test.h"
 #include "common/node_state.h"
 #include "controller/selection_model.h"
 #include "controller/test/controller_environment.h"
@@ -9,8 +10,11 @@
 #include "model/scada_node_ids.h"
 #include "node_service/static/static_node_service.h"
 #include "profile/window_definition.h"
+#include "resources/common_resources.h"
 #include "timed_data/timed_data_fake.h"
 
+#include <QApplication>
+#include <QColorDialog>
 #include <QItemSelectionModel>
 #include <QTableView>
 #include <gmock/gmock.h>
@@ -86,4 +90,72 @@ TEST_F(SheetControllerTest, ARangeSelectsTheNodesOfItsCells) {
 
   EXPECT_THAT(controller.GetSelectionModel()->GetMultipleNodeIds(),
               UnorderedElementsAre(kItemA, kItemB));
+}
+
+class SheetColorDialogTest : public SheetControllerTest {
+ protected:
+  SheetColorDialogTest() {
+    controller_->GetCommandHandler(ID_EDIT)->ExecuteCommand(ID_EDIT);
+  }
+
+  void SelectCell() {
+    grid_->selectionModel()->select(grid_->model()->index(1, 1),
+                                    QItemSelectionModel::ClearAndSelect);
+  }
+
+  QVariant CellColor() const {
+    return grid_->model()->index(1, 1).data(Qt::BackgroundRole);
+  }
+
+  // Runs the color command and returns the dialog it shows, or null.
+  QColorDialog* OpenDialog() {
+    controller_->GetCommandHandler(ID_GRAPH_COLOR)
+        ->ExecuteCommand(ID_GRAPH_COLOR);
+    Drain(env_.executor_);
+    return view_->findChild<QColorDialog*>();
+  }
+
+  std::unique_ptr<SheetController> controller_ =
+      std::make_unique<SheetController>(env_.MakeControllerContext());
+  std::unique_ptr<UiView> view_ =
+      controller_->Init(WindowDefinition{"CusTable"});
+  QTableView* grid_ = view_->findChild<QTableView*>();
+};
+
+TEST_F(SheetColorDialogTest, AcceptColorsTheSelectedCells) {
+  SelectCell();
+  QColorDialog* dialog = OpenDialog();
+  ASSERT_NE(dialog, nullptr);
+  dialog->setCurrentColor(Qt::magenta);
+  dialog->accept();
+  Drain(env_.executor_);
+
+  EXPECT_EQ(CellColor().value<QColor>(), QColor{Qt::magenta});
+}
+
+TEST_F(SheetColorDialogTest, CancelChangesNothing) {
+  SelectCell();
+  QColorDialog* dialog = OpenDialog();
+  ASSERT_NE(dialog, nullptr);
+  dialog->setCurrentColor(Qt::magenta);
+  dialog->reject();
+  Drain(env_.executor_);
+
+  EXPECT_FALSE(CellColor().isValid());
+}
+
+// Coloring an empty range used to end the client in a failed check.
+TEST_F(SheetColorDialogTest, NoDialogWithoutASelection) {
+  grid_->selectionModel()->clear();
+  EXPECT_EQ(OpenDialog(), nullptr);
+}
+
+TEST_F(SheetColorDialogTest, ViewClosedAfterAcceptIsLeftAlone) {
+  SelectCell();
+  QColorDialog* dialog = OpenDialog();
+  ASSERT_NE(dialog, nullptr);
+  dialog->accept();
+  controller_.reset();
+  view_.reset();
+  Drain(env_.executor_);
 }
