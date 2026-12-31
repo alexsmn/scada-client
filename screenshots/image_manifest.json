@@ -3588,8 +3588,8 @@
       "parity_key": "node-properties",
       "published": true,
       "referenced_from": [
-        "development.md",
-        "dev/data-items.md"
+        "dev/data-items.md",
+        "dev/properties.md"
       ],
       "notes": "The Properties window (NewProps, DeviceParameterForm): one tab per property category, the dirty dot and Revert / Apply in the form bar. Fixture TI TIT.212 «Температура нагрева» (the page's own example), opened on its «Уставки» tab, whose four limits are the fixture's. Replaced the 2024 hand capture of the pre-2.6 «Параметры: <name>» property grid on 2026-11-22. Needed three fixes to render at all: the fixture's address space gained the property categories (ScadaTestAddressSpace::AddPropertyCategories), NodePropertyModel fetches each declaration's category before titling its tab (they read «SCADA.313» otherwise), and each category tab got an objectName for click_object (SectionSubtabObjectName). Clicking the tab is the guard: without the categories there is no such tab and the capture fails.",
       "captured": {
