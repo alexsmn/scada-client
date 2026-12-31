@@ -21,7 +21,12 @@ void MainWindowManager::Init() {
   }
 }
 
-MainWindowManager::~MainWindowManager() {}
+MainWindowManager::~MainWindowManager() {
+  // Those whose turn to be deleted has not come use what this manager's owner
+  // is about to destroy.
+  for (const QPointer<MainWindow>& window : closed_windows_)
+    delete window.data();
+}
 
 MainWindow* MainWindowManager::OpenMainWindow(int window_id) {
   if (auto i = main_windows_.find(window_id); i != main_windows_.end()) {
@@ -81,8 +86,15 @@ void MainWindowManager::OnMainWindowClosed(int window_id) {
     return;
   }
 
-  i->second.release();
+  // Called from the window's own close event, so it is deleted later.
+  MainWindow* window = i->second.release();
   main_windows_.erase(i);
+  std::erase_if(closed_windows_, [](const QPointer<MainWindow>& closed) {
+    return closed.isNull();
+  });
+  closed_windows_.emplace_back(window);
+  closed_dialog_services_.push_back(window->ShareDialogService());
+  window->deleteLater();
 
   if (main_windows_.empty()) {
     quit_handler_();

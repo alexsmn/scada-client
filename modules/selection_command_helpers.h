@@ -65,11 +65,12 @@ inline BasicCommand<SelectionCommandContext> MakeOpenSingleSelectionCommand(
           [&window_info, executor = std::move(executor)](
               const SelectionCommandContext& context) {
             CoSpawn(executor,
-                    [&main_window = context.main_window,
+                    [main_window = context.main_window.GetRef(),
                      window_definition = MakeSelectionSingleWindowDefinition(
                          window_info,
                          context.selection.node())]() -> Awaitable<void> {
-                      co_await main_window.OpenView(window_definition);
+                      if (MainWindowInterface* window = main_window.get())
+                        co_await window->OpenView(window_definition);
                       co_return;
                     });
           },

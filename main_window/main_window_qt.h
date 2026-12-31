@@ -71,6 +71,12 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
 
   // BaseMainWindow
   virtual DialogService& GetDialogService() override { return dialog_service_; }
+  // The same service, for the manager to keep once the window is deleted: a
+  // command that waits for the server reports its result through it, and may
+  // still be waiting then. Its boxes have no parent window after that.
+  std::shared_ptr<DialogService> ShareDialogService() const {
+    return shared_dialog_service_;
+  }
   virtual void SetWindowFlashing(bool flashing) override;
   // Public because sign-out asks every main window in turn (backlog 1077).
   virtual Awaitable<bool> ResolvePendingChanges() override;
@@ -139,6 +145,9 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
   virtual void closeEvent(QCloseEvent* event) override;
 
  private:
+  MainWindow(MainWindowContext&& context,
+             std::shared_ptr<DialogServiceImplQt> dialog_service);
+
   // Asks each view holding pending changes in turn, fronting it first, and
   // completes true when none of them answered Cancel. `self` rather than
   // `this`: the window can be destroyed while a prompt is up. A second call
@@ -237,7 +246,8 @@ class MainWindow final : public QMainWindow, public BaseMainWindow {
 
   std::unique_ptr<ViewManager> view_manager_;
 
-  DialogServiceImplQt dialog_service_;
+  const std::shared_ptr<DialogServiceImplQt> shared_dialog_service_;
+  DialogServiceImplQt& dialog_service_ = *shared_dialog_service_;
 
   std::unique_ptr<scada::aui::MenuModel> main_menu_model_;
 

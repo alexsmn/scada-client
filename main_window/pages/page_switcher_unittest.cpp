@@ -228,8 +228,8 @@ TEST_F(PageSwitcherTest, APageDeletedWhileAskingIsNotOpened) {
   Drain(executor_);
 }
 
-// A window that closes under the prompt may outlive its close (backlog 1244),
-// the switcher with it: the answer must open no page in it all the same.
+// A window that closes under the prompt outlives its close event, the switcher
+// with it: the answer must open no page in it all the same.
 TEST_F(PageSwitcherTest, ClosedUnderTheRevertPromptOpensNothing) {
   Page& current = AddPage(u"Current");
   EXPECT_CALL(main_window_, GetCurrentPage())

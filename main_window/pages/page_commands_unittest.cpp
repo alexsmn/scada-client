@@ -258,6 +258,28 @@ TEST_F(PageCommandsTest, RenamePageRejectedDoesNotUpdateCurrentPageTitle) {
   Drain(executor_);
 }
 
+// The window is deleted soon after it closes, so a prompt answered later must
+// reach nothing of it.
+TEST_F(PageCommandsTest, RenameAnsweredAfterTheWindowClosedDoesNothing) {
+  class ClosableMainWindow : public StrictMock<MockMainWindow> {
+   public:
+    void Close() { InvalidateRefs(); }
+  };
+  ClosableMainWindow window;
+  Page page;
+  EXPECT_CALL(window, GetCurrentPage()).WillOnce(ReturnRef(page));
+  EXPECT_CALL(rename_prompt_runner_, Call(_, _))
+      .WillOnce([&window](DialogService&, std::u16string) {
+        window.Close();
+        return ReturnTitleAsync(u"New title");
+      });
+  // StrictMock: SetCurrentPageTitle() here fails the test.
+
+  commands_.FindCommand(ID_PAGE_RENAME)
+      ->execute_handler(GlobalCommandContext{window, dialog_service_});
+  Drain(executor_);
+}
+
 class PageMenuModelTest : public Test {
  protected:
   AppEnvironment app_env_;

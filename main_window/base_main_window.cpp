@@ -228,8 +228,11 @@ void BaseMainWindow::SetActiveView(OpenedView* view) {
 
 void BaseMainWindow::OpenPane(const WindowInfo& window_info, bool activate) {
   CoSpawn(executor_,
-          [this, window_def = WindowDefinition(window_info), activate]()
-              -> Awaitable<void> { co_await OpenView(window_def, activate); });
+          [main_window = GetRef(), window_def = WindowDefinition(window_info),
+           activate]() -> Awaitable<void> {
+            if (MainWindowInterface* window = main_window.get())
+              co_await window->OpenView(window_def, activate);
+          });
 }
 
 void BaseMainWindow::OpenPaneSync(const WindowInfo& window_info,

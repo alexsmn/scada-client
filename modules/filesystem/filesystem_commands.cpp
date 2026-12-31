@@ -117,8 +117,7 @@ Awaitable<void> OpenFileCommandImpl::OpenFileAsync(
   }
 
   co_await file_manager.DownloadFileFromServer(context.file_node, path);
-  // Closed meanwhile: there is nowhere to open the file, and the dialog service
-  // below belongs to that window.
+  // Closed meanwhile: there is nowhere to open the file.
   if (!main_window.get()) {
     co_return;
   }

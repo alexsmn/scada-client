@@ -42,11 +42,13 @@
 
 #if defined(UI_QT)
 #include <QAction>
+#include <QCoreApplication>
 #include <QDockWidget>
 #include <QEventLoop>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPointer>
 #include <QTimer>
 #include <QWidget>
 #endif
@@ -826,8 +828,9 @@ TEST_F(MainWindowTest, OpenView_AskedByAViewThatClosesAtOnce_StillOpens) {
   Drain(controller_env_.executor_);
 }
 
-// Backlog 727: a closed window outlives its close, so a view opened in it by a
-// download that finishes late would stay subscribed where nobody can see it.
+// Backlog 727: a closed window outlives its close event, so a view opened in it
+// by a download that finishes late would stay subscribed where nobody can see
+// it.
 TEST_F(MainWindowTest, OpenView_WindowClosedDuringDownload_OpensNothing) {
   static constexpr int kSecondWindowId = 222;
   EXPECT_CALL(main_window_factory_, Call(kSecondWindowId))
@@ -858,9 +861,8 @@ TEST_F(MainWindowTest, OpenView_WindowClosedDuringDownload_OpensNothing) {
 
   // The only window the manager knows, so closing it asks to quit.
   EXPECT_CALL(quit_handler_, Call());
+  // Closed, and not deleted until the event loop runs.
   window->close();
-  // The manager lets go of a closed window without deleting it.
-  const std::unique_ptr<MainWindow> closed_window{window};
   EXPECT_EQ(ref.get(), nullptr);
 
   EXPECT_CALL(opened_view_factory_, Call(_, _)).Times(0);
@@ -898,7 +900,6 @@ TEST_F(MainWindowTest, AClosedWindowDoesNotReturnToTheProfile) {
   ASSERT_THAT(profile.FindMainWindow(kClosedWindowId), NotNull());
 
   window->close();
-  const std::unique_ptr<MainWindow> closed_window{window};
   ASSERT_THAT(profile.FindMainWindow(kClosedWindowId), IsNull());
 
   // The other window's Inspector comes up, so the delay has run out for both.
@@ -919,7 +920,30 @@ TEST_F(MainWindowTest, AClosedWindowDoesNotReturnToTheProfile) {
 
   EXPECT_CALL(quit_handler_, Call());
   other->close();
-  const std::unique_ptr<MainWindow> closed_other{other};
+}
+
+// It used to stay in memory, with its subscriptions and timers.
+TEST_F(MainWindowTest, AClosedWindowIsDestroyed) {
+  EXPECT_CALL(main_window_factory_, Call(_)).WillOnce([&](int window_id) {
+    MainWindowContext context = MakeMainWindowContext();
+    context.window_id_ = window_id;
+    return std::make_unique<MainWindow>(std::move(context));
+  });
+  const QPointer<MainWindow> window =
+      main_window_manager_.OpenMainWindow(/*window_id=*/224);
+  DialogService& dialog_service = window->GetDialogService();
+  EXPECT_EQ(dialog_service.GetParentWidget(), window.data());
+
+  EXPECT_CALL(quit_handler_, Call());
+  window->close();
+  // Not inside its own close event.
+  ASSERT_FALSE(window.isNull());
+
+  QCoreApplication::sendPostedEvents(window, QEvent::DeferredDelete);
+  EXPECT_TRUE(window.isNull());
+
+  // A command still waiting for the server can report its result.
+  EXPECT_EQ(dialog_service.GetParentWidget(), nullptr);
 }
 #endif
 

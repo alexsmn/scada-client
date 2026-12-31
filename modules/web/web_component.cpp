@@ -30,9 +30,10 @@ void RegisterWebCommands(
          def.path =
              std::filesystem::path(L"https://telecontrol-ru.github.io/scada/");
          CoSpawn(executor,
-                 [&main_window = context.main_window,
+                 [main_window = context.main_window.GetRef(),
                   def = std::move(def)]() -> Awaitable<void> {
-                   co_await main_window.OpenView(def, true);
+                   if (MainWindowInterface* window = main_window.get())
+                     co_await window->OpenView(def, true);
                  });
        }});
   ui_command_registry.AddMenuItem({.menu_id = MainMenuId::Help,

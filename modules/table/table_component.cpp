@@ -76,9 +76,11 @@ TableModule::TableModule(TableModuleContext&& context)
       BasicCommand<GlobalCommandContext>{ID_OPEN_TABLE}.set_execute_handler(
           [executor = executor_](const GlobalCommandContext& context) {
             CoSpawn(executor,
-                    [&main_window = context.main_window]() -> Awaitable<void> {
-                      co_await main_window.OpenView(
-                          WindowDefinition{kTableWindowInfo});
+                    [main_window =
+                         context.main_window.GetRef()]() -> Awaitable<void> {
+                      if (MainWindowInterface* window = main_window.get())
+                        co_await window->OpenView(
+                            WindowDefinition{kTableWindowInfo});
                     });
           }));
   selection_commands_.AddCommand(

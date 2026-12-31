@@ -17,20 +17,31 @@
 
 namespace {
 
+// Settles the staged edits of `main_window_ref`. The window, or null when the
+// operator cancelled or the window closed, before the call or under the prompt.
+Awaitable<MainWindowInterface*> ResolvePendingChanges(
+    MainWindowRef main_window_ref) {
+  MainWindowInterface* main_window = main_window_ref.get();
+  if (!main_window || !co_await main_window->ResolvePendingChanges())
+    co_return nullptr;
+  co_return main_window_ref.get();
+}
+
 Awaitable<void> RenameCurrentPageAsync(AnyExecutor executor,
-                                       MainWindowInterface& main_window,
+                                       MainWindowRef main_window_ref,
                                        DialogService& dialog_service,
                                        RenamePagePromptRunner prompt_runner,
                                        std::u16string current_page_title) {
   auto title =
       co_await prompt_runner(dialog_service, std::move(current_page_title));
-  main_window.SetCurrentPageTitle(title);
+  if (MainWindowInterface* main_window = main_window_ref.get())
+    main_window->SetCurrentPageTitle(title);
   co_return;
 }
 
 // Asks before deleting the current page, which used to go on one click
 // (backlog 924). Its windows go to the trash, as a closed window does.
-Awaitable<void> DeleteCurrentPageAsync(MainWindowInterface& main_window,
+Awaitable<void> DeleteCurrentPageAsync(MainWindowRef main_window_ref,
                                        DialogService& dialog_service,
                                        std::u16string page_title) {
   const MessageBoxResult answer = co_await dialog_service.RunMessageBox(
@@ -43,43 +54,48 @@ Awaitable<void> DeleteCurrentPageAsync(MainWindowInterface& main_window,
     co_return;
   // Deleting closes the page's views, and staged edits with them (backlog
   // 1077); a Cancel there keeps the page.
-  if (!co_await main_window.ResolvePendingChanges())
+  MainWindowInterface* main_window =
+      co_await ResolvePendingChanges(main_window_ref);
+  if (!main_window)
     co_return;
-  main_window.DeleteCurrentPage();
+  main_window->DeleteCurrentPage();
 }
 
 // Opening a new page closes the current one's views, so their staged edits are
 // settled first (backlog 1077).
-Awaitable<void> NewPageAsync(MainWindowInterface& main_window,
-                             Profile& profile) {
-  if (!co_await main_window.ResolvePendingChanges())
+Awaitable<void> NewPageAsync(MainWindowRef main_window_ref, Profile& profile) {
+  MainWindowInterface* main_window =
+      co_await ResolvePendingChanges(main_window_ref);
+  if (!main_window)
     co_return;
-  main_window.SaveCurrentPage();
+  main_window->SaveCurrentPage();
   Page& page = profile.AddPage(CreateInitialPage());
-  main_window.OpenPage(page);
+  main_window->OpenPage(page);
 }
 
 // As NewPageAsync, with a copy of the current page.
-Awaitable<void> DuplicateCurrentPageAsync(MainWindowInterface& main_window,
+Awaitable<void> DuplicateCurrentPageAsync(MainWindowRef main_window_ref,
                                           Profile& profile) {
-  if (!co_await main_window.ResolvePendingChanges())
+  MainWindowInterface* main_window =
+      co_await ResolvePendingChanges(main_window_ref);
+  if (!main_window)
     co_return;
 
   // Save first, so the copy carries what is on screen rather than what was
   // last persisted — duplicating a page the operator has just rearranged and
   // getting the old layout would be indistinguishable from a bug.
-  main_window.SaveCurrentPage();
+  main_window->SaveCurrentPage();
 
-  Page copy = main_window.GetCurrentPage();
+  Page copy = main_window->GetCurrentPage();
   // AddPage assigns the id and the order; clearing the id here keeps the copy
   // from looking briefly like the original to anything reading it in between.
   copy.id = 0;
   copy.order = 0;
   copy.title =
-      main_window.GetCurrentPage().GetTitle() + u" — " + Translate("copy");
+      main_window->GetCurrentPage().GetTitle() + u" — " + Translate("copy");
 
   Page& duplicate = profile.AddPage(copy);
-  main_window.OpenPage(duplicate);
+  main_window->OpenPage(duplicate);
 }
 
 }  // namespace
@@ -98,10 +114,10 @@ PageCommands::PageCommands(PageCommandsContext&& context)
       {.command_id = ID_PAGE_NEW,
        .title = Translate("New"),
        .execute_handler = [this](const GlobalCommandContext& context) {
-         CoSpawn(executor_,
-                 [&main_window = context.main_window, &profile = profile_] {
-                   return NewPageAsync(main_window, profile);
-                 });
+         CoSpawn(executor_, [main_window = context.main_window.GetRef(),
+                             &profile = profile_] {
+           return NewPageAsync(main_window, profile);
+         });
        }});
 
   global_commands_.AddCommand(
@@ -116,7 +132,7 @@ PageCommands::PageCommands(PageCommandsContext&& context)
        .title = Translate("Delete"),
        .execute_handler = [this](const GlobalCommandContext& context) {
          CoSpawn(executor_,
-                 [&main_window = context.main_window,
+                 [main_window = context.main_window.GetRef(),
                   &dialog_service = context.dialog_service,
                   title = context.main_window.GetCurrentPage().GetTitle()] {
                    return DeleteCurrentPageAsync(main_window, dialog_service,
@@ -150,13 +166,15 @@ PageCommands::PageCommands(PageCommandsContext&& context)
 }
 
 void PageCommands::DuplicateCurrentPage(const GlobalCommandContext& context) {
-  CoSpawn(executor_, [&main_window = context.main_window, &profile = profile_] {
-    return DuplicateCurrentPageAsync(main_window, profile);
-  });
+  CoSpawn(executor_,
+          [main_window = context.main_window.GetRef(), &profile = profile_] {
+            return DuplicateCurrentPageAsync(main_window, profile);
+          });
 }
 
 void PageCommands::RenameCurrentPage(const GlobalCommandContext& context) {
-  CoSpawn(executor_, [executor = executor_, &main_window = context.main_window,
+  CoSpawn(executor_, [executor = executor_,
+                      main_window = context.main_window.GetRef(),
                       &dialog_service = context.dialog_service,
                       prompt_runner = rename_prompt_runner_,
                       current_page_title =

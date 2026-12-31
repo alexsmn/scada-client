@@ -208,7 +208,12 @@ class MainWindow::PaneModeHostImpl final : public PaneModeHost {
 };
 
 MainWindow::MainWindow(MainWindowContext&& context)
-    : BaseMainWindow{std::move(context), dialog_service_} {
+    : MainWindow{std::move(context), std::make_shared<DialogServiceImplQt>()} {}
+
+MainWindow::MainWindow(MainWindowContext&& context,
+                       std::shared_ptr<DialogServiceImplQt> dialog_service)
+    : BaseMainWindow{std::move(context), *dialog_service},
+      shared_dialog_service_{std::move(dialog_service)} {
   const MainWindowDef& prefs = GetPrefs();
 
   setGeometry(prefs.bounds.isNull()
@@ -542,9 +547,11 @@ void MainWindow::OpenTag(const scada::NodeId& node_id,
   if (!info)
     return;
   CoSpawn(executor_,
-          [this, def = MakeWindowDefinition(
-                     info, {node_id}, title)]() mutable -> Awaitable<void> {
-            co_await OpenView(def, /*make_active=*/true);
+          [main_window = GetRef(),
+           def = MakeWindowDefinition(info, {node_id},
+                                      title)]() mutable -> Awaitable<void> {
+            if (MainWindowInterface* window = main_window.get())
+              co_await window->OpenView(def, /*activate=*/true);
           });
 }
 
@@ -992,9 +999,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   prefs.state = isMaximized() ? MainWindowDef::State::kMaximized
                               : MainWindowDef::State::kNormal;
 
-  // The manager lets go of a closed window without deleting it, and removes its
-  // definition from the profile. Anything here that asked for the definition
-  // later would put it back, and the window would open at the next start.
+  // The manager removes the window's definition from the profile, and deletes
+  // the window only once this event has unwound. Anything here that asked for
+  // the definition in between would put it back, and the window would open at
+  // the next start.
   change_profile_connection_.disconnect();
   inspector_visibility_.reset();
 

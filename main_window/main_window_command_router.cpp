@@ -100,8 +100,10 @@ void MainWindowCommandRouter::ExecuteCommand(unsigned command_id) {
       }
     }*/
     CoSpawn(executor_,
-            [this, def = WindowDefinition(*win_info)]() -> Awaitable<void> {
-              co_await main_window_.OpenView(def, true);
+            [main_window = main_window_.GetRef(),
+             def = WindowDefinition(*win_info)]() -> Awaitable<void> {
+              if (MainWindowInterface* window = main_window.get())
+                co_await window->OpenView(def, true);
             });
     return;
   }

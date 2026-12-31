@@ -29,7 +29,7 @@ namespace {
 Awaitable<OpenedViewInterface*> OpenDisplayContainingNode(
     FileCache& file_cache,
     DialogService& dialog_service,
-    MainWindowInterface& main_window,
+    MainWindowRef main_window_ref,
     NodeRef node) {
   auto cached_items =
       file_cache.GetList(ID_MODUS_VIEW).GetFilesContainingItem(node.node_id());
@@ -42,12 +42,17 @@ Awaitable<OpenedViewInterface*> OpenDisplayContainingNode(
     co_return nullptr;
   }
 
+  // The window may have closed before this started.
+  MainWindowInterface* main_window = main_window_ref.get();
+  if (!main_window)
+    co_return nullptr;
+
   const std::filesystem::path& path = cached_items.front().first;
 
   OpenedViewInterface* opened_view = nullptr;
-  for (OpenedViewInterface* view : main_window.GetOpenedViews()) {
+  for (OpenedViewInterface* view : main_window->GetOpenedViews()) {
     if (view->Save().path == path) {
-      main_window.ActivateView(*view);
+      main_window->ActivateView(*view);
       opened_view = view;
       break;
     }
@@ -56,7 +61,7 @@ Awaitable<OpenedViewInterface*> OpenDisplayContainingNode(
   if (!opened_view) {
     WindowDefinition win(GetWindowInfo(ID_MODUS_VIEW));
     win.path = path;
-    opened_view = co_await main_window.OpenView(win);
+    opened_view = co_await main_window->OpenView(win);
   }
 
   // Null when the view could not be created.
@@ -82,9 +87,11 @@ GraphModule::GraphModule(GraphModuleContext&& context)
       BasicCommand<GlobalCommandContext>{ID_OPEN_GRAPH}.set_execute_handler(
           [executor = executor_](const GlobalCommandContext& context) {
             CoSpawn(executor,
-                    [&main_window = context.main_window]() -> Awaitable<void> {
-                      co_await main_window.OpenView(
-                          WindowDefinition{kGraphWindowInfo});
+                    [main_window =
+                         context.main_window.GetRef()]() -> Awaitable<void> {
+                      if (MainWindowInterface* window = main_window.get())
+                        co_await window->OpenView(
+                            WindowDefinition{kGraphWindowInfo});
                     });
           }));
   selection_commands_.AddCommand(
@@ -96,7 +103,7 @@ GraphModule::GraphModule(GraphModuleContext&& context)
            &file_cache = file_cache_](const SelectionCommandContext& context) {
             CoSpawn(executor, [&file_cache,
                                &dialog_service = context.dialog_service,
-                               &main_window = context.main_window,
+                               main_window = context.main_window.GetRef(),
                                node = context.selection.node()]() mutable {
               return OpenDisplayContainingNode(file_cache, dialog_service,
                                                main_window, std::move(node));

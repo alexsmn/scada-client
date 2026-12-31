@@ -148,10 +148,12 @@ EventModule::EventModule(EventModuleContext&& context)
       BasicCommand<GlobalCommandContext>{ID_OPEN_EVENTS}.set_execute_handler(
           [executor = executor_](const GlobalCommandContext& context) {
             CoSpawn(executor,
-                    [&main_window = context.main_window]() -> Awaitable<void> {
+                    [main_window =
+                         context.main_window.GetRef()]() -> Awaitable<void> {
                       WindowDefinition window_def{kEventJournalWindowInfo};
                       window_def.AddItem("mode", "Current");
-                      co_await main_window.OpenView(window_def);
+                      if (MainWindowInterface* window = main_window.get())
+                        co_await window->OpenView(window_def);
                     });
           }));
   AddOpenCommand(ID_OPEN_EVENTS, kEventJournalWindowInfo, "Current");

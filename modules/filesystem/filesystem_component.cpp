@@ -30,6 +30,7 @@
 #endif
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <tuple>
 
 namespace {
@@ -129,13 +130,18 @@ FileSystemComponent::FileSystemComponent(FileSystemComponentContext&& context)
 
         CoSpawn(
             executor,
-            [open_file_command, main_window = context.main_window,
+            [open_file_command,
+             main_window = context.main_window
+                               ? std::optional{context.main_window->GetRef()}
+                               : std::nullopt,
              &dialog_service = context.dialog_service, executor,
              node = context.node,
              key_modifiers =
                  context.key_modifiers]() mutable -> Awaitable<void> {
+              // The window may have closed before this started.
               co_await open_file_command(OpenFileCommandContext{
-                  main_window, dialog_service, executor, node, key_modifiers});
+                  main_window ? main_window->get() : nullptr, dialog_service,
+                  executor, node, key_modifiers});
             });
         return true;
       });

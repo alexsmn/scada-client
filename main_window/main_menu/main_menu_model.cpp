@@ -101,8 +101,10 @@ void SpawnOpenView(const AnyExecutor& executor,
                    MainWindowInterface& main_window,
                    WindowDefinition window) {
   CoSpawn(executor,
-          [&main_window, window = std::move(window)]() -> Awaitable<void> {
-            co_await main_window.OpenView(window, true);
+          [main_window = main_window.GetRef(),
+           definition = std::move(window)]() -> Awaitable<void> {
+            if (MainWindowInterface* window = main_window.get())
+              co_await window->OpenView(definition, true);
           });
 }
 

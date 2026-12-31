@@ -129,9 +129,8 @@ void PageSwitcher::ActivatePage(int page_id) {
             auto message_box_result = co_await dialog_service_.RunMessageBox(
                 // Default No: Yes discards the layout changes (backlog 1099).
                 message, {}, MessageBoxMode::QuestionYesNoDefaultNo);
-            // The window can close under the prompt. That destroys this, or,
-            // for a window that outlives its close, only turns the reference
-            // null.
+            // The window can close under the prompt. That turns the reference
+            // null at once and destroys this a little later.
             if (cancelation.canceled() || !main_window.get())
               co_return;
             if (message_box_result == MessageBoxResult::Yes)
