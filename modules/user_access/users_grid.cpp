@@ -69,7 +69,10 @@ Awaitable<std::optional<std::vector<UserGridRow>>> BuildUsersGrid(
   // Role membership is the shared authorization source; the Roles view reads
   // the same list (role_membership.h).
   auto roles_read = co_await ReadRoleMemberships(
-      executor, node_service, attribute_service, std::move(is_wanted));
+      executor, node_service, attribute_service, is_wanted);
+  // The services may be gone with the view.
+  if (is_wanted && !is_wanted())
+    co_return std::nullopt;
   std::optional<std::map<std::u16string, std::vector<AccountRole>>>
       memberships;
   if (roles_read) {
