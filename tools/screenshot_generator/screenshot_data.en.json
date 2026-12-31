@@ -257,6 +257,7 @@
   "Фаза, мс": "Phase, ms",
   "Обновление, мс": "Update, ms",
   "Глубина, дн": "Depth, days",
+  "Максимальный размер, МБ": "Maximum size, MB",
   "Количество измерений": "Measurement count",
   "Количество записанных измерений": "Measurements written",
   "Очередь записи измерений": "Measurement write queue",

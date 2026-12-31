@@ -371,6 +371,7 @@ TEST_F(ScreenshotGenerator, AdminTablesOfferEveryPropertyColumn) {
         scada::data_items::id::SimulationSignalType_UpdateInterval}},
       {scada::history::id::HistoricalDatabases,
        {scada::history::id::HistoricalDatabaseType_Depth,
+        scada::history::id::HistoricalDatabaseType_MaxSize,
         scada::history::id::HistoricalDatabaseType_ItemCount,
         scada::history::id::HistoricalDatabaseType_WriteValueCount,
         scada::history::id::HistoricalDatabaseType_PendingTaskCount}},
