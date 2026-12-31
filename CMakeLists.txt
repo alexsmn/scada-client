@@ -210,6 +210,18 @@ endfunction()
 # the client_module() target helpers used by every client module.
 find_package(ScadaClientAui REQUIRED)
 
+# MSVC's C4244, an integer narrowed without a cast, is an error on Windows and
+# has cost a release (v2.6.10). This is the closest Clang has, so that a build
+# on a Mac fails on it too. After find_package(), so that it reaches the
+# client's own sources and not the products it is built from. The group brings
+# -Wshorten-64-to-32 along, a size_t given to an int, which MSVC lets pass
+# (C4267, not an error there).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+  add_compile_options(
+    $<$<COMPILE_LANGUAGE:CXX>:-Werror=implicit-int-conversion>
+    $<$<COMPILE_LANGUAGE:CXX>:-Wno-shorten-64-to-32>)
+endif()
+
 # The client's two include roots: the product root (`#include "base/..."`,
 # `"controller/..."`) and `modules/` (`#include "node_table/..."`). An
 # INTERFACE target instead of directory-scoped include_directories(), so a

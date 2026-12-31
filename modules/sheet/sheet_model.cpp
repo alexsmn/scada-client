@@ -29,8 +29,7 @@ scada::aui::TableColumn::Alignment SheetAlignmentToAui(unsigned char align) {
 
 std::u16string SheetColumnModel::GetTitle(int index) const {
   scada::base::Check(index >= 0);
-  wchar_t ch = L'A' + static_cast<char>(index);
-  return std::u16string(1, ch);
+  return std::u16string(1, static_cast<char16_t>(u'A' + index));
 }
 
 // SheetModel -----------------------------------------------------------------
