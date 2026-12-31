@@ -1181,6 +1181,45 @@ class OpenedViewRequestCloseTest : public Test {
   StrictMock<MockFunction<void()>> close_;
 };
 
+// A window type without a controller, or one the session may not open.
+TEST(OpenedViewInitTest, FailsWithoutAController) {
+  AppEnvironment app_env;
+  ControllerEnvironment controller_env;
+  WindowDefinition definition{ControllerEnvironment::kFakeWindowInfo};
+  OpenedView view{OpenedViewContext{
+      .executor_ = controller_env.executor_,
+      .window_info_ = ControllerEnvironment::kFakeWindowInfo,
+      .window_def_ = definition,
+      .dialog_service_ = controller_env.dialog_service_,
+      .controller_factory_ = [](unsigned, ControllerDelegate&, DialogService&)
+          -> std::unique_ptr<Controller> { return nullptr; }}};
+
+  const std::expected<void, std::string> result = view.Init();
+  ASSERT_FALSE(result);
+  EXPECT_EQ(result.error(), "View type not found");
+}
+
+TEST(OpenedViewInitTest, FailsWithoutAWidget) {
+  AppEnvironment app_env;
+  ControllerEnvironment controller_env;
+  WindowDefinition definition{ControllerEnvironment::kFakeWindowInfo};
+  OpenedView view{OpenedViewContext{
+      .executor_ = controller_env.executor_,
+      .window_info_ = ControllerEnvironment::kFakeWindowInfo,
+      .window_def_ = definition,
+      .dialog_service_ = controller_env.dialog_service_,
+      .controller_factory_ = [](unsigned, ControllerDelegate&,
+                                DialogService&) -> std::unique_ptr<Controller> {
+        auto controller = std::make_unique<NiceMock<MockController>>();
+        EXPECT_CALL(*controller, Init(_)).WillOnce(Return(ByMove(nullptr)));
+        return controller;
+      }}};
+
+  const std::expected<void, std::string> result = view.Init();
+  ASSERT_FALSE(result);
+  EXPECT_EQ(result.error(), "Can't create widget");
+}
+
 // Nothing staged: the close is as immediate as it always was, and the
 // controller is never asked.
 TEST_F(OpenedViewRequestCloseTest, NothingPendingClosesAtOnce) {

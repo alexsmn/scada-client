@@ -53,7 +53,6 @@ class FakeDialogService : public DialogService {
 
   Awaitable<std::filesystem::path> SelectOpenFile(
       std::u16string_view /*title*/) override {
-    throw std::exception{};
     co_return std::filesystem::path{};
   }
 
@@ -473,6 +472,26 @@ scada::CoStatusOr<scada::NodeId> ReadyNodeId(scada::NodeId id) {
 }
 
 }  // namespace
+
+// A dismissed file dialog answers an empty path: there is no file to read, and
+// nothing to complain about.
+TEST(AddFileTest, NoChosenFileAddsNothing) {
+  TestExecutor executor;
+  StaticNodeService node_service;
+  constexpr scada::NodeId kParentId{500, 1};
+  node_service.Add(scada::NodeState{
+      .node_id = kParentId,
+      .node_class = scada::NodeClass::Object,
+      .type_definition_id = scada::filesystem::id::FileDirectoryType});
+  FakeDialogService dialog_service;
+  testing::NiceMock<MockTaskManager> task_manager;
+  EXPECT_CALL(task_manager, PostInsertTask(testing::_)).Times(0);
+
+  WaitAwaitable(executor, AddFile(node_service.GetNode(kParentId),
+                                  dialog_service, task_manager, executor));
+
+  EXPECT_EQ(dialog_service.message_box_calls, 0);
+}
 
 // «Создать — Папка» used to run the add-file handler, so it opened a file
 // picker and uploaded a file. It must create a folder (backlog 891).

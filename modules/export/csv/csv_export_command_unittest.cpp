@@ -163,6 +163,26 @@ TEST_F(CsvExportCommandTest, RejectedSaveDialogStopsExportFlow) {
   EXPECT_FALSE(export_dialog_shown);
 }
 
+// A dismissed dialog may answer an empty path instead.
+TEST_F(CsvExportCommandTest, EmptyPathStopsExportAndKeepsTheFolder) {
+  const std::u16string folder = temp_dir_.path().u16string();
+  SetKey(profile_.data(), "csvPath", folder);
+  bool export_dialog_shown = false;
+  show_csv_export_dialog_ = [&](DialogService&, Profile&,
+                                bool) -> Awaitable<CsvExportParams> {
+    export_dialog_shown = true;
+    co_return CsvExportParams{};
+  };
+
+  EXPECT_CALL(dialog_service_, SelectSaveFile(_))
+      .WillOnce(ReturnAwaitable(std::filesystem::path{}));
+
+  WaitAwaitable(executor_, Run());
+
+  EXPECT_FALSE(export_dialog_shown);
+  EXPECT_EQ(GetString16(profile_.data(), "csvPath"), folder);
+}
+
 TEST_F(CsvExportCommandTest, RejectedExportDialogStopsBeforeWritingFile) {
   const auto export_file_path = temp_dir_.path() / "export.csv";
   show_csv_export_dialog_ = [](DialogService&, Profile&,
