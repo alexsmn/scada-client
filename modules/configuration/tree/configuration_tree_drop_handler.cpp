@@ -17,21 +17,14 @@
 
 namespace {
 
+// A node has one parent: the server takes it from the old one when it gets a
+// new one, and does both or neither.
 Awaitable<void> RunMoveDropTask(AnyExecutor executor,
                                 TaskManager& task_manager,
                                 const scada::NodeId& node_id,
-                                const scada::NodeId& old_parent_id,
                                 const scada::NodeId& new_parent_id) {
-  if (!old_parent_id.is_null()) {
-    co_await task_manager.PostDeleteReference(scada::id::Organizes,
-                                              old_parent_id, node_id);
-  }
-
-  if (!new_parent_id.is_null()) {
-    co_await task_manager.PostAddReference(scada::id::Organizes, new_parent_id,
-                                           node_id);
-  }
-  co_return;
+  co_await task_manager.PostAddReference(scada::id::Organizes, new_parent_id,
+                                         node_id);
 }
 
 Awaitable<void> RunCreateDataItemTask(AnyExecutor executor,
@@ -53,14 +46,14 @@ Awaitable<void> RunAssignChannelTask(AnyExecutor executor,
 DropAction MakeMoveDropAction(AnyExecutor executor,
                               TaskManager& task_manager,
                               const scada::NodeId& node_id,
-                              const scada::NodeId& old_parent_id,
                               const scada::NodeId& new_parent_id) {
   return [=, executor = std::move(executor), &task_manager] {
-    CoSpawn(executor, [executor, &task_manager, node_id, old_parent_id,
-                       new_parent_id]() -> Awaitable<void> {
-      co_await RunMoveDropTask(executor, task_manager, node_id, old_parent_id,
-                               new_parent_id);
-    });
+    CoSpawn(
+        executor,
+        [executor, &task_manager, node_id, new_parent_id]() -> Awaitable<void> {
+          co_await RunMoveDropTask(executor, task_manager, node_id,
+                                   new_parent_id);
+        });
     return scada::aui::DragDropTypes::DRAG_MOVE;
   };
 }
@@ -179,19 +172,16 @@ int ConfigurationTreeDropHandler::GetDropAction(
 
   // Dropping a node to a node that can contain the node type causes move.
   {
-    auto type_definition = target_node->node().type_definition();
+    auto type_definition = dragging_node.type_definition();
     if (!type_definition ||
-        !create_tree_.CanCreate(dragging_node, type_definition)) {
+        !create_tree_.CanCreate(target_node->node(), type_definition)) {
       return scada::aui::DragDropTypes::DRAG_NONE;
     }
 
     if (target_node->node() != dragging_node &&
         target_node->node() != dragging_node.parent()) {
-      auto old_parent_id = dragging_node.parent().node_id();
-      auto new_parent_id = target_node->node().node_id();
-
       action = MakeMoveDropAction(executor_, task_manager_, dragging_id,
-                                  old_parent_id, new_parent_id);
+                                  target_node->node().node_id());
 
       return scada::aui::DragDropTypes::DRAG_MOVE;
     }
