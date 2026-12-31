@@ -330,6 +330,21 @@ TEST_F(ModusControllerTest, ADoubleClickFollowsTheSelectedElementsHyperlink) {
   EXPECT_EQ(opened.path.filename(), std::filesystem::path{"next.xsde"});
 }
 
+// Schematics name each other by their place on the computer they were drawn on.
+TEST_F(ModusControllerTest, AnAbsoluteHyperlinkOpensThePublicFileOfItsName) {
+  ModusController controller = MakeController();
+  wrapper_.set_path("current.sde");
+  controller.Init(WindowDefinition{});
+  WindowDefinition opened;
+  EXPECT_CALL(controller_env_.controller_delegate_, OpenView(_))
+      .WillOnce(testing::SaveArg<0>(&opened));
+
+  const auto link =
+      std::filesystem::current_path().root_path() / "Schemes" / "feeder.sde";
+  EXPECT_TRUE(controller.FollowHyperlink(link.string()));
+  EXPECT_EQ(opened.path, std::filesystem::path{"feeder.sde"});
+}
+
 TEST_F(ModusControllerTest, AHyperlinkLeavingThePublicDirectoryOpensNothing) {
   ModusController controller = MakeController();
   wrapper_.set_path("current.sde");

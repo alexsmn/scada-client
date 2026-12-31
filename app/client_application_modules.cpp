@@ -196,7 +196,6 @@ ClientApplicationModuleConfigurator MakeDefaultClientApplicationModules(
           std::make_shared<VidiconModule>(VidiconModuleContext{
               .timed_data_service_ = context.timed_data_service_,
               .controller_registry_ = context.controller_registry_,
-              .write_service_ = context.write_service_,
               .file_registry_ =
                   context.filesystem_component_.file_registry()}));
     }

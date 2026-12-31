@@ -121,6 +121,7 @@ class OpenedView final : private OpenedViewContext,
   // ControllerDelegate
   virtual void SetTitle(std::u16string_view) override;
   virtual CommandHandler* ResolveViewCommand(unsigned command_id) override;
+  virtual bool IsActiveView() const override;
   virtual void ShowPopupMenu(scada::aui::MenuModel* merge_menu,
                              const scada::aui::Point& point,
                              bool right_click) override;

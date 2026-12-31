@@ -1,4 +1,4 @@
-﻿#include "vidicon/display/vidicon_display_component.h"
+﻿#include "vidicon/display/native/vidicon_display_component.h"
 
 #include "resources/common_resources.h"
 

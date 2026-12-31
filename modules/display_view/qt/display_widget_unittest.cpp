@@ -5,12 +5,15 @@
 
 #include <gtest/gtest.h>
 
+#include <QApplication>
 #include <QColor>
+#include <QContextMenuEvent>
 #include <QImage>
 #include <QPalette>
 #include <QPixmap>
 #include <QRectF>
 #include <QSize>
+#include <QTest>
 #include <QWidget>
 
 #include <chrono>
@@ -285,6 +288,101 @@ TEST(DisplayWidgetBlinkTest, AnUnacknowledgedAlarmBlinksItsSymbol) {
   EXPECT_EQ(beside(), QColor{Qt::black});
   turn(widget);
   EXPECT_EQ(beside(), QColor{Qt::white});
+}
+
+// A Vidicon display's own menu and clicks: the widget reports what the display
+// offers, and does none of it.
+TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
+#ifdef SCADA_DISPLAY_TEST_ACTIONS
+  const std::filesystem::path document{SCADA_DISPLAY_TEST_ACTIONS};
+#else
+  const std::filesystem::path document;
+#endif
+  if (!DisplayRuntime::Get() || document.empty() ||
+      !std::filesystem::exists(document)) {
+    GTEST_SKIP() << "no display runtime or actions fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  DisplayWidget widget;
+  widget.resize(100, 100);
+  ASSERT_TRUE(widget.Open(document, DisplayDocumentKind::kVds));
+  std::vector<std::string> done;
+  widget.set_action_callback(
+      [&done](const DisplayAction& action) { done.push_back(action.target); });
+  std::vector<DisplayAction> menu;
+  int menus = 0;
+  widget.set_menu_callback(
+      [&](const QPoint&, const std::vector<DisplayAction>& actions) {
+        ++menus;
+        menu = actions;
+      });
+  const QPoint shape{50, 50};
+  const QPoint page{5, 5};
+  const auto ask_menu = [&widget](const QPoint& pos,
+                                  QContextMenuEvent::Reason reason) {
+    QContextMenuEvent event{reason, pos, widget.mapToGlobal(pos)};
+    QApplication::sendEvent(&widget, &event);
+  };
+
+  ask_menu(shape, QContextMenuEvent::Mouse);
+  ASSERT_EQ(menu.size(), 2u);
+  EXPECT_EQ(menu[0].kind, DisplayActionKind::kManualInput);
+  EXPECT_EQ(menu[0].caption, "Manual input");
+  EXPECT_EQ(menu[0].target, "{TIT.1001}");
+  EXPECT_FALSE(menu[0].disabled);
+  EXPECT_EQ(menu[1].kind, DisplayActionKind::kOpenDisplay);
+  EXPECT_TRUE(menu[1].separator_before);
+  ask_menu(page, QContextMenuEvent::Mouse);
+  EXPECT_TRUE(menu.empty());
+  // The menu key asks for what is selected, and for nothing without it.
+  ask_menu(page, QContextMenuEvent::Keyboard);
+  EXPECT_EQ(menus, 2);
+  QTest::mouseClick(&widget, Qt::RightButton, Qt::NoModifier, shape);
+  ask_menu(page, QContextMenuEvent::Keyboard);
+  EXPECT_EQ(menu.size(), 2u);
+  // Asked for as the button goes up, somewhere else.
+  QTest::mousePress(&widget, Qt::RightButton, Qt::NoModifier, page);
+  ask_menu(shape, QContextMenuEvent::Mouse);
+  EXPECT_TRUE(menu.empty());
+  EXPECT_TRUE(done.empty());
+
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, page);
+  // Picks the shape for a multiple selection.
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::ControlModifier, shape);
+  // Let go elsewhere.
+  QTest::mousePress(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  QTest::mouseRelease(&widget, Qt::LeftButton, Qt::NoModifier, page);
+  // An acknowledgement, which the display does not get to send.
+  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  EXPECT_TRUE(done.empty());
+
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, shape);
+  EXPECT_EQ(done, std::vector<std::string>{"other.vds"});
+
+  // Two picks for a multiple selection are no double click.
+  const QPoint corner{90, 10};
+  done.clear();
+  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::ControlModifier, corner);
+  EXPECT_TRUE(done.empty());
+  QTest::mouseDClick(&widget, Qt::LeftButton, Qt::NoModifier, corner);
+  EXPECT_EQ(done, std::vector<std::string>{"twice.vds"});
+
+  // Another object of a shape leaves the shape selected and named; a click goes
+  // back to its first.
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, corner);
+  widget.SelectObjectOfShape("{CB2.TI}");
+  ASSERT_TRUE(widget.selection());
+  EXPECT_EQ(widget.selection()->data_source, "{CB2.TI}");
+  EXPECT_EQ(widget.selection()->name, "CB-2");
+  std::vector<std::string> selected;
+  widget.set_selection_callback(
+      [&selected](const std::optional<DisplayShapeHit>& hit) {
+        selected.push_back(hit ? hit->data_source : "");
+      });
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, corner);
+  QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, corner);
+  EXPECT_EQ(selected, std::vector<std::string>{"{CB2.TS}"});
 }
 
 }  // namespace

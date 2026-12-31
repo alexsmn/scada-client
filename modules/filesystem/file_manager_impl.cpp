@@ -19,6 +19,42 @@ scada::StatusOr<scada::NodeId> GetOnlyTargetId(
   return targets[0].target_id.node_id();
 }
 
+// `name` with its Latin and Russian capitals made small: two names Windows has
+// for one file, as the projects' schematics name each other.
+std::u16string FoldFileName(std::u16string name) {
+  for (char16_t& c : name) {
+    // The Russian alphabet but its seventh letter, which lies apart.
+    if ((c >= u'A' && c <= u'Z') || (c >= 0x410 && c <= 0x42F))
+      c += 0x20;
+    else if (c == 0x401)
+      c = 0x451;
+  }
+  return name;
+}
+
+// The node of the folder or file `name` in `folder`, whatever the case of the
+// name; null when there is none.
+Awaitable<scada::NodeId> FindFileByFoldedName(scada::client client,
+                                              scada::NodeId folder,
+                                              std::u16string name) {
+  const auto references = co_await client.node(folder).browse(
+      {.reference_type_id = scada::id::Organizes,
+       .direction = scada::BrowseDirection::Forward});
+  if (!references.ok())
+    co_return scada::NodeId{};
+  // Names of one folder may differ in case alone; the exact one goes first.
+  const std::u16string folded = FoldFileName(name);
+  scada::NodeId found;
+  for (const scada::ReferenceDescription& reference : *references) {
+    const auto browse_name = UtfConvert<char16_t>(reference.browse_name.name());
+    if (browse_name == name)
+      co_return reference.node_id;
+    if (found.is_null() && FoldFileName(browse_name) == folded)
+      found = reference.node_id;
+  }
+  co_return found;
+}
+
 Awaitable<void> WriteFileContents(std::filesystem::path path,
                                   const scada::ByteString& contents) {
   const auto public_path = GetPublicFilePath(path);
@@ -99,9 +135,19 @@ Awaitable<scada::NodeId> FileManagerImpl::GetFileNodeAsync(
 
   auto targets = co_await scada_client_.node(scada::filesystem::id::FileSystem)
                      .translate_browse_path(relative_path);
-  if (!targets.ok()) {
-    co_return scada::NodeId{};
+  if (targets.ok()) {
+    if (const auto node_id = GetOnlyTargetId(*targets); node_id.ok())
+      co_return *node_id;
   }
-  auto node_id = GetOnlyTargetId(*targets);
-  co_return node_id.ok() ? *node_id : scada::NodeId{};
+
+  // A link made on Windows may differ from the file's name in case. The server
+  // answers a path it does not find with a bad status.
+  scada::NodeId node_id = scada::filesystem::id::FileSystem;
+  for (const auto& c : path) {
+    node_id = co_await FindFileByFoldedName(scada_client_, std::move(node_id),
+                                            c.u16string());
+    if (node_id.is_null())
+      break;
+  }
+  co_return node_id;
 }

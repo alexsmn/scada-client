@@ -49,6 +49,26 @@ struct DisplayShapeHit {
   std::string data_source;
 };
 
+// What a person did to a display.
+enum class DisplayTrigger { kMenu, kClick, kDoubleClick };
+
+// What a display may ask the client to do. See ScadaDisplayActionKind.
+enum class DisplayActionKind { kManualInput, kOpenDisplay };
+
+// Something a Vidicon display offers to do where it was clicked. The runtime
+// only names it; the client opens the window under its own checks and rights.
+struct DisplayAction {
+  DisplayActionKind kind = DisplayActionKind::kManualInput;
+  // The menu item's text; empty for a click.
+  std::string caption;
+  // The data source to enter a value for, or the file to open, relative to the
+  // display and with either separator. Outside data: check where it leads.
+  std::string target;
+  bool separator_before = false;
+  bool checked = false;
+  bool disabled = false;
+};
+
 // Equipment-state colours, packed 0x00RRGGBB. The host supplies resolved design
 // tokens and the renderer decides how a state uses them.
 struct DisplayStatePalette {
@@ -267,11 +287,20 @@ class DisplayRuntimeDocument {
                         int32_t stride,
                         const DisplayRect& region);
 
+  // ABI 7. A runtime serving an older ABI offers nothing to do.
+
+  // What a Vidicon display offers at a page point on `trigger`: the items of a
+  // shape's menu, or the one thing a click on it does.
+  std::vector<DisplayAction> ActionsAt(double page_x,
+                                       double page_y,
+                                       DisplayTrigger trigger);
+
  private:
   bool HasAbi2() const;
   bool HasAbi3() const;
   bool HasAbi5() const;
   bool HasAbi6() const;
+  bool HasAbi7() const;
 
   DisplayRuntimeDocument(const DisplayRuntime& runtime,
                          ScadaDisplayDocument document);

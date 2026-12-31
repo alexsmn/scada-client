@@ -31,6 +31,11 @@ class ControllerDelegate {
     return nullptr;
   }
 
+  // Whether this view is the active one, whose selection the shell's commands
+  // act on. A view that runs one after a wait asks again: the operator may have
+  // gone to another. The default (headless/test hosts) has one view.
+  virtual bool IsActiveView() const { return true; }
+
   // * `merge_menu` is an additional menu to prepend the result menu. It can be
   // null.
   // * `point` is in _screen_ coordinates.

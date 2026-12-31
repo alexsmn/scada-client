@@ -70,6 +70,30 @@ std::string OwnedString(const char* text) {
   return text ? std::string{text} : std::string{};
 }
 
+int32_t ToAbiTrigger(DisplayTrigger trigger) {
+  switch (trigger) {
+    case DisplayTrigger::kMenu:
+      return SCADA_DISPLAY_TRIGGER_MENU;
+    case DisplayTrigger::kClick:
+      return SCADA_DISPLAY_TRIGGER_CLICK;
+    case DisplayTrigger::kDoubleClick:
+      return SCADA_DISPLAY_TRIGGER_DOUBLE_CLICK;
+  }
+  return SCADA_DISPLAY_TRIGGER_MENU;
+}
+
+// Nullopt for what this client cannot do: a newer runtime may offer it.
+std::optional<DisplayActionKind> ToActionKind(int32_t kind) {
+  switch (kind) {
+    case SCADA_DISPLAY_ACTION_MANUAL_INPUT:
+      return DisplayActionKind::kManualInput;
+    case SCADA_DISPLAY_ACTION_OPEN_DISPLAY:
+      return DisplayActionKind::kOpenDisplay;
+    default:
+      return std::nullopt;
+  }
+}
+
 // How many bytes a table claiming `abi_version` must be for this client to read
 // the members that version defined.
 //
@@ -94,6 +118,8 @@ size_t RequiredStructSize(uint32_t abi_version) {
       return SCADA_DISPLAY_ABI_5_SIZE;
     case 6:
       return SCADA_DISPLAY_ABI_6_SIZE;
+    case 7:
+      return SCADA_DISPLAY_ABI_7_SIZE;
     default:
       break;
   }
@@ -466,6 +492,40 @@ bool DisplayRuntimeDocument::HasAbi3() const {
 bool DisplayRuntimeDocument::HasAbi5() const {
   return runtime_.api().abi_version >= 5 &&
          runtime_.api().struct_size >= SCADA_DISPLAY_ABI_5_SIZE;
+}
+
+bool DisplayRuntimeDocument::HasAbi7() const {
+  return runtime_.api().abi_version >= 7 &&
+         runtime_.api().struct_size >= SCADA_DISPLAY_ABI_7_SIZE;
+}
+
+std::vector<DisplayAction> DisplayRuntimeDocument::ActionsAt(
+    double page_x,
+    double page_y,
+    DisplayTrigger trigger) {
+  if (!HasAbi7())
+    return {};
+  ScadaDisplayError abi_error{};
+  const int32_t count = runtime_.api().find_actions(
+      document_, page_x, page_y, ToAbiTrigger(trigger), &abi_error);
+  std::vector<DisplayAction> actions;
+  for (int32_t i = 0; i < count; ++i) {
+    ScadaDisplayAction action{};
+    if (runtime_.api().get_action(document_, i, &action, &abi_error) != 1)
+      continue;
+    const std::optional<DisplayActionKind> kind = ToActionKind(action.kind);
+    if (!kind)
+      continue;
+    actions.push_back(
+        {.kind = *kind,
+         .caption = OwnedString(action.caption),
+         .target = OwnedString(action.target),
+         .separator_before =
+             (action.flags & SCADA_DISPLAY_ACTION_SEPARATOR_BEFORE) != 0,
+         .checked = (action.flags & SCADA_DISPLAY_ACTION_CHECKED) != 0,
+         .disabled = (action.flags & SCADA_DISPLAY_ACTION_DISABLED) != 0});
+  }
+  return actions;
 }
 
 bool DisplayRuntimeDocument::HasAbi6() const {

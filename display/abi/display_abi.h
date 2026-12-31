@@ -120,7 +120,12 @@ extern "C" {
 // blink without the rest of the page. Nothing before `set_transparent_page`
 // moved. A host that calls none of them gets a drawing that does not blink,
 // with "?" where a formula shows a time, a description or units.
-#define SCADA_DISPLAY_ABI_VERSION 6u
+//
+// ABI 7 appends what a Vidicon schematic offers a person to do, its shapes'
+// menus and what a click on them opens: `find_actions` and `get_action`.
+// Nothing before `render_region_bgra` moved. A host that calls neither shows a
+// schematic that does not answer to clicks, as every host before it did.
+#define SCADA_DISPLAY_ABI_VERSION 7u
 
 // ── Plain data ──────────────────────────────────────────────────────────────
 
@@ -204,6 +209,39 @@ typedef struct ScadaDisplayStatePalette {
   uint32_t bad;           // bad-quality telemetry
   uint32_t uncertain;     // uncertain / intermediate state
 } ScadaDisplayStatePalette;
+
+// What a person did to a schematic, for `find_actions`.
+typedef enum ScadaDisplayTrigger {
+  SCADA_DISPLAY_TRIGGER_MENU = 0,   // asked for the menu of a shape
+  SCADA_DISPLAY_TRIGGER_CLICK = 1,  // pressed and released the button
+  SCADA_DISPLAY_TRIGGER_DOUBLE_CLICK = 2
+} ScadaDisplayTrigger;
+
+// What an action asks of the host. A host leaves out one it does not know.
+typedef enum ScadaDisplayActionKind {
+  // Open the manual input window of the data source `target`.
+  SCADA_DISPLAY_ACTION_MANUAL_INPUT = 1,
+  // Open the display whose file `target` names, relative to this one. The
+  // path is as the schematic has it, so with either separator, and is outside
+  // data: it may lead anywhere, and the host decides what it opens.
+  SCADA_DISPLAY_ACTION_OPEN_DISPLAY = 2
+} ScadaDisplayActionKind;
+
+// Bits of ScadaDisplayAction::flags.
+#define SCADA_DISPLAY_ACTION_SEPARATOR_BEFORE 1  // starts a group of the menu
+#define SCADA_DISPLAY_ACTION_CHECKED 2
+#define SCADA_DISPLAY_ACTION_DISABLED 4  // shown, and cannot be chosen
+
+// One thing a schematic offers to do. It never does it: the host shows the
+// item, and opens the window it names under the host's own checks and rights.
+// The strings point into storage the document owns, and the next `find_actions`
+// on the same document replaces them.
+typedef struct ScadaDisplayAction {
+  int32_t kind;         // a ScadaDisplayActionKind
+  int32_t flags;        // SCADA_DISPLAY_ACTION_* bits
+  const char* caption;  // the menu item's text; empty for a click
+  const char* target;
+} ScadaDisplayAction;
 
 // An opaque loaded document. Never dereferenced by the host.
 typedef struct ScadaDisplayDocumentOpaque* ScadaDisplayDocument;
@@ -506,6 +544,26 @@ typedef struct ScadaDisplayApi {
       int32_t stride,
       const ScadaDisplayRect* region,
       ScadaDisplayError* error);
+
+  // ── ABI 7 ──
+  // Gate every member below on `struct_size >= SCADA_DISPLAY_ABI_7_SIZE`.
+
+  // Finds what the schematic offers at a page point on `trigger` (a
+  // ScadaDisplayTrigger): the items of a shape's menu, in order, or the one
+  // thing a click on it does. Returns how many there are, 0 included, for
+  // `get_action` to read, or a negative value on failure with `error` filled.
+  int32_t(SCADA_DISPLAY_CALL* find_actions)(ScadaDisplayDocument document,
+                                            double page_x,
+                                            double page_y,
+                                            int32_t trigger,
+                                            ScadaDisplayError* error);
+
+  // Fills `action` with number `index` of those the last `find_actions` found.
+  // Returns 1, or 0 with `error` filled when there is no such one.
+  int32_t(SCADA_DISPLAY_CALL* get_action)(ScadaDisplayDocument document,
+                                          int32_t index,
+                                          ScadaDisplayAction* action,
+                                          ScadaDisplayError* error);
 } ScadaDisplayApi;
 
 // How many bytes of the table ABI 1 defined — through `runtime_version`, its
@@ -551,6 +609,12 @@ typedef struct ScadaDisplayApi {
 #define SCADA_DISPLAY_ABI_6_SIZE                   \
   (offsetof(ScadaDisplayApi, render_region_bgra) + \
    sizeof(((const ScadaDisplayApi*)0)->render_region_bgra))
+
+// How many bytes of the table ABI 7 defined — through `get_action`, its last
+// member. Same rule as ABI 1's.
+#define SCADA_DISPLAY_ABI_7_SIZE           \
+  (offsetof(ScadaDisplayApi, get_action) + \
+   sizeof(((const ScadaDisplayApi*)0)->get_action))
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 

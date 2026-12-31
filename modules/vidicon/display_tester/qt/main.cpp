@@ -5,8 +5,8 @@
 #include "services/atl_module.h"
 #include "test/display_tester/qt/display_tester_state.h"
 #include "test/display_tester/qt/display_tester_window.h"
+#include "vidicon/display/native/vidicon_display_component.h"
 #include "vidicon/display/native/vidicon_display_native_view.h"
-#include "vidicon/display/vidicon_display_component.h"
 #include "vidicon/teleclient/vidicon_client.h"
 
 #include <QApplication>

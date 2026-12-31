@@ -5,6 +5,7 @@
 #include "aui/translation.h"
 #include "base/blinker.h"
 #include "base/u16format.h"
+#include "controller/command_handler.h"
 #include "controller/controller_delegate.h"
 #include "controller/selection_model.h"
 #include "display_frame/qt/display_frame.h"
@@ -12,19 +13,28 @@
 #include "display_view/display_runtime.h"
 #include "display_view/qt/display_widget.h"
 #include "filesystem/file_util.h"
-#include "modules/write/write_service.h"
+#include "node_service/node_util.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
 #include "services/display_selection_registry.h"
+#include "timed_data/timed_data.h"
+#include "timed_data/timed_data_service.h"
 #include "timed_data/timed_data_spec.h"
+#include "vidicon/display/native/vidicon_display_component.h"
+#include "vidicon/display/native/vidicon_display_menu_model.h"
 
 #include <QGuiApplication>
+#include <QLatin1StringView>
+#include <QString>
 
 #include <algorithm>
 #include <exception>
 #include <optional>
+#include <utility>
 
 namespace {
+
+constexpr QLatin1StringView kVidiconDisplayExtension{".vds"};
 
 // The objects `widget`'s display shows, published as its contents: every
 // data source that names a node. A VDS shape's name is its binding, but a
@@ -105,6 +115,15 @@ std::unique_ptr<UiView> VidiconDisplayNativeView::Init(
             this, DisplayShapeLabel(*hit).toStdU16String());
         SelectDataSource(hit->data_source);
       });
+
+  widget->set_menu_callback(
+      [this](const QPoint& point, const std::vector<DisplayAction>& actions) {
+        // Bare page has neither items of its own nor an object.
+        if (widget_ && (widget_->selection() || !actions.empty()))
+          ShowMenu(point, actions);
+      });
+  widget->set_action_callback(
+      [this](const DisplayAction& action) { RunAction(action); });
 
   // Wrap the renderer in the display frame — Live indicator, hotspot
   // breadcrumb, zoom / fit / export, and the bay strips. The frame reparents
@@ -194,44 +213,106 @@ void VidiconDisplayNativeView::Save(WindowDefinition& definition) {
   definition.path = path_;
 }
 
-void VidiconDisplayNativeView::ExecCommand(const QString& command_name,
-                                           const QVariantList& arguments) {
-  // TODO: Introduce constants.
-  if (command_name == "OpenWriteWin") {
-    if (arguments.size() != 1) {
-      // Display command arguments are external data. TODO: Log error.
+void VidiconDisplayNativeView::ShowMenu(
+    const scada::aui::Point& point,
+    const std::vector<DisplayAction>& actions) {
+  // The menu runs until it closes, and an item of it may close this view.
+  VidiconDisplayMenuModel menu{
+      actions, [this](const DisplayAction& action) { RunAction(action); }};
+  controller_delegate_.ShowPopupMenu(&menu.model(), point,
+                                     /*right_click=*/true);
+}
+
+void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
+  if (action.disabled)
+    return;
+  switch (action.kind) {
+    case DisplayActionKind::kManualInput:
+      OpenManualInput(action.target);
       return;
-    }
-
-    OpenWriteWin(arguments[0].toString(), /*manual*/ false);
-
-  } else if (command_name == "OpenWriteManWin") {
-    if (arguments.size() != 1) {
-      // Display command arguments are external data. TODO: Log error.
+    case DisplayActionKind::kOpenDisplay:
+      OpenLinkedDisplay(action.target);
       return;
-    }
-
-    OpenWriteWin(arguments[0].toString(), /*manual*/ true);
   }
 }
 
-void VidiconDisplayNativeView::OpenWriteWin(const QString& data_source,
-                                            bool manual) {
-  scada::NodeId node_id;
-  try {
-    node_id = scada::NodeId::FromString(data_source.toStdString());
-  } catch (const std::exception&) {
-  }
-
-  if (node_id.is_null()) {
+void VidiconDisplayNativeView::OpenManualInput(const std::string& data_source) {
+  // The shape stays the selected one, now for the object the shell acts on.
+  if (widget_)
+    widget_->SelectObjectOfShape(data_source);
+  picked_.clear();
+  SelectDataSource(data_source);
+  if (picked_.empty()) {
+    // An address the server has not answered for yet is no wrong one.
+    const std::shared_ptr<TimedData> data =
+        timed_data_service_.GetFormulaTimedData(data_source, {});
+    if (data && !data->IsError()) {
+      // A formula over several objects never becomes one.
+      ShowError(
+          data->GetOperands().empty()
+              ? Translate("The object is still loading. Try again.")
+              : Translate("Manual input is not available for this object."));
+      return;
+    }
     // A translated format, so Translate() wraps the format string and
     // u16format substitutes into the result — not the other way round.
-    ShowMessageBox(executor_, dialog_service_,
-                   u16format(Translate("Invalid Vidicon object address: {}."),
-                             data_source.toStdU16String()),
-                   /*title=*/{}, MessageBoxMode::Error);
+    ShowError(u16format(Translate("Invalid Vidicon object address: {}."),
+                        QString::fromStdString(data_source).toStdU16String()));
     return;
   }
+  CoSpawn(executor_, cancelation_,
+          [this, node = selection_.node(), picked = picked_,
+           request = ++manual_input_request_] {
+            return OpenManualInputOf(node, picked, request);
+          });
+}
 
-  write_service_.ExecuteWriteDialog(dialog_service_, node_id, manual);
+Awaitable<void> VidiconDisplayNativeView::OpenManualInputOf(
+    NodeRef node,
+    std::vector<scada::NodeId> picked,
+    int request) {
+  const CancelationRef alive = cancelation_.ref();
+  if (node && !node.fetched())
+    node = co_await node.Fetch(NodeFetchStatus::NodeOnly);
+  if (node)
+    co_await FetchTypeHierarchy(node);
+  // By now the window may be closed or left, another object picked in it, or
+  // the same asked for again. The command acts on the active view's selection,
+  // which must be the object asked for.
+  if (alive.canceled() || request != manual_input_request_ ||
+      picked_ != picked || !controller_delegate_.IsActiveView()) {
+    co_return;
+  }
+  // The shell's own command, with the rights and the object type it asks for.
+  CommandHandler* handler =
+      controller_delegate_.ResolveViewCommand(ID_WRITE_MANUAL);
+  if (!handler || !handler->IsCommandEnabled(ID_WRITE_MANUAL)) {
+    ShowError(Translate("Manual input is not available for this object."));
+    co_return;
+  }
+  handler->ExecuteCommand(ID_WRITE_MANUAL);
+}
+
+void VidiconDisplayNativeView::OpenLinkedDisplay(const std::string& file) {
+  // Vidicon ran on Windows alone, so its paths have backslashes.
+  std::string path = file;
+  std::ranges::replace(path, '\\', '/');
+  const std::optional<std::filesystem::path> target = ResolveDisplayHyperlink(
+      std::filesystem::path{std::u8string{path.begin(), path.end()}}, path_);
+  if (!target ||
+      // Not string(), which throws on Windows for a name of another code page.
+      QString::fromStdU16String(target->extension().u16string())
+              .compare(kVidiconDisplayExtension, Qt::CaseInsensitive) != 0) {
+    ShowError(u16format(Translate("This display cannot be opened: {}."),
+                        QString::fromStdString(file).toStdU16String()));
+    return;
+  }
+  WindowDefinition definition{kVidiconDisplayWindowInfo};
+  definition.path = *target;
+  controller_delegate_.OpenView(definition);
+}
+
+void VidiconDisplayNativeView::ShowError(std::u16string message) {
+  ShowMessageBox(executor_, dialog_service_, std::move(message),
+                 /*title=*/{}, MessageBoxMode::Error);
 }

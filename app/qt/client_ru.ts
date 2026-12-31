@@ -1166,6 +1166,18 @@
         <source>Invalid Vidicon object address: {}.</source>
         <translation>Неверный адрес объекта Видикон: {}.</translation>
     </message>
+    <message>
+        <source>The object is still loading. Try again.</source>
+        <translation>Объект ещё загружается. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Manual input is not available for this object.</source>
+        <translation>Ручной ввод для этого объекта недоступен.</translation>
+    </message>
+    <message>
+        <source>This display cannot be opened: {}.</source>
+        <translation>Эту мнемосхему нельзя открыть: {}.</translation>
+    </message>
     <!-- modules/modus/qt/modus_view.cpp: shown in place of the schematic when
          the ActiveX component is absent. Prose only — the markup and the two
          <a href> targets stay in the code, and each link caption is its own

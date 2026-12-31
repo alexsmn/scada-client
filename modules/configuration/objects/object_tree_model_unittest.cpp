@@ -281,7 +281,7 @@ TEST_F(ObjectTreeModelAsyncVisibleNodeTest,
 // an AnalogItemType instance answers "not a DataItemType". Measured that way
 // in the screenshot generator's own run: the five top-level leaves of
 // workbench-overview.png reported `item=0 group=0` with their type definition
-// resident. FetchTypeChainAsync already existed for exactly this and was wired
+// resident. FetchTypeHierarchy already existed for exactly this and was wired
 // only into the asynchronous path.
 //
 // The fix lets a failed synchronous classification fall through to that path,

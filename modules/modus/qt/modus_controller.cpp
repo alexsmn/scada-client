@@ -159,9 +159,14 @@ bool ModusController::FollowHyperlink(std::string_view hyperlink) {
     return false;
   // Resolved against this display, kept inside the public directory, and
   // opened as a schematic window of its own kind.
-  const std::optional<std::filesystem::path> target = MakeModusFilePath(
-      std::filesystem::path{std::u8string{hyperlink.begin(), hyperlink.end()}},
-      FullFilePathToPublic(wrapper_->GetPath()));
+  const std::filesystem::path link{
+      std::u8string{hyperlink.begin(), hyperlink.end()}};
+  std::optional<std::filesystem::path> target =
+      ResolveDisplayHyperlink(link, FullFilePathToPublic(wrapper_->GetPath()));
+  // A schematic drawn on another computer names files by their place there: the
+  // file of that name in the public directory is meant.
+  if (!target && link.is_absolute())
+    target = link.filename();
   if (!target || !IsModusFilePath(*target))
     return false;
   WindowDefinition definition{kModusWindowInfo};

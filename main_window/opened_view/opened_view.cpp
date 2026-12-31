@@ -219,6 +219,10 @@ void OpenedView::ExecuteDefaultNodeCommand(const NodeRef& node) {
   default_node_command_handler_(node);
 }
 
+bool OpenedView::IsActiveView() const {
+  return main_window_ && main_window_->active_view() == this;
+}
+
 ContentsModel* OpenedView::GetActiveContentsModel() {
   OpenedView* view = main_window_ ? main_window_->active_data_view() : nullptr;
   return view ? view->controller().GetContentsModel() : nullptr;

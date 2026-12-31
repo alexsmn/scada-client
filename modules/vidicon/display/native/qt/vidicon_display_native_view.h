@@ -1,15 +1,19 @@
 #pragma once
 
+#include "aui/point.h"
+#include "base/awaitable.h"
+#include "base/cancelation.h"
 #include "controller/contents_model.h"
 #include "controller/controller.h"
 #include "controller/selection_model.h"
+#include "display_view/display_runtime.h"
+#include "node_service/node_ref.h"
 
 #include <QPointer>
-#include <QString>
-#include <QVariant>
 #include <boost/signals2/connection.hpp>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -24,7 +28,6 @@ class NodeEventProvider;
 class NodeService;
 class QWidget;
 class TimedDataService;
-class WriteService;
 
 namespace scada {
 class SessionService;
@@ -42,7 +45,6 @@ struct VidiconDisplayNativeViewContext {
   TimedDataService& timed_data_service_;
   ControllerDelegate& controller_delegate_;
   DialogService& dialog_service_;
-  WriteService& write_service_;
   // For the reshelled display frame's bay strips.
   NodeEventProvider& node_event_provider_;
   NodeService& node_service_;
@@ -75,14 +77,39 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
   virtual SelectionModel* GetSelectionModel() override { return &selection_; }
   virtual ContentsModel* GetContentsModel() override { return this; }
 
+  // Does what the display offers: opens a window. Rights and checks are those
+  // of the window; a display's word gives none.
+  void RunAction(const DisplayAction& action);
+
+  // Shows the display's own items at `point` of the screen, above the menu of
+  // the selected object.
+  void ShowMenu(const scada::aui::Point& point,
+                const std::vector<DisplayAction>& actions);
+
   // ContentsModel
   NodeIdSet GetContainedItems() const override { return objects_; }
 
  private:
-  // TODO: Change to `scada::` types, use `scada::InvokeMethod`, extract
-  // `VidiconDisplayCommandHandler` class, and move it to the upper level.
-  void ExecCommand(const QString& command_name, const QVariantList& arguments);
-  void OpenWriteWin(const QString& data_source, bool manual);
+  // Selects the object `data_source` names and opens the client's own manual
+  // input window for it, or says why it cannot.
+  void OpenManualInput(const std::string& data_source);
+
+  // The rest of it, once `node`, the selected object, and its types are loaded:
+  // the shell cannot tell before what the object allows.
+  // `picked` and `request` are what was picked and the number of the request
+  // as it was made.
+  Awaitable<void> OpenManualInputOf(NodeRef node,
+                                    std::vector<scada::NodeId> picked,
+                                    int request);
+
+  // How many times manual input was asked for: only the last is answered.
+  int manual_input_request_ = 0;
+
+  // Opens the display `file` names, relative to this one. Says so when it is no
+  // Vidicon display or lies outside the public directory.
+  void OpenLinkedDisplay(const std::string& file);
+
+  void ShowError(std::u16string message);
 
   // Selects the object a clicked element is bound to: a tag's address, or in
   // a display without tags a shape name naming a node.
@@ -112,4 +139,7 @@ class VidiconDisplayNativeView : private VidiconDisplayNativeViewContext,
 
   // After `live_data_`, so it disconnects first.
   boost::signals2::scoped_connection blink_connection_;
+
+  // Last, so that nothing under way outlives the rest.
+  Cancelation cancelation_;
 };

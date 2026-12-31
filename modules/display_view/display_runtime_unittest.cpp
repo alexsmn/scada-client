@@ -240,6 +240,12 @@ TEST(DisplayRuntimeVersionTest, AcceptsAnAbi4RuntimeAndMeasuresAbi5) {
   EXPECT_NE(DisplayRuntimeTableRejection(api), "");
   api.struct_size = SCADA_DISPLAY_ABI_6_SIZE;
   EXPECT_EQ(DisplayRuntimeTableRejection(api), "");
+
+  // And ABI 6's length claiming ABI 7 has no `find_actions`.
+  api.abi_version = 7;
+  EXPECT_NE(DisplayRuntimeTableRejection(api), "");
+  api.struct_size = SCADA_DISPLAY_ABI_7_SIZE;
+  EXPECT_EQ(DisplayRuntimeTableRejection(api), "");
 }
 
 // ── The quality-marking contract (backlog 1006) ─────────────────────────────

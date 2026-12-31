@@ -33,6 +33,7 @@ class FileManagerImpl : private FileManagerContext, public FileManager {
   Awaitable<void> DownloadFileFromServerAsync(NodeRef file_node,
                                               std::filesystem::path path) const;
 
-  // `path` is a relative path from public path.
+  // The server's node of the file at `path`, relative to the public path. A
+  // name found only in another case is taken for the file's.
   Awaitable<scada::NodeId> GetFileNodeAsync(std::filesystem::path path) const;
 };

@@ -4,6 +4,6 @@ target_precompile_headers(client_vidicon_display_qt REUSE_FROM scada_base)
 
 target_link_libraries(client_vidicon_display_qt PRIVATE
   client_filesystem
-  client_vidicon_display
+  client_vidicon_display_native
   client_vidicon_module
 )

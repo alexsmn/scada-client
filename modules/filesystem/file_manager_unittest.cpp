@@ -92,6 +92,7 @@ TEST_F(FileManagerTest, DownloadFileFromServer_TranslateBrowsePathFails) {
                     -> scada::CoStatusOr<std::vector<scada::BrowsePathResult>> {
         co_return scada::StatusCode::Bad;
       });
+  EXPECT_CALL(view_service_, Browse(testing::_, testing::SizeIs(1)));
 
   EXPECT_NO_THROW(
       WaitDownload(file_manager_.DownloadFileFromServer("some/long/path")));
@@ -106,9 +107,58 @@ TEST_F(FileManagerTest,
                     -> scada::CoStatusOr<std::vector<scada::BrowsePathResult>> {
         co_return std::vector{scada::BrowsePathResult{.targets = {}}};
       });
+  // The folder does not have it in another case either.
+  EXPECT_CALL(view_service_, Browse(testing::_, testing::SizeIs(1)));
 
   EXPECT_NO_THROW(
       WaitDownload(file_manager_.DownloadFileFromServer("some/long/path")));
+}
+
+// A schematic made on Windows names another in any case.
+TEST_F(FileManagerTest, DownloadFileFromServer_FindsANameInAnotherCase) {
+  const scada::NodeId folder_id{110, 22};
+  const scada::NodeId file_node_id{111, 22};
+
+  EXPECT_CALL(view_service_, TranslateBrowsePaths(_, _))
+      .WillOnce([](scada::ServiceContext, std::vector<scada::BrowsePath>) {
+        return scada::MakeViewResult<scada::BrowsePathResult>(std::vector{
+            scada::BrowsePathResult{.status_code = scada::StatusCode::Bad}});
+      });
+  const auto holds = [](scada::NodeId id, std::string name) {
+    return [id, name](scada::ServiceContext,
+                      std::vector<scada::BrowseDescription>) {
+      return scada::MakeViewResult<scada::BrowseResult>(
+          std::vector{scada::BrowseResult{
+              .references = {
+                  {.node_id = scada::NodeId{1, 22}, .browse_name = "other"},
+                  // The same but for its case: the exact name goes first.
+                  {.node_id = scada::NodeId{2, 22},
+                   .browse_name = "FEEDER.vds"},
+                  {.node_id = id, .browse_name = name}}}});
+    };
+  };
+  EXPECT_CALL(view_service_,
+              Browse(_, ElementsAre(Field(&scada::BrowseDescription::node_id,
+                                          scada::filesystem::id::FileSystem))))
+      .WillOnce(holds(folder_id, "\u0413\u043E\u0440\u043E\u0434"));
+  EXPECT_CALL(view_service_,
+              Browse(_, ElementsAre(Field(&scada::BrowseDescription::node_id,
+                                          folder_id))))
+      .WillOnce(holds(file_node_id, "feeder.VDS"));
+  EXPECT_CALL(attribute_service_,
+              Read(_, ElementsAre(scada::ReadValueId{file_node_id})))
+      .WillOnce([](scada::ServiceContext, std::vector<scada::ReadValueId>)
+                    -> scada::CoStatusOr<std::vector<scada::DataValue>> {
+        co_return std::vector{
+            scada::MakeReadResult(scada::ByteString{'h', 'i'})};
+      });
+
+  const std::filesystem::path path{
+      u"\u0433\u043E\u0440\u043E\u0434/feeder.VDS"};
+  WaitDownload(file_manager_.DownloadFileFromServer(path));
+
+  // Under the name it was asked for, which is what the view then opens.
+  EXPECT_TRUE(std::filesystem::exists(GetPublicFilePath(path)));
 }
 
 TEST_F(FileManagerTest, DownloadFileFromServer_ReadFails) {

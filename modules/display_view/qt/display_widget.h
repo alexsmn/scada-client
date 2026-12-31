@@ -5,6 +5,7 @@
 #include "display_view/display_runtime.h"
 
 #include <QImage>
+#include <QPoint>
 #include <QRectF>
 #include <QSize>
 #include <QString>
@@ -100,9 +101,32 @@ class DisplayWidget : public QWidget {
     return selection_;
   }
 
+  // Makes `data_source` the object the selected shape stands for, one of those
+  // its menu names. Does nothing without a selection.
+  void SelectObjectOfShape(const std::string& data_source);
+
   using DoubleClickCallback = std::function<void()>;
   void set_double_click_callback(DoubleClickCallback callback) {
     double_click_callback_ = std::move(callback);
+  }
+
+  // Called when the operator asks for a menu, by the right button or the
+  // keyboard's menu key: with the screen position, and the items the display
+  // itself has there (none for a Modus display). Without it the request goes to
+  // the parent widget.
+  using MenuCallback =
+      std::function<void(const QPoint& global_pos,
+                         const std::vector<DisplayAction>& actions)>;
+  void set_menu_callback(MenuCallback callback) {
+    menu_callback_ = std::move(callback);
+  }
+
+  // Called with what the display does when the operator clicks a shape of it,
+  // or double-clicks. A click is a press and a release at one place without a
+  // modifier key: a click with one only picks shapes.
+  using ActionCallback = std::function<void(const DisplayAction& action)>;
+  void set_action_callback(ActionCallback callback) {
+    action_callback_ = std::move(callback);
   }
 
   // The data sources the open document's bindings name, once each — a Modus
@@ -172,7 +196,9 @@ class DisplayWidget : public QWidget {
  protected:
   void paintEvent(QPaintEvent* event) override;
   void mousePressEvent(QMouseEvent* event) override;
+  void mouseReleaseEvent(QMouseEvent* event) override;
   void mouseDoubleClickEvent(QMouseEvent* event) override;
+  void contextMenuEvent(QContextMenuEvent* event) override;
   void showEvent(QShowEvent* event) override;
   void hideEvent(QHideEvent* event) override;
 
@@ -180,6 +206,11 @@ class DisplayWidget : public QWidget {
   void PaintMessage(QPainter& painter, const QString& message) const;
   void PaintSelection(QPainter& painter) const;
   QPointF WidgetToPage(const QPoint& point) const;
+  // What the display offers at widget position `point`.
+  std::vector<DisplayAction> ActionsAt(const QPoint& point,
+                                       DisplayTrigger trigger);
+  // Reports what the display does on a click at `point`, when it does.
+  void TriggerAction(const QPoint& point, DisplayTrigger trigger);
   void SetSelection(std::optional<DisplayShapeHit> selection);
 
   // Has the whole drawing rendered again and painted.
@@ -208,6 +239,8 @@ class DisplayWidget : public QWidget {
   QTimer blink_timer_;
 
   std::optional<DisplayShapeHit> selection_;
+  // The page point of the press that made it.
+  QPointF picked_at_;
 
   // What `ShowReading` last handed `document_`, per data source; cleared when
   // a document opens.
@@ -218,4 +251,12 @@ class DisplayWidget : public QWidget {
 
   SelectionCallback selection_callback_;
   DoubleClickCallback double_click_callback_;
+  MenuCallback menu_callback_;
+  ActionCallback action_callback_;
+
+  // Where a click that may act was pressed, until it is released.
+  std::optional<QPoint> press_pos_;
+  // Where the right button went down, until its menu is asked for: on Windows
+  // that is as it goes up, when the pointer may be over another shape.
+  std::optional<QPoint> menu_pos_;
 };

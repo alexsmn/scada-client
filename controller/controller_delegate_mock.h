@@ -8,6 +8,11 @@ class MockControllerDelegate : public ControllerDelegate {
  public:
   MOCK_METHOD(void, SetTitle, (std::u16string_view title), (override));
 
+  MOCK_METHOD(CommandHandler*,
+              ResolveViewCommand,
+              (unsigned command_id),
+              (override));
+
   MOCK_METHOD(void,
               ShowPopupMenu,
               (scada::aui::MenuModel * merge_menu,
@@ -28,6 +33,7 @@ class MockControllerDelegate : public ControllerDelegate {
               (const NodeRef& node),
               (override));
 
+  MOCK_METHOD(bool, IsActiveView, (), (const, override));
   MOCK_METHOD(ContentsModel*, GetActiveContentsModel, (), (override));
 
   MOCK_METHOD(boost::signals2::scoped_connection,

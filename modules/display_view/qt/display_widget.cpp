@@ -4,6 +4,8 @@
 #include "aui/translation.h"
 #include "scada/date_time.h"
 
+#include <QApplication>
+#include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
@@ -404,8 +406,16 @@ void DisplayWidget::hideEvent(QHideEvent* event) {
 
 void DisplayWidget::mousePressEvent(QMouseEvent* event) {
   setFocus(Qt::MouseFocusReason);
+  press_pos_.reset();
+  menu_pos_.reset();
+  if (event->button() == Qt::RightButton)
+    menu_pos_ = event->pos();
   if (!document_)
     return;
+  if (event->button() == Qt::LeftButton &&
+      event->modifiers() == Qt::NoModifier) {
+    press_pos_ = event->pos();
+  }
 
   const QPointF page = WidgetToPage(event->pos());
   if (!std::isfinite(page.x()) || !std::isfinite(page.y()))
@@ -419,12 +429,65 @@ void DisplayWidget::mousePressEvent(QMouseEvent* event) {
   // cell would have had no way back to "nothing selected" short of closing
   // the display.
   SetSelection(hit);
+  picked_at_ = page;
 
   if (hit)
     event->accept();
 }
 
+void DisplayWidget::mouseReleaseEvent(QMouseEvent* event) {
+  if (event->button() != Qt::LeftButton)
+    return;
+  const std::optional<QPoint> pressed = std::exchange(press_pos_, std::nullopt);
+  if (pressed && (event->pos() - *pressed).manhattanLength() <
+                     QApplication::startDragDistance()) {
+    TriggerAction(*pressed, DisplayTrigger::kClick);
+  }
+}
+
+std::vector<DisplayAction> DisplayWidget::ActionsAt(const QPoint& point,
+                                                    DisplayTrigger trigger) {
+  const QPointF page = WidgetToPage(point);
+  return document_ ? document_->ActionsAt(page.x(), page.y(), trigger)
+                   : std::vector<DisplayAction>{};
+}
+
+void DisplayWidget::TriggerAction(const QPoint& point, DisplayTrigger trigger) {
+  if (!action_callback_)
+    return;
+  const std::vector<DisplayAction> actions = ActionsAt(point, trigger);
+  // Last: opening another display may close this one.
+  if (!actions.empty() && !actions.front().disabled)
+    action_callback_(actions.front());
+}
+
+void DisplayWidget::contextMenuEvent(QContextMenuEvent* event) {
+  if (!menu_callback_ || !document_) {
+    event->ignore();
+    return;
+  }
+  // The menu key is pressed for what is selected, wherever the pointer is. It
+  // is asked for where it was picked: elsewhere another shape may be over it.
+  const std::optional<QPoint> pressed = std::exchange(menu_pos_, std::nullopt);
+  QPoint point = pressed.value_or(event->pos());
+  if (event->reason() == QContextMenuEvent::Keyboard) {
+    if (!selection_)
+      return;
+    point = DisplayPageRectToWidget({.x = picked_at_.x(), .y = picked_at_.y()},
+                                    document_->PageBounds(), size())
+                .topLeft()
+                .toPoint();
+  }
+  menu_callback_(mapToGlobal(point), ActionsAt(point, DisplayTrigger::kMenu));
+}
+
 void DisplayWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+  if (event->button() == Qt::LeftButton && action_callback_) {
+    // With a modifier it is two picks for a multiple selection.
+    if (event->modifiers() == Qt::NoModifier)
+      TriggerAction(event->pos(), DisplayTrigger::kDoubleClick);
+    return;
+  }
   if (double_click_callback_) {
     double_click_callback_();
     event->accept();
@@ -472,12 +535,23 @@ void DisplayWidget::PaintSelection(QPainter& painter) const {
   painter.restore();
 }
 
+void DisplayWidget::SelectObjectOfShape(const std::string& data_source) {
+  if (!selection_)
+    return;
+  DisplayShapeHit hit = *selection_;
+  hit.data_source = data_source;
+  SetSelection(std::move(hit));
+}
+
 void DisplayWidget::SetSelection(std::optional<DisplayShapeHit> selection) {
   const bool had_selection = selection_.has_value();
   if (!had_selection && !selection)
     return;
-  if (had_selection && selection && selection_->id == selection->id)
+  // One shape may have several objects, and manual input picks among them.
+  if (had_selection && selection && selection_->id == selection->id &&
+      selection_->data_source == selection->data_source) {
     return;
+  }
 
   selection_ = std::move(selection);
   update();
