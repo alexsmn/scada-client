@@ -30,6 +30,7 @@
 #include "scada/monitoring_parameters.h"
 #include "scada/read_value_id.h"
 #include "scada/services_mock.h"
+#include "services/speech_service_impl.h"
 #include "services/task_manager.h"
 #include "timed_data/base_timed_data.h"
 #include "timed_data/timed_data_service.h"
@@ -267,6 +268,7 @@ class ClientApplicationTest : public ClientApplicationTestBase {
 ClientApplicationTestBase::ClientApplicationTestBase() {
   MainWindow::SetHideForTesting();
   EventDispatcher::SetSilentForTesting();
+  Speech::SetSilentForTesting();
 
   ON_CALL(login_handler_, Call(/*services_context=*/_, /*allow_auto_login=*/_))
       .WillByDefault([this](DataServicesContext&&,
@@ -951,6 +953,7 @@ class ClientApplicationConfiguratorTest : public Test {
   ClientApplicationConfiguratorTest() {
     MainWindow::SetHideForTesting();
     EventDispatcher::SetSilentForTesting();
+    Speech::SetSilentForTesting();
     ON_CALL(login_handler_,
             Call(/*services_context=*/_, /*allow_auto_login=*/_))
         .WillByDefault([this](DataServicesContext&&,

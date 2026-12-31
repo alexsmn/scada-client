@@ -44,7 +44,7 @@ Speech::Speech() {
 Speech::~Speech() {}
 
 void Speech::Speak(std::u16string_view text) {
-  if (!voice_)
+  if (!voice_ || g_silent_for_testing)
     return;
 
   // `wchar_t` is 16 bits here, so this widens element for element and leaves

@@ -25,7 +25,16 @@ class Speech final : public SpeechService {
 
   void Speak(std::u16string_view text) override;
 
+  // Keeps every voice of this process quiet: a test or a capture run raises
+  // alarms beside whoever works on the machine. `is_ok` still answers for the
+  // voice, since the «Speech» command is enabled by it.
+  static void SetSilentForTesting(bool silent = true) {
+    g_silent_for_testing = silent;
+  }
+
  private:
+  static inline bool g_silent_for_testing = false;
+
 #ifdef _WIN32
   Microsoft::WRL::ComPtr<SpeechLib::ISpVoice> voice_;
 #endif

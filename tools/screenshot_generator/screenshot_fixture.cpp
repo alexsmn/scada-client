@@ -19,6 +19,7 @@
 #include "scada/node_id.h"
 #include "screenshot_wait.h"
 #include "services/core_ui_text.h"
+#include "services/speech_service_impl.h"
 
 #include <QApplication>
 #include <QLibraryInfo>
@@ -349,6 +350,7 @@ ScreenshotGenerator::ScreenshotGenerator() {
   // The fixture holds an unacknowledged critical alarm, on which the client
   // sounds its tone: a full pass beeped once per case and per main window.
   EventDispatcher::SetSilentForTesting();
+  Speech::SetSilentForTesting();
   // A main window's default size is 3/4 of the desktop it opens on. Offscreen
   // that is the plugin's built-in 800x800 screen — this target is not given
   // build-support/qt_offscreen_platform.json, measured 2026-11-28 — and the
