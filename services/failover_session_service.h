@@ -6,6 +6,7 @@
 #include "scada/co_result.h"
 #include "scada/session_service.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -69,6 +70,10 @@ using ServiceLevelProbe = std::function<scada::CoStatusOr<scada::UInt8>(
 // written as full OPC UA URLs.
 class FailoverSessionService final : public scada::SessionService {
  public:
+  // How long the servers are given to answer the probe. One that is powered off
+  // would otherwise hold the sign-in for the system's TCP connect timeout.
+  static constexpr std::chrono::seconds kProbeTimeout{3};
+
   FailoverSessionService(std::shared_ptr<scada::SessionService> inner,
                          ServiceLevelProbe probe);
 
@@ -88,8 +93,8 @@ class FailoverSessionService final : public scada::SessionService {
   scada::SessionDebugger* GetSessionDebugger() override;
 
  private:
-  // Probes every one of `addresses` but `skip` and returns the index of the
-  // one to connect to, or nullopt when none answered.
+  // Probes every one of `addresses` but `skip` at once and returns the index of
+  // the one to connect to, or nullopt when none answered within kProbeTimeout.
   Awaitable<std::optional<std::size_t>> SelectByServiceLevel(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,

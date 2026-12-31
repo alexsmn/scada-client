@@ -1,6 +1,10 @@
 #include "services/failover_session_service.h"
 
+#include "base/any_executor.h"
+#include "base/async_completion.h"
 #include "scada/status.h"
+
+#include <boost/asio/this_coro.hpp>
 
 #include <utility>
 
@@ -167,13 +171,40 @@ FailoverSessionService::SelectByServiceLevel(
     scada::SessionConnectParams set_params,
     std::vector<std::string> addresses,
     std::optional<std::size_t> skip) {
+  // Shared with the probes: one abandoned at the deadline ends into it later.
+  struct Round {
+    explicit Round(AnyExecutor executor) : answered{std::move(executor)} {}
+
+    scada::base::AsyncCompletion answered;
+    std::vector<scada::StatusOr<scada::UInt8>> levels;
+    std::size_t pending = 0;
+  };
+
+  const AnyExecutor executor = co_await boost::asio::this_coro::executor;
+  const auto round = std::make_shared<Round>(executor);
+  round->levels.assign(addresses.size(), scada::StatusCode::Bad_Timeout);
+  round->pending = addresses.size() - (skip ? 1 : 0);
+  for (std::size_t i = 0; i < addresses.size(); ++i) {
+    if (i == skip)
+      continue;
+    CoSpawn(executor,
+            [round, i, probe = probe_,
+             params = CandidateParams(
+                 set_params, addresses[i])]() mutable -> Awaitable<void> {
+              round->levels[i] = co_await probe(std::move(params));
+              if (--round->pending == 0)
+                round->answered.TryComplete();
+            });
+  }
+  if (round->pending != 0)
+    co_await round->answered.WaitFor(kProbeTimeout);
+
   std::optional<std::size_t> best;
   scada::UInt8 best_level = 0;
   for (std::size_t i = 0; i < addresses.size(); ++i) {
     if (i == skip)
       continue;
-    scada::StatusOr<scada::UInt8> level =
-        co_await probe_(CandidateParams(set_params, addresses[i]));
+    const scada::StatusOr<scada::UInt8>& level = round->levels[i];
     if (!level.ok()) {
       LOG_INFO(logger_) << "Redundant server did not answer the probe"
                         << LOG_TAG("Endpoint", addresses[i])

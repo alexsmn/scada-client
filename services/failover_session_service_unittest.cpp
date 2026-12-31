@@ -1,5 +1,6 @@
 #include "services/failover_session_service.h"
 
+#include "base/async_completion.h"
 #include "base/test/awaitable_test.h"
 #include "base/test/test_executor.h"
 #include "scada/session_service_mock.h"
@@ -190,6 +191,35 @@ TEST_F(FailoverSessionServiceTest, SkipsAServerThatDoesNotAnswerTheProbe) {
 
   EXPECT_TRUE(Connect(service, "a, b"));
 
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
+}
+
+// A powered-off server answers nothing at all.
+TEST_F(FailoverSessionServiceTest, DoesNotWaitForAServerThatStaysSilent) {
+  reachable_ = {"b"};
+  levels_ = {{"b", 200}};
+  FailoverSessionService service{
+      inner_,
+      [this, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) == "a") {
+          probed_.push_back(params);
+          scada::base::AsyncCompletion never{executor_};
+          co_await never.Wait();
+        }
+        co_return co_await answer(std::move(params));
+      }};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
+  executor_.Poll();
+  // Both were asked at once.
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
+  EXPECT_THAT(ConnectedEndpoints(), IsEmpty());
+
+  executor_.Advance(FailoverSessionService::kProbeTimeout);
+  EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
 }
 
