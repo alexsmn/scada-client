@@ -13,6 +13,16 @@ Awaitable<NodeRef> FetchNodeAndChildrenAsync(AnyExecutor executor,
   co_return co_await node.Fetch(NodeFetchStatus::NodeAndChildren);
 }
 
+// Whether the children of `node` were asked for and not read, but may be. They
+// may still wait for their server when a failure of the node itself has ended
+// the fetch.
+bool MayChildrenBeReadLater(const NodeRef& node) {
+  if (!node.children_fetched())
+    return node.status().good() || MayReadLater(node.status());
+  const scada::Status status = node.children_status();
+  return !status && MayReadLater(status);
+}
+
 }  // namespace
 
 // ConfigurationTreeNode
@@ -162,8 +172,7 @@ Awaitable<void> ConfigurationTreeNode::CompleteFetchMoreAsync(
 
   // Not read is not empty. The row goes on saying that it is loading, and asks
   // again: nobody else would.
-  while (tree_node && !fetched_node.children_status() &&
-         MayReadLater(fetched_node.children_status())) {
+  while (tree_node && MayChildrenBeReadLater(fetched_node)) {
     co_await WaitToReread(executor, model.reread_pause);
     if (lifetime_token.expired())
       co_return;

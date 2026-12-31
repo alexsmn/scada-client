@@ -250,6 +250,7 @@ TEST_F(ConfigurationTreeModelTest,
   EXPECT_EQ(child->GetText(0), u"Loading node [" + Translate("Loading") + u"]");
 
   ASSERT_TRUE(delayed_completion.has_value());
+  node_service_.SetFetchStatus(kNodeId1, NodeFetchStatus::Max);
   delayed_completion->Complete();
   Drain(executor_);
 }
@@ -293,7 +294,10 @@ TEST_F(ConfigurationTreeModelTest, ChildrenNotReadAreAskedForAgain) {
   int fetches = 0;
   node_service_.SetFetchHandler(
       kNodeId1, [&](const NodeFetchStatus&) -> Awaitable<void> {
-        node_service_.SetFetchStatus(kNodeId1, NodeFetchStatus::Max);
+        // The first ends with the children still waiting for their server.
+        node_service_.SetFetchStatus(kNodeId1, fetches == 0
+                                                   ? NodeFetchStatus::NodeOnly
+                                                   : NodeFetchStatus::Max);
         node_service_.SetStatus(kNodeId1, ++fetches < 3
                                               ? scada::StatusCode::Bad_Timeout
                                               : scada::StatusCode::Good);
