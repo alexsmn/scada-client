@@ -58,6 +58,14 @@ QRectF DisplayPageRectToWidget(const DisplayRect& page_rect,
 // neither, in which case the chrome says nothing rather than inventing an id.
 QString DisplayShapeLabel(const DisplayShapeHit& hit);
 
+// What a double click asks for, in turn: what it names itself, then `click`,
+// what the click it began with named. Of that, a command stays only on an
+// object the double click names too: one that finds no alarm on a breaker must
+// not command the breaker beside it.
+std::vector<DisplayAction> DoubleClickActions(
+    std::vector<DisplayAction> double_click,
+    std::vector<DisplayAction> click);
+
 // A document that will not open is not an error the operator can act on
 // through a dialog, so the failure is painted where the display would have
 // been — the same treatment the plugin-era widget gave a missing library.

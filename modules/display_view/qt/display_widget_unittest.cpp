@@ -406,4 +406,29 @@ TEST(DisplayWidgetActionsTest, ReportsTheDisplaysMenuAndClicks) {
   EXPECT_EQ(selected, std::vector<std::string>{"{CB2.TS}"});
 }
 
+TEST(DoubleClickActionsTest, CommandsNoObjectButItsOwn) {
+  const DisplayAction acknowledge{.kind = DisplayActionKind::kAcknowledge,
+                                  .target = "{AE:Phase.A}"};
+  const DisplayAction control{.kind = DisplayActionKind::kControl,
+                              .target = "{Phase.A}"};
+  const DisplayAction beside{.kind = DisplayActionKind::kControl,
+                             .target = "{Phase.B}"};
+  const DisplayAction link{.kind = DisplayActionKind::kOpenDisplay,
+                           .target = "other.vds"};
+  const auto targets = [](const std::vector<DisplayAction>& actions) {
+    std::vector<std::string> result;
+    for (const DisplayAction& action : actions)
+      result.push_back(action.target);
+    return result;
+  };
+
+  EXPECT_EQ(
+      targets(DoubleClickActions({acknowledge}, {control, link})),
+      (std::vector<std::string>{"{AE:Phase.A}", "{Phase.A}", "other.vds"}));
+  EXPECT_EQ(targets(DoubleClickActions({acknowledge}, {beside, link})),
+            (std::vector<std::string>{"{AE:Phase.A}", "other.vds"}));
+  EXPECT_EQ(targets(DoubleClickActions({link}, {beside})),
+            std::vector<std::string>{"other.vds"});
+}
+
 }  // namespace
