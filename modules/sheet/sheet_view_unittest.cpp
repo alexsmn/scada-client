@@ -154,8 +154,11 @@ TEST_F(SheetColorDialogTest, ViewClosedAfterAcceptIsLeftAlone) {
   SelectCell();
   QColorDialog* dialog = OpenDialog();
   ASSERT_NE(dialog, nullptr);
+  dialog->setCurrentColor(Qt::magenta);
   dialog->accept();
   controller_.reset();
-  view_.reset();
   Drain(env_.executor_);
+
+  // The grid shares the model, so a late write would show here.
+  EXPECT_FALSE(CellColor().isValid());
 }
