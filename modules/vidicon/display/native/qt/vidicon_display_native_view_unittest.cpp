@@ -178,6 +178,24 @@ TEST_F(VidiconDisplayNativeViewTest,
   EXPECT_EQ(errors_, 0);
 }
 
+// Another pane may be the active one while this view has the keyboard focus.
+TEST_F(VidiconDisplayNativeViewTest, ManualInputMakesTheViewActive) {
+  FakeManualInputCommand command;
+  EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))
+      .WillRepeatedly(Return(&command));
+  bool active = false;
+  EXPECT_CALL(env_.controller_delegate_, Focus()).WillOnce([&active] {
+    active = true;
+  });
+  EXPECT_CALL(env_.controller_delegate_, IsActiveView())
+      .WillRepeatedly([&active] { return active; });
+
+  view_.RunAction(ManualInput("{Breaker.1}"));
+  Drain(env_.executor_);
+
+  EXPECT_EQ(command.count, 1);
+}
+
 TEST_F(VidiconDisplayNativeViewTest, ManualInputAskedForTwiceOpensOnce) {
   FakeManualInputCommand command;
   EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(ID_WRITE_MANUAL))

@@ -237,6 +237,9 @@ void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
 }
 
 void VidiconDisplayNativeView::OpenManualInput(const std::string& data_source) {
+  // The shell acts on the active view. A press moves the keyboard focus here,
+  // which activates the view, but not when the focus was here already.
+  controller_delegate_.Focus();
   // The shape stays the selected one, now for the object the shell acts on.
   if (widget_)
     widget_->SelectObjectOfShape(data_source);
