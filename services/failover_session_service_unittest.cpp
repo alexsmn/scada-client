@@ -510,6 +510,38 @@ TEST_F(FailoverSessionServiceTest, ReconnectProbesOnlyTheOtherServers) {
   EXPECT_TRUE(service.IsConnected());
 }
 
+// The sign-in goes on without a slow server, whose probe is then still signed
+// in there, or about to be; a second one would collide with it.
+TEST_F(FailoverSessionServiceTest, ReconnectWaitsForTheProbeOfTheSignIn) {
+  reachable_ = {"a", "b"};
+  levels_ = {{"a", 100}, {"b", 200}};
+  scada::base::AsyncCompletion slow{executor_};
+  FailoverSessionService service{
+      inner_,
+      [this, slow, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        auto level = answer(params);
+        if (Endpoint(params) == "b")
+          co_await slow.Wait();
+        co_return co_await std::move(level);
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+  ASSERT_TRUE(Connect(service, "a, b"));
+  ASSERT_THAT(ConnectedEndpoints(), ElementsAre("a"));
+
+  connected_now_ = false;
+  reachable_.erase("a");
+  auto result = StartAwaitable(executor_, service.Reconnect());
+  executor_.Poll();
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
+
+  slow.Complete();
+  WaitResult(executor_, std::move(result));
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+}
+
 TEST_F(FailoverSessionServiceTest, ReconnectWithAllDownTriesTheOthersInOrder) {
   FailoverSessionService service{inner_, MakeProbe()};
   levels_ = {{"b", 200}};

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <map>
 #include <utility>
 
 namespace {
@@ -110,7 +111,8 @@ FailoverSessionService::FailoverSessionService(
     std::chrono::milliseconds probe_timeout)
     : inner_{std::move(inner)},
       probe_{std::move(probe)},
-      probe_timeout_{probe_timeout} {}
+      probe_timeout_{probe_timeout},
+      running_probes_{std::make_shared<RunningProbes>()} {}
 
 Awaitable<void> FailoverSessionService::Connect(
     scada::SessionConnectParams params) {
@@ -228,6 +230,53 @@ struct FailoverSessionService::ProbeRound {
   std::optional<std::chrono::steady_clock::time_point> first_answer;
 };
 
+struct FailoverSessionService::RunningProbes {
+  struct Probe {
+    // The sign-in it was started for.
+    std::uint64_t generation;
+    scada::base::AsyncCompletion end;
+    scada::StatusOr<scada::UInt8> level{scada::StatusCode::Bad_Timeout};
+  };
+
+  // Reads the level of the server at `address`.
+  static Awaitable<scada::StatusOr<scada::UInt8>> Run(
+      std::shared_ptr<RunningProbes> running,
+      ServiceLevelProbe probe,
+      scada::SessionConnectParams params,
+      std::string address,
+      std::uint64_t generation) {
+    while (true) {
+      const auto i = running->by_address.find(address);
+      if (i == running->by_address.end())
+        break;
+      const std::shared_ptr<Probe> earlier = i->second;
+      co_await earlier->end.Wait();
+      if (earlier->generation == generation)
+        co_return earlier->level;
+    }
+
+    const AnyExecutor executor = co_await boost::asio::this_coro::executor;
+    const auto current = std::make_shared<Probe>(
+        Probe{.generation = generation,
+              .end = scada::base::AsyncCompletion{executor}});
+    running->by_address.emplace(address, current);
+    std::exception_ptr error;
+    try {
+      current->level = co_await probe(std::move(params));
+    } catch (...) {
+      error = std::current_exception();
+    }
+    // Whatever happened, or a later probe would wait for this one for good.
+    running->by_address.erase(address);
+    current->end.Complete();
+    if (error)
+      std::rethrow_exception(error);
+    co_return current->level;
+  }
+
+  std::map<std::string, std::shared_ptr<Probe>> by_address;
+};
+
 Awaitable<std::shared_ptr<FailoverSessionService::ProbeRound>>
 FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
                                     std::vector<std::string> addresses,
@@ -239,12 +288,15 @@ FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
     if (i == skip)
       continue;
     CoSpawn(executor,
-            [round, i, probe = probe_,
-             params = CandidateParams(
-                 set_params, addresses[i])]() mutable -> Awaitable<void> {
+            [round, i, running = running_probes_, probe = probe_,
+             params = CandidateParams(set_params, addresses[i]),
+             address = addresses[i],
+             generation = generation_]() mutable -> Awaitable<void> {
               std::exception_ptr error;
               try {
-                round->levels[i] = co_await probe(std::move(params));
+                round->levels[i] = co_await RunningProbes::Run(
+                    std::move(running), std::move(probe), std::move(params),
+                    std::move(address), generation);
               } catch (...) {
                 error = std::current_exception();
               }

@@ -99,7 +99,14 @@ class FailoverSessionService final : public scada::SessionService {
   // The probes of a set's servers, asked at once.
   struct ProbeRound;
 
-  // Starts probing every one of `addresses` but `skip`.
+  // The probes still under way, those of earlier sign-ins among them. Shared
+  // with the probes, which may outlive the service.
+  struct RunningProbes;
+
+  // Starts probing every one of `addresses` but `skip`. An address that an
+  // earlier round is still probing is not asked twice, since the server keeps
+  // one session per user: that probe's answer counts, or, if it was for another
+  // sign-in, its end is waited for.
   Awaitable<std::shared_ptr<ProbeRound>> StartProbes(
       scada::SessionConnectParams set_params,
       std::vector<std::string> addresses,
@@ -122,6 +129,7 @@ class FailoverSessionService final : public scada::SessionService {
   const std::shared_ptr<scada::SessionService> inner_;
   const ServiceLevelProbe probe_;
   const std::chrono::milliseconds probe_timeout_;
+  const std::shared_ptr<RunningProbes> running_probes_;
 
   // The parameters of the last connect, with every address of the set; unset
   // before the first connect and after a disconnect.
