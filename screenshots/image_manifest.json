@@ -3094,7 +3094,7 @@
       "tag": "auto-menu",
       "theme": "dark",
       "referenced_from": [
-        "dev/displays.md"
+        "dev/element-properties.md"
       ],
       "notes": "Rendered by the screenshot generator (CaptureGridMenuCopy): the configuration table's context menu over a multi-row selection, «Копировать» highlighted. A DIFFERENT menu from the object tree's four above -- the grid passes its own merge_menu to ShowPopupMenu, so «Переименовать» and «Упорядочить» are the table's own command set merged with the generic one, and the capture reaches it only because it drives a real right-click. The table is opened the way dev/displays.md says to open it: select the group in the object tree, «Свойства элемента». Deliberately NOT a publish candidate, and this is the one of the six where that is a real objection rather than caution: dev/displays.md embeds this image under a sentence about the TABLE («объекты расположены в строках таблицы, а их различные параметры отображаются в столбцах»), which a popup alone does not show. Re-pointing that sentence at a configuration-table capture, and giving the menu its own place under the «Из контекстного меню таблицы...» sentence below it, is the docs decision this needs.",
       "captured": {
@@ -3140,7 +3140,7 @@
       "tag": "auto-menu",
       "theme": "dark",
       "referenced_from": [
-        "dev/displays.md"
+        "dev/element-properties.md"
       ],
       "notes": "Rendered by the screenshot generator (CaptureObjectMenuElementProperties): the object tree's context menu on a GROUP, «Свойства элемента» highlighted -- the plural command, which only a group offers, so its presence is what says the selection really was one. Says «Свойства элемента», not «Параметры элементов»: the command was renamed and dev/displays.md's prose already uses the new name. Popup alone rather than over the tree, as with the rest of this group. Not yet in current_generator_owned_subset.",
       "captured": {
@@ -3458,7 +3458,7 @@
       "parity_key": "table-editor",
       "published": true,
       "referenced_from": [
-        "development.md"
+        "dev/element-properties.md"
       ],
       "notes": "«Свойства элемента» (ID_TABLE_CONFIG): the configuration table (TableEditor, NodeTableModel) of a group's elements, one row per item and one column per property. Fixture group TS.114 «ТИ» under ЭСТРА-ПС; its four TIs carry MODBUS channels on «КП-02 MODBUS» (`{TS.104!FLOAT:30001}` and so on), so the Устройство and Канал columns are filled. Guarded at min_rows 4. The window's title («Конфигурация: <группа>») belongs to its tab, not the view, so it is not in the image; the columns are the view's default 100 px, and TableEditor reads no saved column widths, so long headers are cut as in the docs original.",
       "captured": {
