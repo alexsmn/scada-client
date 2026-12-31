@@ -5,6 +5,7 @@
 #include "node_service/node_ref.h"
 #include "node_service/node_util.h"
 #include "scada/node_class.h"
+#include "scada/standard_node_ids.h"
 
 WriteBlock GetWriteBlock(const NodeRef& node) {
   // TODO: Use `scada::AttributeId::UserWriteMask` when available. Until then
@@ -31,13 +32,12 @@ scada::CoStatus FetchWriteBlock(NodeRef node) {
       !status) {
     co_return status;
   }
-  for (const scada::NodeId& id :
-       {scada::data_items::id::DataItemType_Output,
-        scada::data_items::id::DataItemType_OutputTwoStaged}) {
-    if (NodeRef property = node[id]) {
-      if (scada::Status status = co_await FetchNodeStatus(property); !status)
-        co_return status;
-    }
+  // Every property, not the output alone: the control window takes a condition
+  // or a lock that was not read for none. A property that failed is not found
+  // by its declaration, so they are gone through as they are.
+  for (const NodeRef& property : node.targets(scada::id::HasProperty)) {
+    if (scada::Status status = co_await FetchNodeStatus(property); !status)
+      co_return status;
   }
   co_return scada::StatusCode::Good;
 }

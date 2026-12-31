@@ -22,11 +22,11 @@ enum class WriteBlock {
 // Classifies `node`. A null node reports kNotCommandable.
 WriteBlock GetWriteBlock(const NodeRef& node);
 
-// Loads what GetWriteBlock and IsTwoStagedControl read of `node`: its
-// properties, the types that declare them, and the values. Until then a data
-// item with an output reads as one without, so nothing may be concluded when
-// the status is bad. For a caller that has the node's id
-// alone, such as a display.
+// Loads what GetWriteBlock, IsTwoStagedControl and the control window read of
+// `node`: its properties, the types that declare them, and the values. Until
+// then a data item with an output reads as one without, so nothing may be
+// concluded when the status is bad. For a caller that has the node's id alone,
+// such as a display.
 scada::CoStatus FetchWriteBlock(NodeRef node);
 
 // A short operator-facing explanation of `block`, as an untranslated English

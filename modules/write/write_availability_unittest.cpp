@@ -197,8 +197,11 @@ TEST(FetchWriteBlockTest, LoadsTheOutputAndTheTypesThatDeclareIt) {
             std::vector{NodeFetchStatus::NodeOnly});
 
   // Not read is not absent.
-  nodes.SetStatus(kBaseType, scada::StatusCode::Bad_Timeout);
-  EXPECT_FALSE(fetch());
+  for (const scada::NodeId& id : {kBaseType, output.node_id()}) {
+    nodes.SetStatus(id, scada::StatusCode::Bad_Timeout);
+    EXPECT_FALSE(fetch()) << id.ToString();
+    nodes.SetStatus(id, scada::StatusCode::Good);
+  }
 }
 
 }  // namespace
