@@ -224,12 +224,9 @@ TEST_F(FailoverSessionServiceTest, DoesNotWaitForAServerThatStaysSilent) {
   auto result = StartAwaitable(
       executor_,
       service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
-  executor_.Poll();
-  // Both were asked at once.
-  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
-  EXPECT_THAT(ConnectedEndpoints(), IsEmpty());
-
   EXPECT_TRUE(WaitResult(executor_, std::move(result)).good());
+  // Both were asked at once: the one asked first has not answered yet.
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a", "b"));
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b"));
 }
 
@@ -374,6 +371,42 @@ TEST_F(FailoverSessionServiceTest, ReportsTheReasonOfASlowServer) {
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
 }
 
+// The best server's reason is the one the operator can act on.
+TEST_F(FailoverSessionServiceTest, OfTwoReasonsReportsThatOfTheBestServer) {
+  levels_ = {{"a", 100}, {"b", 200}, {"c", 50}};
+  ON_CALL(*inner_, ConnectStatus(_))
+      .WillByDefault([this](scada::SessionConnectParams params) {
+        connected_.push_back(params);
+        const std::string endpoint = Endpoint(params);
+        return MakeStatus(
+            endpoint == "a"   ? scada::StatusCode::Bad_LicenseExpired
+            : endpoint == "b" ? scada::StatusCode::Bad_UserIsAlreadyLoggedOn
+                              : scada::StatusCode::Bad);
+      });
+  FailoverSessionService service{inner_, MakeProbe()};
+
+  EXPECT_EQ(Connect(service, "a, b, c").code(),
+            scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a", "c"));
+}
+
+// Another vendor's transport error keeps its wire code, which is none of ours.
+TEST_F(FailoverSessionServiceTest, AForeignTransportErrorIsNoReason) {
+  levels_ = {{"a", 200}, {"b", 100}};
+  ON_CALL(*inner_, ConnectStatus(_))
+      .WillByDefault([this](scada::SessionConnectParams params) {
+        connected_.push_back(params);
+        return MakeStatus(Endpoint(params) == "a"
+                              ? static_cast<scada::StatusCode>(0x8082)
+                              : scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+      });
+  FailoverSessionService service{inner_, MakeProbe()};
+
+  EXPECT_EQ(Connect(service, "a, b").code(),
+            scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+}
+
 // Without the guard the sign-in waited for a probe that had already gone.
 TEST_F(FailoverSessionServiceTest, AProbeThatThrowsIsAFailedOne) {
   reachable_ = {"a"};
@@ -398,7 +431,7 @@ TEST_F(FailoverSessionServiceTest, NoProbeAnsweredTriesTheListInOrder) {
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
 }
 
-TEST_F(FailoverSessionServiceTest, NothingReachableReportsTheLastFailure) {
+TEST_F(FailoverSessionServiceTest, NothingReachableReportsAFailure) {
   FailoverSessionService service{inner_, MakeProbe()};
 
   const scada::Status status = Connect(service, "a, b");

@@ -265,6 +265,10 @@ ALLOWED_CYRILLIC = {
     ): "identifier character class",
     ("//common/common/scada_expression.cpp",
      "ЩЬЫЪЭЮЯ"): "identifier character class",
+    # The marks `GetStatusMarks` (common/node_service) draws before a value, looked
+    # up to say in words what each means.
+    **{("ui/common/client_utils.cpp", mark): "status mark of a value"
+       for mark in "НКСРБУВ"},
 }
 
 # The shared libraries below the client, scanned by rule 2 only. They produce

@@ -51,17 +51,30 @@ scada::SessionConnectParams CandidateParams(
   return params;
 }
 
-// Whether `failure` is a reason the server gave for refusing the session, and
-// not a connection that could not be made, was lost or went unanswered.
-bool IsServerReason(const scada::Status& failure) {
-  switch (failure.code()) {
+// How much a failure to connect tells the operator.
+enum class FailureWeight {
+  kNothing,
+  // The server kept silent.
+  kSilent,
+  // It answered, or refused the connection, in the time given to it.
+  kAnswered,
+  // It said why it refuses the session.
+  kReason,
+};
+
+FailureWeight WeighFailure(const scada::Status& status, bool answered_in_time) {
+  switch (status.code()) {
     case scada::StatusCode::Bad:
     case scada::StatusCode::Bad_Disconnected:
     case scada::StatusCode::Bad_Timeout:
-      return false;
+      break;
     default:
-      return true;
+      // Another vendor's transport error arrives as a code that is none of
+      // ours.
+      if (scada::StatusCodeFromName(ToString(status.code())))
+        return FailureWeight::kReason;
   }
+  return answered_in_time ? FailureWeight::kAnswered : FailureWeight::kSilent;
 }
 
 }  // namespace
@@ -300,11 +313,13 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
       co_return scada::StatusCode::Bad_Disconnected;
   }
 
-  // The one reported when nothing could be connected: the last reason a server
-  // gave, and without any the last failure to reach one.
+  // The one reported when nothing could be connected: what tells the most, and
+  // among equals the first, for the servers are dialled the best one first.
   scada::Status failure{scada::StatusCode::Bad};
+  FailureWeight failure_weight = FailureWeight::kNothing;
+  std::vector<bool> answered_in_time(addresses.size(), !probe_);
   bool by_level = true;
-  while (!untried.empty()) {
+  for (bool first_try = true; !untried.empty(); first_try = false) {
     std::size_t index = untried.front();
     if (round) {
       // A server keeps one session per user, so a probe still under way there
@@ -312,6 +327,8 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
       index = co_await NextServer(round, untried, by_level, probe_timeout_);
       if (generation != generation_)
         co_return scada::StatusCode::Bad_Disconnected;
+      if (first_try)
+        answered_in_time = round->ended;
       const scada::StatusOr<scada::UInt8>& level = round->levels[index];
       if (level.ok()) {
         by_level = false;
@@ -342,8 +359,11 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
     LOG_INFO(logger_) << "Cannot connect to redundant server"
                       << LOG_TAG("Endpoint", addresses[index])
                       << LOG_TAG("Status", ToString(status));
-    if (IsServerReason(status) || !IsServerReason(failure))
+    const FailureWeight weight = WeighFailure(status, answered_in_time[index]);
+    if (weight > failure_weight) {
       failure = status;
+      failure_weight = weight;
+    }
   }
   co_return failure;
 }
