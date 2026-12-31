@@ -93,6 +93,21 @@ TEST_F(RoleMembershipTest, ReadsEachRoleAndItsMembers) {
             (std::vector<std::u16string>{u"ivanov", u"petrov"}));
 }
 
+// A server without the map answers with another error, and only then does the
+// default map hold for process nodes.
+TEST_F(RoleMembershipTest, AProcessMapThatTimedOutIsUnknownNotTheDefault) {
+  AddRoleSet();
+  AddRole(scada::WellKnownRoleId(scada::WellKnownRole::kOperator), u"Operator");
+
+  attribute_service_.process_status = scada::StatusCode::Bad_Timeout;
+  EXPECT_FALSE(Read().has_value());
+
+  attribute_service_.process_status = scada::StatusCode::Bad_WrongAttributeId;
+  const auto roles = Read();
+  ASSERT_TRUE(roles.has_value());
+  EXPECT_EQ((*roles)[0].process_permissions, (*roles)[0].permissions);
+}
+
 // An account that holds the Role would be shown without it.
 TEST_F(RoleMembershipTest, WhatCouldNotBeReadIsUnknownNotEmpty) {
   AddRoleSet();

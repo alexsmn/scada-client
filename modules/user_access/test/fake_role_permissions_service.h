@@ -59,6 +59,9 @@ class FakeRolePermissionsService : public scada::AttributeService {
       if (is_role_permissions && entries_) {
         results.push_back(
             scada::MakeReadResult(scada::EncodeRolePermissions(*entries_)));
+      } else if (is_process_role_permissions &&
+                 !scada::IsGood(process_status)) {
+        results.push_back(scada::MakeReadError(process_status));
       } else if (is_process_role_permissions && process_entries_) {
         results.push_back(scada::MakeReadResult(
             scada::EncodeRolePermissions(*process_entries_)));
@@ -78,6 +81,9 @@ class FakeRolePermissionsService : public scada::AttributeService {
     co_return std::vector<scada::StatusCode>(
         inputs.size(), scada::StatusCode::Bad_NotWritable);
   }
+
+  // What the next reads of the process map answer, when it is not Good.
+  scada::StatusCode process_status = scada::StatusCode::Good;
 
  private:
   const std::optional<std::vector<scada::RolePermissionType>> entries_;

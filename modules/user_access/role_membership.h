@@ -6,6 +6,7 @@
 #include "scada/authorization.h"
 #include "scada/node_id.h"
 #include "scada/status.h"
+#include "scada/status_or.h"
 
 #include <chrono>
 #include <functional>
@@ -101,17 +102,17 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
 // stale local table is exactly how a client comes to tell an operator that an
 // account may do something the server will refuse.
 //
-// Returns nullopt when the attribute could not be read, including the
+// Returns the error when the attribute could not be read, including the
 // Bad_UserAccessDenied an anonymous session gets (the map needs the
 // ReadRolePermissions permission, which every authenticated Role holds).
-Awaitable<std::optional<std::vector<scada::RolePermissionType>>>
+Awaitable<scada::StatusOr<std::vector<scada::RolePermissionType>>>
 ReadServerRolePermissions(scada::AttributeService& attribute_service);
 
 // Reads the server's role -> permission map for PROCESS nodes: the
 // RolePermissions attribute of the data item Control object's Operate method,
 // a static node the server gives the process map (Part 3 §4.9.3 node-specific
-// Permissions). nullopt when it could not be read.
-Awaitable<std::optional<std::vector<scada::RolePermissionType>>>
+// Permissions). The error when it could not be read.
+Awaitable<scada::StatusOr<std::vector<scada::RolePermissionType>>>
 ReadProcessRolePermissions(scada::AttributeService& attribute_service);
 
 // One Role an account holds. The id travels with the name because the two

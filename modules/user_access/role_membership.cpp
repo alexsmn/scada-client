@@ -132,12 +132,39 @@ Awaitable<scada::StatusOr<std::optional<std::u16string>>> ReadRuleCriteria(
   co_return std::nullopt;
 }
 
-// Reads the members of every Role once. `published` and `process` are what the
-// server says that the Roles grant.
+// Reads the RolePermissions attribute of `node_id`.
+Awaitable<scada::StatusOr<std::vector<scada::RolePermissionType>>>
+ReadRolePermissions(scada::AttributeService& attribute_service,
+                    scada::NodeId node_id) {
+  const scada::DataValue value = co_await scada::Read(
+      attribute_service, scada::ServiceContext{},
+      scada::ReadValueId{node_id, scada::AttributeId::RolePermissions});
+  if (!scada::IsGood(value.status_code))
+    co_return scada::Status{value.status_code};
+  auto entries = scada::DecodeRolePermissions(value.value);
+  if (!entries)
+    co_return scada::Status{scada::StatusCode::Bad};
+  co_return std::move(*entries);
+}
+
+// Reads what every Role grants and its members once.
 Awaitable<scada::StatusOr<std::vector<RoleMembership>>> ReadRolesOnce(
     NodeRef role_set,
-    std::span<const scada::RolePermissionType> published,
-    std::span<const scada::RolePermissionType> process) {
+    scada::AttributeService& attribute_service) {
+  // What each Role grants comes from the server, not from this client. Without
+  // it there is nothing truthful to say about any Role, so the whole read
+  // fails rather than falling back to an assumed map.
+  const auto published = co_await ReadServerRolePermissions(attribute_service);
+  if (!published.ok())
+    co_return published.status();
+  // The process map is optional: a server that predates it enforced the
+  // default map on process nodes too, so falling back to it is the truth for
+  // that server rather than a guess. A read that may succeed later says nothing
+  // about the server.
+  const auto process = co_await ReadProcessRolePermissions(attribute_service);
+  if (!process.ok() && MayReadLater(process.status()))
+    co_return process.status();
+
   if (scada::Status status = co_await FetchChildrenStatus(role_set); !status)
     co_return status;
 
@@ -153,8 +180,9 @@ Awaitable<scada::StatusOr<std::vector<RoleMembership>>> ReadRolesOnce(
         .node_id = role.node_id(),
         .name = ToString16(role.display_name()),
         .well_known = IsWellKnownRole(role.node_id()),
-        .permissions = PublishedGrant(published, role.node_id()),
-        .process_permissions = PublishedGrant(process, role.node_id())};
+        .permissions = PublishedGrant(*published, role.node_id()),
+        .process_permissions = PublishedGrant(
+            process.ok() ? *process : *published, role.node_id())};
     for (NodeRef& rule : role.targets(scada::id::HierarchicalReferences)) {
       const scada::StatusOr<std::optional<std::u16string>> member =
           co_await ReadRuleCriteria(rule);
@@ -173,27 +201,15 @@ Awaitable<scada::StatusOr<std::vector<RoleMembership>>> ReadRolesOnce(
 
 }  // namespace
 
-Awaitable<std::optional<std::vector<scada::RolePermissionType>>>
+Awaitable<scada::StatusOr<std::vector<scada::RolePermissionType>>>
 ReadServerRolePermissions(scada::AttributeService& attribute_service) {
-  const scada::DataValue value = co_await scada::Read(
-      attribute_service, scada::ServiceContext{},
-      scada::ReadValueId{kServerObject, scada::AttributeId::RolePermissions});
-  if (!scada::IsGood(value.status_code)) {
-    co_return std::nullopt;
-  }
-  co_return scada::DecodeRolePermissions(value.value);
+  return ReadRolePermissions(attribute_service, kServerObject);
 }
 
-Awaitable<std::optional<std::vector<scada::RolePermissionType>>>
+Awaitable<scada::StatusOr<std::vector<scada::RolePermissionType>>>
 ReadProcessRolePermissions(scada::AttributeService& attribute_service) {
-  const scada::DataValue value = co_await scada::Read(
-      attribute_service, scada::ServiceContext{},
-      scada::ReadValueId{scada::data_items::id::DataItemControlType_Operate,
-                         scada::AttributeId::RolePermissions});
-  if (!scada::IsGood(value.status_code)) {
-    co_return std::nullopt;
-  }
-  co_return scada::DecodeRolePermissions(value.value);
+  return ReadRolePermissions(
+      attribute_service, scada::data_items::id::DataItemControlType_Operate);
 }
 
 Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
@@ -202,18 +218,6 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
     scada::AttributeService& attribute_service,
     std::function<bool()> is_wanted,
     std::chrono::milliseconds reread_pause) {
-  // What each Role grants comes from the server, not from this client. Without
-  // it there is nothing truthful to say about any Role, so the whole read
-  // reports unknown rather than falling back to an assumed map.
-  const auto published = co_await ReadServerRolePermissions(attribute_service);
-  if (!published) {
-    co_return std::nullopt;
-  }
-  // The process map is optional: a server that predates it enforced the
-  // default map on process nodes too, so falling back to it is the truth for
-  // that server rather than a guess.
-  const auto process = co_await ReadProcessRolePermissions(attribute_service);
-
   NodeRef role_set = node_service.GetNode(kRoleSet);
   if (!role_set) {
     co_return std::nullopt;
@@ -232,8 +236,7 @@ Awaitable<std::optional<std::vector<RoleMembership>>> ReadRoleMemberships(
       if (!is_wanted())
         co_return std::nullopt;
     }
-    read = co_await ReadRolesOnce(role_set, *published,
-                                  process ? *process : *published);
+    read = co_await ReadRolesOnce(role_set, attribute_service);
     if (read.ok() || !MayReadLater(read.status()))
       break;
   }
