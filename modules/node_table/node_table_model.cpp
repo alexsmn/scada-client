@@ -38,6 +38,13 @@ void LogLoadFailure(const scada::Status& status) {
                            << " | Status = " << ToString(status);
 }
 
+// Whether to load the table again after `status`. A refusal and a missing node
+// are answers.
+bool MayLoadLater(const scada::Status& status) {
+  return status.code() != scada::StatusCode::Bad_UserAccessDenied &&
+         status.code() != scada::StatusCode::Bad_WrongNodeId;
+}
+
 }  // namespace
 
 NodeTableModel::NodeTableModel(AnyExecutor executor,
@@ -85,6 +92,7 @@ void NodeTableModel::SetParentNode(const NodeRef& parent_node) {
               FinishLoading();
               LogLoadFailure(property_defs.status());
               NotifyModelChanged();
+              ScheduleReload(property_defs.status());
               co_return;
             }
             UpdateColumns(*property_defs);
@@ -96,10 +104,19 @@ void NodeTableModel::SetParentNode(const NodeRef& parent_node) {
               FinishLoading();
               LogLoadFailure(fetch_status);
               NotifyModelChanged();
+              ScheduleReload(fetch_status);
               co_return;
             }
             UpdateRows();
           });
+}
+
+void NodeTableModel::ScheduleReload(const scada::Status& status) {
+  if (!MayLoadLater(status))
+    return;
+  PostDelayedTask(executor_, reload_pause, cancelation_.Bind([this] {
+    SetParentNode(NodeRef{parent_node_});
+  }));
 }
 
 int NodeTableModel::GetRowCount() {

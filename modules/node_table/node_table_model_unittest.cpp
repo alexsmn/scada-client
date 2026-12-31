@@ -60,6 +60,8 @@ class ControllableNodeFetcher : public v3::NodeFetcher {
 
   scada::CoStatusOr<scada::ReferenceDescriptions> FetchChildren(
       const scada::NodeId& node_id) override {
+    if (!children_status)
+      co_return children_status;
     auto i = children.find(node_id);
     co_return i != children.end() ? i->second : scada::ReferenceDescriptions{};
   }
@@ -73,6 +75,8 @@ class ControllableNodeFetcher : public v3::NodeFetcher {
   std::vector<std::pair<scada::NodeId, NodeFetchStatus>> fetch_requests;
   // What a node's browse answers; a node absent here has no children.
   std::map<scada::NodeId, scada::ReferenceDescriptions> children;
+  // What every browse answers instead, while bad.
+  scada::Status children_status = scada::StatusCode::Good;
 
  private:
   scada::base::AsyncCompletion& GetGate(const scada::NodeId& node_id) {
@@ -140,7 +144,8 @@ class NodeTableModelTest : public Test {
           .monitored_item_service_ = monitored_item_service_,
           .node_fetcher_ = fetcher_,
           .view_events_provider_ = MakeViewEventsProvider(),
-          .keep_alive_capacity_ = 1024});
+          .keep_alive_capacity_ = 1024,
+          .reread_pause_ = std::chrono::milliseconds{0}});
   StrictMock<MockTaskManager> task_manager_;
   StrictMock<MockDialogService> dialog_service_;
   PropertyService property_service_;
@@ -250,6 +255,37 @@ TEST_F(NodeTableModelTest, ReadOnlyTableEditsNothing) {
               scada::aui::EditData::EditorType::NONE);
     EXPECT_FALSE(grid.SetCellText(0, column, u"Other"));
   }
+}
+
+// Backlog 1322: a table whose folder timed out once stayed empty until it was
+// opened again.
+TEST_F(NodeTableModelTest, LoadsAgainAfterATimeout) {
+  static constexpr scada::NodeId kChildId{2, scada::NamespaceIndexes::GROUP};
+  GenericNodeFactory factory{address_space_};
+  ASSERT_TRUE(factory
+                  .CreateNode({.node_id = kChildId,
+                               .node_class = scada::NodeClass::Object,
+                               .type_definition_id =
+                                   scada::data_items::id::DataGroupType,
+                               .parent_id = kGroupId,
+                               .reference_type_id = scada::id::Organizes,
+                               .attributes = {.display_name = u"Child"}})
+                  .first);
+  fetcher_->children[kGroupId].push_back(
+      {.reference_type_id = scada::id::Organizes,
+       .forward = true,
+       .node_id = kChildId});
+  fetcher_->children_status = scada::StatusCode::Bad_Timeout;
+  std::shared_ptr<NodeTableModel> model = CreateModel(kGroupId);
+  model->reload_pause = std::chrono::milliseconds{1};
+  while (model->loading())
+    CompleteAllFetches();
+  EXPECT_FALSE(model->node(0));
+
+  fetcher_->children_status = scada::StatusCode::Good;
+  while (!model->node(0))
+    CompleteAllFetches();
+  EXPECT_EQ(model->node(0).node_id(), kChildId);
 }
 
 // A report's run state is components of its type that the server changes

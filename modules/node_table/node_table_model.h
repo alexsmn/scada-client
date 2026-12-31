@@ -11,6 +11,7 @@
 #include "properties/property_context.h"
 
 #include <boost/signals2/connection.hpp>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -75,6 +76,9 @@ class NodeTableModel : private PropertyContext,
   // Invoked once, when loading() turns false.
   std::function<void()> loaded_handler;
 
+  // How long after a failed read the table is loaded again.
+  std::chrono::milliseconds reload_pause = std::chrono::seconds{5};
+
  private:
   using PropertyDefs =
       std::vector<std::pair<NodeRef /*prop_decl*/, const PropertyDefinition*>>;
@@ -91,6 +95,9 @@ class NodeTableModel : private PropertyContext,
 
   void UpdateColumns(const PropertyDefs& property_defs);
   void UpdateRows();
+  // Loads the table again a little later. Nobody else would: it has no rows and
+  // follows no changes until it is loaded.
+  void ScheduleReload(const scada::Status& status);
   void UpdatedReferencingNodes(const scada::NodeId& node_id);
 
   bool IsMatchingNode(const NodeRef& node) const;
