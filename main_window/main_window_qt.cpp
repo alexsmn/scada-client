@@ -9,6 +9,7 @@
 #include "base/auto_reset.h"
 #include "base/awaitable.h"
 #include "base/check.h"
+#include "base/no_destructor.h"
 #include "base/utf_convert.h"
 #include "controller/action_manager.h"
 #include "controller/command_manager.h"
@@ -90,6 +91,15 @@ QRect GetDefaultBounds(const QWidget* window,
   return {desktop_bounds.left() + desktop_bounds.width() / 8,
           desktop_bounds.top() + desktop_bounds.height() / 8,
           desktop_bounds.width() * 3 / 4, desktop_bounds.height() * 3 / 4};
+}
+
+// A main window's dialog service, never deleted: see
+// MainWindow::dialog_service_. There is one small object per window opened.
+DialogServiceImplQt& MakeDialogService() {
+  static scada::base::NoDestructor<
+      std::vector<std::unique_ptr<DialogServiceImplQt>>>
+      services;
+  return *services->emplace_back(std::make_unique<DialogServiceImplQt>());
 }
 
 // Recursively collects the command ids carried by |model| (including its
@@ -208,12 +218,12 @@ class MainWindow::PaneModeHostImpl final : public PaneModeHost {
 };
 
 MainWindow::MainWindow(MainWindowContext&& context)
-    : MainWindow{std::move(context), std::make_shared<DialogServiceImplQt>()} {}
+    : MainWindow{std::move(context), MakeDialogService()} {}
 
 MainWindow::MainWindow(MainWindowContext&& context,
-                       std::shared_ptr<DialogServiceImplQt> dialog_service)
-    : BaseMainWindow{std::move(context), *dialog_service},
-      shared_dialog_service_{std::move(dialog_service)} {
+                       DialogServiceImplQt& dialog_service)
+    : BaseMainWindow{std::move(context), dialog_service},
+      dialog_service_{dialog_service} {
   const MainWindowDef& prefs = GetPrefs();
 
   setGeometry(prefs.bounds.isNull()
@@ -1009,6 +1019,9 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   // ModusView-s must be destroyed before MainWindow destruction, to avoid an
   // exception of unknown nature.
   BeforeClose();
+
+  // A box shown from now on would be deleted with the window, unanswered.
+  dialog_service_.parent_widget = nullptr;
 
   main_window_manager_.OnMainWindowClosed(window_id_);
 

@@ -9,7 +9,6 @@
 
 #include <QTimer>
 
-class DialogService;
 class MainWindow;
 class OpenedView;
 class Page;
@@ -54,8 +53,8 @@ class MainWindowManager : private MainWindowManagerContext {
   OpenedView* FindOpenedViewByFilePath(const std::filesystem::path& path);
 
  private:
-  // Deletes the closed windows, or waits while a menu or dialog is running a
-  // loop of its own.
+  // Deletes the closed windows, or waits while a menu, a dialog or a drag is
+  // running a loop of its own.
   void DeleteClosedWindows();
 
   std::map<int /*window_id*/, std::unique_ptr<MainWindow>> main_windows_;
@@ -63,7 +62,4 @@ class MainWindowManager : private MainWindowManagerContext {
   // Closed windows, until DeleteClosedWindows().
   std::vector<std::unique_ptr<MainWindow>> closed_windows_;
   QTimer delete_closed_timer_;
-  // The dialog services of all closed windows, which a command still waiting
-  // for the server uses.
-  std::vector<std::shared_ptr<DialogService>> closed_dialog_services_;
 };

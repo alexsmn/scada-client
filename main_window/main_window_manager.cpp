@@ -4,6 +4,7 @@
 #include "main_window/main_window.h"
 #include "profile/profile.h"
 
+#include <QGuiApplication>
 #include <QThread>
 
 #include <chrono>
@@ -87,8 +88,10 @@ MainWindow* MainWindowManager::CreateMainWindow() {
 void MainWindowManager::DeleteClosedWindows() {
   // A menu or dialog that runs a loop of its own has a closed window's code
   // below it on the stack. This is why QObject::deleteLater() will not do: that
-  // same loop would delete the window.
-  if (QThread::currentThread()->loopLevel() > 1) {
+  // same loop would delete the window. A drag on Windows runs the system's own
+  // loop, which Qt does not count, with a button held.
+  if (QThread::currentThread()->loopLevel() > 1 ||
+      QGuiApplication::mouseButtons() != Qt::NoButton) {
     delete_closed_timer_.start(100ms);
     return;
   }
@@ -104,7 +107,6 @@ void MainWindowManager::OnMainWindowClosed(int window_id) {
   }
 
   // Called from the window's own close event, so it is deleted later.
-  closed_dialog_services_.push_back(i->second->ShareDialogService());
   closed_windows_.push_back(std::move(i->second));
   main_windows_.erase(i);
   delete_closed_timer_.start(0ms);
