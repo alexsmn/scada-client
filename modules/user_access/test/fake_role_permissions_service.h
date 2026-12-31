@@ -61,7 +61,9 @@ class FakeRolePermissionsService : public scada::AttributeService {
             scada::MakeReadResult(scada::EncodeRolePermissions(*entries_)));
       } else if (is_process_role_permissions &&
                  !scada::IsGood(process_status)) {
-        results.push_back(scada::MakeReadError(process_status));
+        scada::DataValue result;
+        result.status_code = process_status;
+        results.push_back(std::move(result));
       } else if (is_process_role_permissions && process_entries_) {
         results.push_back(scada::MakeReadResult(
             scada::EncodeRolePermissions(*process_entries_)));

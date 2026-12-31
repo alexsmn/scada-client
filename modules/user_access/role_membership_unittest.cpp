@@ -102,10 +102,14 @@ TEST_F(RoleMembershipTest, AProcessMapThatTimedOutIsUnknownNotTheDefault) {
   attribute_service_.process_status = scada::StatusCode::Bad_Timeout;
   EXPECT_FALSE(Read().has_value());
 
-  attribute_service_.process_status = scada::StatusCode::Bad_WrongAttributeId;
-  const auto roles = Read();
-  ASSERT_TRUE(roles.has_value());
-  EXPECT_EQ((*roles)[0].process_permissions, (*roles)[0].permissions);
+  for (const scada::StatusCode status :
+       {scada::StatusCode::Bad_WrongAttributeId,
+        scada::StatusCode::Uncertain}) {
+    attribute_service_.process_status = status;
+    const auto roles = Read();
+    ASSERT_TRUE(roles.has_value());
+    EXPECT_EQ((*roles)[0].process_permissions, (*roles)[0].permissions);
+  }
 }
 
 // An account that holds the Role would be shown without it.

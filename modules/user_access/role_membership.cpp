@@ -139,8 +139,11 @@ ReadRolePermissions(scada::AttributeService& attribute_service,
   const scada::DataValue value = co_await scada::Read(
       attribute_service, scada::ServiceContext{},
       scada::ReadValueId{node_id, scada::AttributeId::RolePermissions});
-  if (!scada::IsGood(value.status_code))
+  if (scada::IsBad(value.status_code))
     co_return scada::Status{value.status_code};
+  // An uncertain answer is no error that a StatusOr can hold.
+  if (!scada::IsGood(value.status_code))
+    co_return scada::Status{scada::StatusCode::Bad};
   auto entries = scada::DecodeRolePermissions(value.value);
   if (!entries)
     co_return scada::Status{scada::StatusCode::Bad};
