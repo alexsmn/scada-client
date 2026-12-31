@@ -137,7 +137,12 @@ scada::CoStatus FailoverSessionService::ConnectStatus(
 
   StartGeneration();
   params_ = std::move(params);
-  addresses_ = std::move(addresses);
+  // One listed twice would be probed and dialled at the same time.
+  addresses_.clear();
+  for (std::string& address : addresses) {
+    if (std::ranges::find(addresses_, address) == addresses_.end())
+      addresses_.push_back(std::move(address));
+  }
   current_.reset();
   last_attempted_.reset();
   co_return co_await ConnectToSelected(std::nullopt);
@@ -206,6 +211,7 @@ struct FailoverSessionService::ProbeRound {
       : executor{executor},
         next_end{executor},
         ended(server_count),
+        silent(server_count),
         levels(server_count, scada::StatusCode::Bad_Timeout) {}
 
   // The probe of the server `index` has ended, and its session with it.
@@ -225,6 +231,8 @@ struct FailoverSessionService::ProbeRound {
   scada::base::AsyncCompletion next_end;
   // By server.
   std::vector<bool> ended;
+  // Of those, the ones whose probe, of an earlier round, is still under way.
+  std::vector<bool> silent;
   std::vector<scada::StatusOr<scada::UInt8>> levels;
   std::size_t pending = 0;
   // When the first probe ended, and when the first level came.
@@ -240,8 +248,9 @@ struct FailoverSessionService::RunningProbes {
     scada::StatusOr<scada::UInt8> level{scada::StatusCode::Bad_Timeout};
   };
 
-  // Reads the level of the server at `address`.
-  static Awaitable<scada::StatusOr<scada::UInt8>> Run(
+  // Reads the level of the server at `address`. Nothing if an earlier probe is
+  // still under way there after `earlier_timeout`.
+  static Awaitable<std::optional<scada::StatusOr<scada::UInt8>>> Run(
       std::shared_ptr<RunningProbes> running,
       ServiceLevelProbe probe,
       scada::SessionConnectParams params,
@@ -259,12 +268,13 @@ struct FailoverSessionService::RunningProbes {
                    std::chrono::steady_clock::duration::zero()));
       // No second probe beside a silent one: it may be signed in, or yet to be.
       if (!ended)
-        co_return scada::StatusCode::Bad_Timeout;
+        co_return std::nullopt;
       if (earlier->generation == generation)
         co_return earlier->level;
       // Nobody waits for the answer of a sign-in given up.
       if (running->generation != generation)
-        co_return scada::StatusCode::Bad_Disconnected;
+        co_return scada::StatusOr<scada::UInt8>{
+            scada::StatusCode::Bad_Disconnected};
     }
 
     const AnyExecutor executor = co_await boost::asio::this_coro::executor;
@@ -313,9 +323,13 @@ FailoverSessionService::StartProbes(scada::SessionConnectParams set_params,
                  earlier_probe_timeout_]() mutable -> Awaitable<void> {
               std::exception_ptr error;
               try {
-                round->levels[i] = co_await RunningProbes::Run(
+                auto level = co_await RunningProbes::Run(
                     std::move(running), std::move(probe), std::move(params),
                     std::move(address), generation, earlier_timeout);
+                if (level)
+                  round->levels[i] = std::move(*level);
+                else
+                  round->silent[i] = true;
               } catch (...) {
                 error = std::current_exception();
               }
@@ -341,7 +355,9 @@ Awaitable<std::size_t> FailoverSessionService::NextServer(
     for (std::size_t i : untried) {
       if (!round->ended[i])
         continue;
-      if (!first)
+      // A silent server may refuse this session, or keep it waiting for long,
+      // so any other whose probe has ended goes first.
+      if (!first || (round->silent[*first] && !round->silent[i]))
         first = i;
       // Strictly greater: a tie goes to the address listed first.
       const scada::StatusOr<scada::UInt8>& level = round->levels[i];
@@ -399,8 +415,10 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
       index = co_await NextServer(round, untried, by_level, probe_timeout_);
       if (generation != generation_)
         co_return scada::StatusCode::Bad_Disconnected;
-      if (first_try)
-        answered_in_time = round->ended;
+      if (first_try) {
+        for (std::size_t i = 0; i < addresses.size(); ++i)
+          answered_in_time[i] = round->ended[i] && !round->silent[i];
+      }
       const scada::StatusOr<scada::UInt8>& level = round->levels[index];
       if (level.ok()) {
         by_level = false;

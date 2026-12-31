@@ -20,9 +20,11 @@
 namespace {
 
 using ::testing::_;
+using ::testing::Contains;
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 using ::testing::NiceMock;
+using ::testing::Not;
 using ::testing::Return;
 
 scada::CoStatus MakeStatus(scada::Status status) {
@@ -571,6 +573,46 @@ TEST_F(FailoverSessionServiceTest, ReconnectDoesNotWaitLongForAnEarlierProbe) {
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
   never.Complete();
   executor_.Poll();
+}
+
+// Dialling the silent one could take the system's connect timeout.
+TEST_F(FailoverSessionServiceTest, AServerThatRefusedGoesBeforeASilentOne) {
+  reachable_ = {"c"};
+  levels_ = {{"c", 200}};
+  scada::base::AsyncCompletion never{executor_};
+  FailoverSessionService service{
+      inner_,
+      [this, never, answer = MakeProbe()](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        auto level = answer(params);
+        if (Endpoint(params) == "a")
+          co_await never.Wait();
+        co_return co_await std::move(level);
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1},
+      /*earlier_probe_timeout=*/std::chrono::milliseconds{1}};
+  ASSERT_TRUE(Connect(service, "a, b, c"));
+  ASSERT_THAT(ConnectedEndpoints(), ElementsAre("c"));
+
+  connected_now_ = false;
+  reachable_ = {"b"};
+  WaitAwaitable(executor_, service.Reconnect());
+
+  EXPECT_THAT(ConnectedEndpoints().back(), "b");
+  EXPECT_THAT(ConnectedEndpoints(), Not(Contains("a")));
+  never.Complete();
+  executor_.Poll();
+}
+
+TEST_F(FailoverSessionServiceTest, AnAddressListedTwiceIsAskedOnce) {
+  reachable_ = {"a"};
+  levels_ = {{"a", 200}};
+  FailoverSessionService service{inner_, MakeProbe()};
+
+  EXPECT_TRUE(Connect(service, "a, a"));
+
+  EXPECT_THAT(ProbedEndpoints(), ElementsAre("a"));
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a"));
 }
 
 TEST_F(FailoverSessionServiceTest, ReconnectWithAllDownTriesTheOthersInOrder) {
