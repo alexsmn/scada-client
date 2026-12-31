@@ -422,8 +422,9 @@ class GitInteraction(unittest.TestCase):
             self._commit("client/screenshots_other.cpp", "x"), self.first)
 
     def test_the_published_client_is_hashed_whole(self):
-        # Its top level is the client itself, so none of RENDER_PATHS exists.
+        # Its top level is the client itself, which has a core/ of its own.
         self._git("rm", "-rq", "client")
+        self._commit("core/core_module.cpp", "x")
         first = self._commit("app/f.cpp", "one")
         second = self._commit("app/f.cpp", "two")
         self.assertNotEqual(first, second)

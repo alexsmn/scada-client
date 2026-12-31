@@ -89,7 +89,9 @@ from collections.abc import Iterable
 from pathlib import Path
 
 # Tracked paths whose content can change what a capture renders: what
-# `render_tree` hashes, and what decides the `dirty` flag. This repository is a shared checkout in which
+# `render_tree` hashes, and what decides the `dirty` flag. The published client
+# is a repository of its own with no `client` at its top level, and there the
+# whole of it stands in for them. This repository is a shared checkout in which
 # several sessions hold unrelated edits at once, so "the worktree is dirty" is
 # always true and says nothing. Dirt *under these paths* is what makes a render
 # unreproducible.
@@ -136,16 +138,6 @@ def git(repo_root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def render_paths(repo_root: Path) -> list[str]:
-    """RENDER_PATHS as this repository holds them.
-
-    The published client is a repository of its own, with none of them at its
-    top level: there the whole of it is the source, and the libraries beside it
-    are outside what its history can name.
-    """
-    return [p for p in RENDER_PATHS if (repo_root / p).exists()] or ["."]
-
-
 def gallery_path(repo_root: Path, images_dir: Path | None) -> str | None:
     """`images_dir` relative to the repository, or None when it is outside."""
     if images_dir is None:
@@ -164,8 +156,9 @@ def render_tree(repo_root: Path, images_dir: Path | None = None,
     render produces must not change the name of what it was rendered from.
     """
     gallery = gallery_path(repo_root, images_dir)
-    listing = git(repo_root, "ls-tree", "-r", "-z", commit, "--",
-                  *render_paths(repo_root))
+    listing = git(repo_root, "ls-tree", "-r", "-z", commit, "--", *RENDER_PATHS)
+    if "\tclient/" not in listing:
+        listing = git(repo_root, "ls-tree", "-r", "-z", commit)
     entries = [
         entry for entry in listing.split("\0")
         if entry and not (
@@ -189,7 +182,9 @@ def render_paths_dirty(repo_root: Path, images_dir: Path | None = None) -> bool:
     What a render consumes is the source; what it produces is the gallery. Only
     the first can make a capture unreproducible.
     """
-    pathspec = render_paths(repo_root)
+    pathspec = ["."]
+    if (repo_root / "client").exists():
+        pathspec = [p for p in RENDER_PATHS if (repo_root / p).exists()]
     gallery = gallery_path(repo_root, images_dir)
     if gallery:
         pathspec.append(f":(exclude){gallery}")
