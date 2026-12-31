@@ -10,6 +10,8 @@ client_module_link_libraries(client_vidicon_display_native PRIVATE
   # Whether the account may acknowledge an alarm.
   client_events
   client_filesystem
+  # What the control window asks of an object.
+  client_component_write
   # DisplaySelectionRegistry: where the view publishes the selected element
   # for the status strip (ADR 0012 phase 5).
   client_services

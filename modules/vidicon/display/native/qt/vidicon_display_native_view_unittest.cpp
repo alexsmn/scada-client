@@ -349,6 +349,13 @@ TEST_F(VidiconDisplayNativeViewTest, AClickDoesTheFirstThereIsAnythingToDoFor) {
   Drain(env_.executor_);
   EXPECT_EQ(opened_.size(), 2u);
   EXPECT_EQ(errors_, 1);
+  // With nothing waiting, it is the window that is refused aloud.
+  ON_CALL(*bound_, IsAlerting()).WillByDefault(Return(false));
+  EXPECT_CALL(env_.controller_delegate_, ResolveViewCommand(_))
+      .WillRepeatedly(Return(nullptr));
+  view_.RunFirstAction({Acknowledge("{AE:Breaker.1}"), Control("{Breaker.1}")});
+  Drain(env_.executor_);
+  EXPECT_EQ(errors_, 2);
 }
 
 TEST_F(VidiconDisplayNativeViewTest, AcknowledgingNeedsTheRight) {

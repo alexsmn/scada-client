@@ -14,6 +14,7 @@
 #include "display_view/qt/display_widget.h"
 #include "events/acknowledge_permission.h"
 #include "filesystem/file_util.h"
+#include "modules/write/write_availability.h"
 #include "node_service/node_util.h"
 #include "profile/window_definition.h"
 #include "resources/common_resources.h"
@@ -271,8 +272,22 @@ void VidiconDisplayNativeView::RunFirstAction(
       std::ranges::find_if(actions, [this](const DisplayAction& action) {
         return !action.disabled && IsActionAvailable(action);
       });
-  // With none available, the first says why.
-  RunAction(available == actions.end() ? actions.front() : *available);
+  if (available != actions.end()) {
+    RunAction(*available);
+    return;
+  }
+  // With none available, the first with a reason says it. An acknowledgement
+  // has none while nothing is waiting.
+  const auto refused =
+      std::ranges::find_if(actions, [this](const DisplayAction& action) {
+        if (action.kind != DisplayActionKind::kAcknowledge)
+          return true;
+        const std::shared_ptr<TimedData> data =
+            AlarmData(timed_data_service_, action.target);
+        return data && HasAlarm(*data);
+      });
+  if (refused != actions.end())
+    RunAction(*refused);
 }
 
 void VidiconDisplayNativeView::RunAction(const DisplayAction& action) {
@@ -371,14 +386,11 @@ Awaitable<void> VidiconDisplayNativeView::OpenWindowOf(
     unsigned command_id,
     int request) {
   const CancelationRef alive = cancelation_.ref();
-  // Whether an object has an output to command is one of its properties, and
-  // those are its children.
-  const bool with_children = command_id == ID_WRITE;
-  if (node &&
-      (!node.fetched() || (with_children && !node.children_fetched()))) {
-    node = co_await node.Fetch(with_children ? NodeFetchStatus::NodeAndChildren
-                                             : NodeFetchStatus::NodeOnly);
-  }
+  // Whether an object has an output to command is one of its properties.
+  if (command_id == ID_WRITE)
+    co_await FetchWriteBlock(node);
+  else if (node && !node.fetched())
+    node = co_await node.Fetch(NodeFetchStatus::NodeOnly);
   if (node)
     co_await FetchTypeHierarchy(node);
   // By now the window may be closed or left, another object picked in it, or

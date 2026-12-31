@@ -1,9 +1,12 @@
 #include "modules/write/write_availability.h"
 
 #include "model/data_items_node_ids.h"
+#include "node_service/node_awaitable.h"
 #include "node_service/node_ref.h"
 #include "node_service/node_util.h"
 #include "scada/node_class.h"
+
+#include <tuple>
 
 WriteBlock GetWriteBlock(const NodeRef& node) {
   // TODO: Use `scada::AttributeId::UserWriteMask` when available. Until then
@@ -17,6 +20,20 @@ WriteBlock GetWriteBlock(const NodeRef& node) {
   }
 
   return WriteBlock::kNone;
+}
+
+Awaitable<void> FetchWriteBlock(NodeRef node) {
+  if (!node)
+    co_return;
+  co_await node.Fetch(NodeFetchStatus::NodeAndChildren);
+  // A property is found by its declaration, which may be a supertype's.
+  std::ignore = co_await FetchTypeChainStatus(node.type_definition());
+  for (const scada::NodeId& id :
+       {scada::data_items::id::DataItemType_Output,
+        scada::data_items::id::DataItemType_OutputTwoStaged}) {
+    if (NodeRef property = node[id])
+      co_await property.Fetch(NodeFetchStatus::NodeOnly);
+  }
 }
 
 bool IsTwoStagedControl(const NodeRef& node, bool scada_server) {

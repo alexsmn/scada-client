@@ -10,7 +10,9 @@
 #include "model/namespaces.h"
 #include "node_service/node_ref.h"
 #include "node_service/test/create_test_node_service.h"
+#include "node_service/test/fake_node_service.h"
 
+#include <boost/asio/io_context.hpp>
 #include <gtest/gtest.h>
 
 namespace {
@@ -149,6 +151,42 @@ TEST_F(WriteAvailabilityTest, ControlFlowTextNamesStagesAndConfirmation) {
             std::string_view::npos);
   EXPECT_NE(one_unconfirmed.find("without confirmation"),
             std::string_view::npos);
+}
+
+// A display names an object nothing else has loaded.
+TEST(FetchWriteBlockTest, LoadsTheOutputAndTheTypesThatDeclareIt) {
+  constexpr scada::NodeId kItem{700, 12};
+  constexpr scada::NodeId kItemType{800, 12};
+  constexpr scada::NodeId kBaseType{801, 12};
+  FakeNodeService nodes;
+  nodes.Add(scada::NodeState{.node_id = kBaseType,
+                             .node_class = scada::NodeClass::VariableType});
+  nodes.Add(scada::NodeState{.node_id = kItemType,
+                             .node_class = scada::NodeClass::VariableType,
+                             .supertype_id = kBaseType});
+  const NodeRef item = nodes.Add(scada::NodeState{
+      .node_id = kItem,
+      .node_class = scada::NodeClass::Variable,
+      .type_definition_id = kItemType,
+      .properties = {{scada::data_items::id::DataItemType_Output, u"TC.1"}}});
+
+  // Known by reference alone, as a type is that no view has asked for.
+  nodes.SetFetchStatus(kItemType, NodeFetchStatus::NodeOnly);
+  nodes.SetFetchStatus(kBaseType, NodeFetchStatus::NodeOnly);
+
+  boost::asio::io_context io;
+  RunAwaitable(io,
+               [item]() -> Awaitable<void> { co_await FetchWriteBlock(item); });
+
+  for (const scada::NodeId& id : {kItem, kItemType, kBaseType}) {
+    EXPECT_EQ(nodes.fetch_requests(id),
+              std::vector{NodeFetchStatus::NodeAndChildren})
+        << id.ToString();
+  }
+  const NodeRef output = item[scada::data_items::id::DataItemType_Output];
+  ASSERT_TRUE(output);
+  EXPECT_EQ(nodes.fetch_requests(output.node_id()),
+            std::vector{NodeFetchStatus::NodeOnly});
 }
 
 }  // namespace

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <string_view>
+#include "base/awaitable.h"
+#include "node_service/node_ref.h"
 
-class NodeRef;
+#include <string_view>
 
 // Why a node does not accept the selection-scoped control/write command
 // (ID_WRITE). This is the node-shaped half of the command's gates — the other
@@ -20,6 +21,12 @@ enum class WriteBlock {
 
 // Classifies `node`. A null node reports kNotCommandable.
 WriteBlock GetWriteBlock(const NodeRef& node);
+
+// Loads what GetWriteBlock and IsTwoStagedControl read of `node`: its
+// properties, the types that declare them, and the values. Until then a data
+// item with an output reads as one without. For a caller that has the node's id
+// alone, such as a display.
+Awaitable<void> FetchWriteBlock(NodeRef node);
 
 // A short operator-facing explanation of `block`, as an untranslated English
 // key for Translate(). Empty for kNone.
