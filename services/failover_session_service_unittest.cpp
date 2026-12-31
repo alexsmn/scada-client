@@ -341,6 +341,39 @@ TEST_F(FailoverSessionServiceTest,
   EXPECT_THAT(ConnectedEndpoints(), ElementsAre("b", "a"));
 }
 
+// The other way round: the first server is not there at all, and the one with
+// the reason is slow to answer its probe.
+TEST_F(FailoverSessionServiceTest, ReportsTheReasonOfASlowServer) {
+  ON_CALL(*inner_, ConnectStatus(_))
+      .WillByDefault([this](scada::SessionConnectParams params) {
+        connected_.push_back(params);
+        return MakeStatus(Endpoint(params) == "b"
+                              ? scada::StatusCode::Bad_UserIsAlreadyLoggedOn
+                              : scada::StatusCode::Bad);
+      });
+  scada::base::AsyncCompletion answered{executor_};
+  FailoverSessionService service{
+      inner_,
+      [answered](scada::SessionConnectParams params)
+          -> scada::CoStatusOr<scada::UInt8> {
+        if (Endpoint(params) == "a")
+          co_return scada::StatusCode::Bad;
+        co_await answered.Wait();
+        co_return scada::UInt8{200};
+      },
+      /*probe_timeout=*/std::chrono::milliseconds{1}};
+
+  auto result = StartAwaitable(
+      executor_,
+      service.ConnectStatus(scada::SessionConnectParams{.host = "a,b"}));
+  PollUntilDialled();
+  answered.Complete();
+
+  EXPECT_EQ(WaitResult(executor_, std::move(result)).code(),
+            scada::StatusCode::Bad_UserIsAlreadyLoggedOn);
+  EXPECT_THAT(ConnectedEndpoints(), ElementsAre("a", "b"));
+}
+
 // Without the guard the sign-in waited for a probe that had already gone.
 TEST_F(FailoverSessionServiceTest, AProbeThatThrowsIsAFailedOne) {
   reachable_ = {"a"};

@@ -51,6 +51,19 @@ scada::SessionConnectParams CandidateParams(
   return params;
 }
 
+// Whether `failure` is a reason the server gave for refusing the session, and
+// not a connection that could not be made, was lost or went unanswered.
+bool IsServerReason(const scada::Status& failure) {
+  switch (failure.code()) {
+    case scada::StatusCode::Bad:
+    case scada::StatusCode::Bad_Disconnected:
+    case scada::StatusCode::Bad_Timeout:
+      return false;
+    default:
+      return true;
+  }
+}
+
 }  // namespace
 
 void SetServerAddress(scada::SessionConnectParams& params,
@@ -287,13 +300,11 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
       co_return scada::StatusCode::Bad_Disconnected;
   }
 
-  // The one reported when nothing could be connected: the last, as with a
-  // single address, but a server that answered says more than one that kept
-  // silent.
+  // The one reported when nothing could be connected: the last reason a server
+  // gave, and without any the last failure to reach one.
   scada::Status failure{scada::StatusCode::Bad};
-  std::vector<bool> answered_in_time;
   bool by_level = true;
-  for (bool first_try = true; !untried.empty(); first_try = false) {
+  while (!untried.empty()) {
     std::size_t index = untried.front();
     if (round) {
       // A server keeps one session per user, so a probe still under way there
@@ -301,8 +312,6 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
       index = co_await NextServer(round, untried, by_level, probe_timeout_);
       if (generation != generation_)
         co_return scada::StatusCode::Bad_Disconnected;
-      if (first_try)
-        answered_in_time = round->ended;
       const scada::StatusOr<scada::UInt8>& level = round->levels[index];
       if (level.ok()) {
         by_level = false;
@@ -333,7 +342,7 @@ scada::CoStatus FailoverSessionService::ConnectToSelected(
     LOG_INFO(logger_) << "Cannot connect to redundant server"
                       << LOG_TAG("Endpoint", addresses[index])
                       << LOG_TAG("Status", ToString(status));
-    if (first_try || !round || answered_in_time[index])
+    if (IsServerReason(status) || !IsServerReason(failure))
       failure = status;
   }
   co_return failure;
