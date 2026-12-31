@@ -1960,7 +1960,7 @@
       "published": true,
       "parity_key": "ts-formats",
       "referenced_from": [
-        "client/workbench.md"
+        "dev/formats.md"
       ],
       "notes": "TS-format admin table (Params/TsFormats window) under --theme: the themed generic aui::Grid over the TsFormats folder — Name / OpenLabel / CloseLabel (LocalizedText state captions) / OpenColor / CloseColor. Sibling of admin-simulation.png (backlog 5.1). Needs the TsFormats folder + completed TsFormatType declarations in scada_test_address_space.h, four fixture formats (SCADA.9401-9404), and the fixture LocalizedText-label handling. Published 2026-11-22 (1103) after two fixes: the fixture folder is typed with its own folder type and <placeholder>, without which the table had only its name columns; and the property service fetches each declaration's data type before choosing a definition, without which the «Тип» enumeration column was dropped (ScreenshotGenerator.AdminTablesOfferEveryPropertyColumn). Colours are palette indices, not RGB.",
       "captured": {
