@@ -135,8 +135,8 @@ tree's floor without anyone saying so.
 `CXX_STANDARD <n>`, and since 2026-11-21 no product does: `display` and
 `graph_qt` were the last at 20. A `target_compile_features(... cxx_std_NN)`
 below 23 is a floor for consumers, not the standard the target compiles at;
-`express`, `modbus` and `sql`'s core library keep `cxx_std_17` floors on
-purpose. The standalone `designer/tools/` projects set 23 themselves.
+`modbus` and `sql`'s core library keep `cxx_std_17` floors on purpose.
+`express`'s is 23, since its headers use `std::expected`. The standalone `designer/tools/` projects set 23 themselves.
 
 What CMake 3.27 turns `CXX_STANDARD 23` into, read from its compiler modules
 (verified 2026-11-21):
