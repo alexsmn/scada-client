@@ -19,6 +19,7 @@
 #include <chrono>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -225,6 +226,29 @@ TEST(DisplayWidgetFaceplateTest, EveryShapeOfAnAddressIsRepointed) {
   // To the object it already shows, both stay on it.
   EXPECT_GT(widget.SetFaceplateParameter("Device", "PS12.Pump4"), 0);
   EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump4.State"});
+}
+
+// What a client does with a runtime older than ABI 8. Its calls are in every
+// runtime since ABI 5, so this one runs whichever is loaded.
+TEST(DisplayWidgetFaceplateTest, AnOlderRuntimeIsAskedShapeByShape) {
+#ifdef SCADA_DISPLAY_TEST_TWO_PUMPS
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_TWO_PUMPS};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  if (!DisplayRuntime::Get() || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    GTEST_SKIP() << "no display runtime or faceplate fixture in this build";
+  }
+  AppEnvironment app_env;
+  DisplayError error;
+  const std::unique_ptr<DisplayRuntimeDocument> document =
+      DisplayRuntimeDocument::Open(faceplate, DisplayDocumentKind::kAuto,
+                                   &error);
+  ASSERT_NE(document, nullptr) << error.message;
+  EXPECT_EQ(SetParameterShapeByShape(*document, "Device", "PS12.Pump3"), 2);
+  EXPECT_EQ(document->DataSources(),
+            std::vector<std::string>{"PS12.Pump3.State"});
 }
 
 // What a parameter set with `faceplate` open leaves the data sources as, or

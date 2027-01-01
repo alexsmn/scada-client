@@ -564,8 +564,9 @@ typedef struct ScadaDisplayApi {
   // Finds what the schematic offers at a page point on `trigger` (a
   // ScadaDisplayTrigger): the items of a shape's menu, in order, or what a
   // click on it does. A click may name two actions, of its press and of its
-  // release: do the first there is anything to do for. Returns how many there are, 0 included, for
-  // `get_action` to read, or a negative value on failure with `error` filled.
+  // release: do the first there is anything to do for. Returns how many there
+  // are, 0 included, for `get_action` to read, or a negative value on failure
+  // with `error` filled.
   int32_t(SCADA_DISPLAY_CALL* find_actions)(ScadaDisplayDocument document,
                                             double page_x,
                                             double page_y,
@@ -584,9 +585,11 @@ typedef struct ScadaDisplayApi {
 
   // Does what `set_shape_property` does for every shape, at any depth, that has
   // the custom property `label`: a parameter of the whole drawing, as a
-  // faceplate's `Device` is. A tag whose address no template builds keeps it.
-  // Returns how many tag addresses the drawing's templates build, or a negative
-  // value on failure with `error` filled.
+  // faceplate's `Device` is. A text field that reads the property is rewritten.
+  // A tag keeps its address when no template builds it, or when it was written
+  // over by hand. Returns how many tag addresses the drawing's templates build,
+  // whichever property they read, or a negative value on failure with `error`
+  // filled.
   //
   // 0 says that the drawing may show the object it showed before, so a host
   // does not show it under another's name: no shape has the property, no

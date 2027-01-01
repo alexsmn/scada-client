@@ -525,6 +525,32 @@ std::optional<int> DisplayRuntimeDocument::SetParameter(
                                                   &invalidated, &abi_error));
 }
 
+int SetParameterShapeByShape(DisplayRuntimeDocument& document,
+                             std::string_view label,
+                             std::string_view value) {
+  // Of several shapes bound to one address the runtime names only the first,
+  // and the next once the first has left that address. So it is asked until it
+  // names no new one.
+  std::vector<int32_t> tried;
+  int set = 0;
+  for (bool found = true; found;) {
+    found = false;
+    // A copy: a shape that is set lists the document's sources anew.
+    const std::vector<std::string> sources = document.DataSources();
+    for (const std::string& source : sources) {
+      const std::optional<DisplayShapeHit> hit =
+          document.FindDataSourceShape(source);
+      if (!hit || std::ranges::find(tried, hit->id) != tried.end())
+        continue;
+      found = true;
+      tried.push_back(hit->id);
+      if (document.SetShapeProperty(hit->id, label, value))
+        ++set;
+    }
+  }
+  return set;
+}
+
 std::vector<DisplayAction> DisplayRuntimeDocument::ActionsAt(
     double page_x,
     double page_y,

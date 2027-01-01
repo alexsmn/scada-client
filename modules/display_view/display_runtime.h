@@ -330,3 +330,13 @@ class DisplayRuntimeDocument {
   std::string title_;
   DisplayRect page_bounds_;
 };
+
+// Sets custom property `label` to `value` on the shapes of `document` that are
+// bound to its data sources, with ABI 5's calls: what
+// DisplayRuntimeDocument::SetParameter does, for a runtime older than ABI 8.
+// Returns how many shapes took it. Two kinds are not reached, as no call names
+// them: a shape inside a group, and one sharing its address with an earlier
+// shape that keeps it (backlog 1327).
+int SetParameterShapeByShape(DisplayRuntimeDocument& document,
+                             std::string_view label,
+                             std::string_view value);

@@ -63,36 +63,6 @@ int SizeHintDimension(double value, int fallback) {
   return static_cast<int>(std::clamp(std::ceil(value), 1.0, 8192.0));
 }
 
-// Sets a faceplate's parameter with a runtime older than display ABI 8, which
-// has no call for the whole drawing. Returns how many shapes took it.
-//
-// That runtime enumerates no shapes; the ones a faceplate's templates drive are
-// the ones bound to its data sources, so those are the candidates. Of several
-// bound to one address it names only the first, and the next once the first has
-// left that address. So it is asked until it names no new one.
-int SetShapeByShape(DisplayRuntimeDocument& document,
-                    std::string_view label,
-                    std::string_view value) {
-  std::vector<int32_t> tried;
-  int set = 0;
-  for (bool found = true; found;) {
-    found = false;
-    // A copy: a shape that is set lists the document's sources anew.
-    const std::vector<std::string> sources = document.DataSources();
-    for (const std::string& source : sources) {
-      const std::optional<DisplayShapeHit> hit =
-          document.FindDataSourceShape(source);
-      if (!hit || std::ranges::find(tried, hit->id) != tried.end())
-        continue;
-      found = true;
-      tried.push_back(hit->id);
-      if (document.SetShapeProperty(hit->id, label, value))
-        ++set;
-    }
-  }
-  return set;
-}
-
 }  // namespace
 
 QRectF DisplayPageRectToWidget(const DisplayRect& page_rect,
@@ -210,7 +180,7 @@ int DisplayWidget::SetFaceplateParameter(std::string_view label,
     return 0;
   const std::optional<int> followed = document_->SetParameter(label, value);
   const int set =
-      followed ? *followed : SetShapeByShape(*document_, label, value);
+      followed ? *followed : SetParameterShapeByShape(*document_, label, value);
   if (set > 0) {
     readings_.clear();
     SetSelection(std::nullopt);
