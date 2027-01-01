@@ -15,6 +15,7 @@
 #include "configuration/objects/object_tree_view.h"
 #include "controller/command_handler.h"
 #include "controller/window_info.h"
+#include "display_view/display_live_data.h"
 #include "display_view/qt/display_widget.h"
 #include "events/node_event_provider.h"
 #include "export/csv/csv_export_util.h"
@@ -783,6 +784,10 @@ std::vector<DisplayDataSourceReading> FindGoodReadings(
     const DisplayWidget& widget) {
   std::vector<DisplayDataSourceReading> readings;
   for (const std::string& data_source : widget.DataSources()) {
+    // An alarm tag reads a good 0 before any value has come, and the check
+    // would end without the value it waits for.
+    if (DisplayAlarmTagObject(data_source))
+      continue;
     std::optional<DisplayDataSourceReading> reading =
         widget.LastReading(data_source);
     if (reading && reading->value && reading->quality == 0)
@@ -801,7 +806,8 @@ std::vector<DisplayDataSourceReading> FindGoodReadings(
 //   opened-path=<path>     the document the schematic widget shows
 //   data-source=<source>   one per binding the schematic names
 //   last-reading=<source>\t<text>\t<quality>   its last reading, any quality
-//   reading=<source>\t<text>\t<quality>\t<value>   one per good reading
+//   reading=<source>\t<text>\t<quality>\t<value>   one per good reading,
+//                                              alarm tags left out
 void WriteDisplayMenuReport(
     const std::filesystem::path& path,
     bool ok,
