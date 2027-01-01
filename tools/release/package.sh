@@ -327,15 +327,15 @@ package_windows() {
   command -v dumpbin > /dev/null || die "no dumpbin on PATH; run from a developer command prompt"
   local triplet_bin
   triplet_bin="$(triplet_dir)/bin"
-  local queue=("$stage/client.exe") f dll
+  local queue=("$stage/client.exe") crt_dlls=() f dll deps
   while IFS= read -r -d '' f; do queue+=("$f"); done \
     < <(find "$stage/plugins" -iname '*.dll' -print0)
   declare -A seen=()
   while [ ${#queue[@]} -gt 0 ]; do
     f=${queue[0]}
     queue=("${queue[@]:1}")
-    for dll in $(dumpbin //nologo //dependents "$f" |
-        grep -io '^ *[a-z0-9_.+-]*\.dll' | tr -d ' '); do
+    deps=$(dumpbin //nologo //dependents "$f") || die "dumpbin cannot read $f"
+    for dll in $(grep -io '^ *[a-z0-9_.+-]*\.dll' <<< "$deps" | tr -d ' '); do
       local key=${dll,,}
       [ -n "${seen[$key]:-}" ] && continue
       seen[$key]=1
@@ -350,7 +350,11 @@ package_windows() {
         continue
       fi
       case "$key" in
-        api-ms-win-*|ext-ms-*|msvcp140*|vcruntime140*|concrt140*) continue ;;
+        api-ms-win-*|ext-ms-*) continue ;;
+        msvcp140*|vcruntime140*|concrt140*) crt_dlls+=("$dll"); continue ;;
+        # In System32 only where somebody installed a redistributable.
+        msvcp[0-9]*|msvcr[0-9]*|mfc[0-9]*|vcomp*|ucrtbased.dll)
+          die "$(basename "$f") needs $dll, which is not part of Windows" ;;
       esac
       [ -f "/c/Windows/System32/$dll" ] ||
         die "$(basename "$f") needs $dll, which neither the build, vcpkg nor Windows has"
@@ -366,6 +370,10 @@ package_windows() {
   crt=${crts[0]}
   [ -d "$crt" ] || die "no MSVC CRT redist under $VCToolsRedistDir"
   cp "$crt"/*.dll "$stage/"
+  # A debug runtime, say, is not among them.
+  for dll in "${crt_dlls[@]}"; do
+    [ -n "$(find "$stage" -maxdepth 1 -iname "$dll")" ] || die "no $dll in $crt"
+  done
 
   refuse_display_runtime "$stage"
   stage_documents "$stage"
