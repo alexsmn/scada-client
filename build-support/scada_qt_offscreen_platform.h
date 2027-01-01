@@ -25,11 +25,14 @@
 // Nothing here may need a Qt header: the mains that include it are listed as
 // plain source files by binaries that link no library of ours at all.
 
-#if !defined(_WIN32)
-#include <unistd.h>
-
 #include <cstdlib>
 #include <cstring>
+#include <string>
+
+#if defined(_WIN32)
+#include <io.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace scada::qt_test {
@@ -48,9 +51,10 @@ namespace scada::qt_test {
 // memory instead. `setenv` with overwrite=0 leaves an explicit
 // QT_QPA_PLATFORM alone, so `QT_QPA_PLATFORM=cocoa` still runs a test on the
 // native platform on purpose, in a tree configured with
-// -DSCADA_QT_TESTS_WITH_COCOA=ON: the tests leave that plugin out otherwise. Windows and Linux keep whatever they had:
-// Windows is the platform the products are styled for, and a Linux CI run
-// gets a real (virtual) display from xvfb.
+// -DSCADA_QT_TESTS_WITH_COCOA=ON: the tests leave that plugin out otherwise.
+// Windows and Linux keep whatever they had: Windows is the platform the
+// products are styled for, and a Linux CI run gets a real (virtual) display
+// from xvfb.
 //
 // The plugin has to be linked in for a static Qt to find it:
 // `scada_qt_import_offscreen_platform_into_tests()` in the root CMakeLists
@@ -90,11 +94,25 @@ namespace scada::qt_test {
 // falls back to the plugin's built-in 800x600 screen, still headless, rather
 // than to that abort.
 //
-// Windows is left out of both halves. It keeps its native platform by design,
-// and doing the screen half there would mean `_putenv_s`/`_access` in a
-// header no one can compile from the machines this is developed on.
+// Windows has the second half only: it keeps its native platform by design. Qt
+// splits the variable at every colon (init_platform() in qguiapplication.cpp,
+// read in Qt 6 on 2027-01-01), which would cut `D:/...` short, so the path is
+// named without its drive. It then means the current drive, and a test run
+// from another one finds no file and keeps the small screen.
 inline void DefaultToOffscreenPlatform() {
-#if !defined(_WIN32) && defined(SCADA_QT_OFFSCREEN_PLATFORM_CONFIG)
+#if defined(SCADA_QT_OFFSCREEN_PLATFORM_CONFIG)
+#if defined(_WIN32)
+  const char* const config = SCADA_QT_OFFSCREEN_PLATFORM_CONFIG;
+  const char* const path =
+      config[0] != '\0' && config[1] == ':' ? config + 2 : config;
+  const char* const chosen = std::getenv("QT_QPA_PLATFORM");
+  // 4 asks for read access.
+  if (chosen != nullptr && std::strcmp(chosen, "offscreen") == 0 &&
+      _access(path, 4) == 0) {
+    _putenv_s("QT_QPA_PLATFORM",
+              (std::string("offscreen:configfile=") + path).c_str());
+  }
+#else
   const bool have_screen =
       access(SCADA_QT_OFFSCREEN_PLATFORM_CONFIG, R_OK) == 0;
   const char* const with_screen =
@@ -112,6 +130,7 @@ inline void DefaultToOffscreenPlatform() {
       std::strcmp(chosen, "offscreen") == 0) {
     setenv("QT_QPA_PLATFORM", with_screen, /*overwrite=*/1);
   }
+#endif
 #endif
 }
 
