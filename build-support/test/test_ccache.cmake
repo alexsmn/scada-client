@@ -65,7 +65,7 @@ endfunction()
 
 set(NONE "launcher=[] c=[] nopch=[]")
 set(_root "${SCADA_TEST_SCRATCH_DIR}/monorepo")
-set(USED "${CCACHE};base_dir=${_root};hash_dir=false")
+set(USED "${CCACHE};base_dir=${_root};hash_dir=true;absolute_paths_in_stderr=true")
 expect("a new tree of the monorepo" monorepo
   "launcher=[${USED}] c=[${USED}] nopch=[ON]")
 expect("an export" export "${NONE}")

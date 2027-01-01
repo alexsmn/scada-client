@@ -189,6 +189,10 @@ endmacro()
 #   * `__FILE__` is relative too, so a source that finds its data by it carries
 #     `ccache:disable` in its first lines.
 #
+# `hash_dir` keeps a compile with debug info to its own tree: the object names
+# the directory it was compiled in, and a debugger looks for the sources there.
+# It is set here because a machine's ccache.conf may turn it off.
+#
 # C++ modules turn the launcher off for themselves
 # (core/scada_module.cmake).
 macro(scada_use_ccache)
@@ -202,7 +206,8 @@ macro(scada_use_ccache)
     find_program(SCADA_CCACHE_EXECUTABLE ccache)
     if(SCADA_CCACHE_EXECUTABLE)
       set(_scada_launcher "${SCADA_CCACHE_EXECUTABLE}"
-        "base_dir=${SCADA_PRODUCT_SEARCH_ROOT}" "hash_dir=false")
+        "base_dir=${SCADA_PRODUCT_SEARCH_ROOT}" "hash_dir=true"
+        "absolute_paths_in_stderr=true")
       set(CMAKE_C_COMPILER_LAUNCHER "${_scada_launcher}" CACHE STRING "")
       set(CMAKE_CXX_COMPILER_LAUNCHER "${_scada_launcher}" CACHE STRING "")
       set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "")

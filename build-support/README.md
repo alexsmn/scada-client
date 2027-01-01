@@ -237,6 +237,8 @@ In the monorepo on a Mac with [ccache](https://ccache.dev) installed, a build
 tree configured for the first time compiles through it
 (`scada_use_ccache()` in `ScadaLocal.cmake`). The products compile much of the
 same code, and every product and worktree takes what another has compiled.
+Only compiles with debug info are kept to the tree they were made in, since
+the object says where its sources are.
 `-DSCADA_CCACHE=OFF` turns it off; a launcher set in any other way is left
 alone; a tree that is already configured keeps what it has.
 
@@ -247,7 +249,7 @@ alone; a tree that is already configured keeps what it has.
 - **`__FILE__` is a relative path**, since the cache rewrites the paths under
   the checkout. A source that finds its data by it starts with
   `// ccache:disable`, which makes ccache
-  [step aside for that file](https://ccache.dev/manual/4.13.6.html#_configuration);
+  [step aside for that file](https://ccache.dev/manual/4.13.6.html);
   without it its test does not find the data.
 - C++ modules are never cached (`core/scada_module.cmake` says why).
 
