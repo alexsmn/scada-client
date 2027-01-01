@@ -96,7 +96,7 @@ namespace scada::qt_test {
 //
 // Windows has the second half only: it keeps its native platform by design. Qt
 // splits the variable at every colon (init_platform() in qguiapplication.cpp,
-// read in Qt 6 on 2027-01-01), which would cut `D:/...` short, so the path is
+// read in Qt 6 on 2026-12-31), which would cut `D:/...` short, so the path is
 // named without its drive. It then means the current drive, and a test run
 // from another one finds no file and keeps the small screen.
 inline void DefaultToOffscreenPlatform() {
