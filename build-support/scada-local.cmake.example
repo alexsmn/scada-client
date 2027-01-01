@@ -33,6 +33,9 @@
 
 # --- compiler launchers ------------------------------------------------------
 
+# Not needed in the monorepo on a Mac, where a new build tree compiles through
+# ccache by itself (README.md, "The compile cache"). Launchers set here win, and
+# set up nothing else that the cache needs.
 # set(CMAKE_C_COMPILER_LAUNCHER "/opt/homebrew/bin/ccache" CACHE STRING "")
 # set(CMAKE_CXX_COMPILER_LAUNCHER "/opt/homebrew/bin/ccache" CACHE STRING "")
 
