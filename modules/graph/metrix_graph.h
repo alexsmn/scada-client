@@ -10,6 +10,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <string>
 
 class TimedDataService;
 
@@ -19,6 +20,10 @@ struct MetrixGraphContext {
   // continuations mutate this plot and repaint it.
   AnyExecutor executor_;
 };
+
+// Returns a new id for a line or a pane of a graph, different from every other
+// one made here or on another computer.
+std::string NewGraphItemId();
 
 class MetrixGraph : private MetrixGraphContext, public Graph {
  public:
@@ -76,6 +81,11 @@ class MetrixGraph : private MetrixGraphContext, public Graph {
     void UpdateLegend();
     void ShowLegend(bool show);
 
+    // Names the pane in the profile for as long as it exists, while its number
+    // there changes with the panes above it. Never given to another pane, so
+    // that the web client can tell a closed pane from a renumbered one.
+    std::string id = NewGraphItemId();
+
    private:
     friend class MetrixGraph;
 
@@ -102,6 +112,10 @@ class MetrixGraph : private MetrixGraphContext, public Graph {
     void UpdateTimeRange();
 
     std::unique_ptr<MetrixDataSource> data_source_;
+
+    // Names the line in the profile, as MetrixPane::id does a pane: one tag can
+    // have several lines.
+    std::string id = NewGraphItemId();
 
     // Set on a comparison line (GraphView::SyncComparisonLines): the line whose
     // earlier period this one draws, dashed in its colour. Never saved as an

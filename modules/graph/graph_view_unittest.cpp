@@ -25,6 +25,9 @@
 #include "scada/co_result.h"
 
 #include <algorithm>
+#include <set>
+#include <string>
+#include <vector>
 
 #include <QApplication>
 #include <QColorDialog>
@@ -933,6 +936,54 @@ TEST_F(GraphViewTest, TenPanesKeepEveryLineOnReopen) {
       ++lines;
   }
   EXPECT_EQ(lines, kPaneCount);
+}
+
+// The web client knows a line or a pane again by its id, so it must be the same
+// in every save, whatever the pane's number is.
+TEST_F(GraphViewTest, LinesAndPanesKeepTheirIds) {
+  const std::string path = NodeIdToScadaString(kTestNodeId);
+  WindowDefinition loaded;
+  loaded.AddItem("GraphPane").SetInt("ix", 4).SetString("id", "pane-a");
+  // Saved by a client that gives no ids.
+  loaded.AddItem("GraphPane").SetInt("ix", 7);
+  loaded.AddItem("Item")
+      .SetInt("pane", 4)
+      .SetString("path", path)
+      .SetString("id", "line-a");
+  // An id that a line has already is no id.
+  loaded.AddItem("Item")
+      .SetInt("pane", 4)
+      .SetString("path", path)
+      .SetString("id", "line-a");
+  loaded.AddItem("Item").SetInt("pane", 7).SetString("path", path);
+
+  auto ids_of = [](const WindowDefinition& definition) {
+    std::vector<std::string> ids;
+    for (const auto& item : definition.items) {
+      if (item.name_is("GraphPane") || item.name_is("Item"))
+        ids.emplace_back(item.GetString("id"));
+    }
+    return ids;
+  };
+
+  GraphView view{env_.MakeControllerContext()};
+  std::unique_ptr<UiView> ui_view = view.Init(loaded);
+  WindowDefinition saved;
+  view.Save(saved);
+
+  // Pane, its two lines, pane, its line.
+  const std::vector<std::string> ids = ids_of(saved);
+  ASSERT_EQ(ids.size(), 5u);
+  EXPECT_EQ(ids[0], "pane-a");
+  EXPECT_EQ(ids[1], "line-a");
+  EXPECT_THAT(ids, Each(Not(IsEmpty())));
+  EXPECT_EQ(std::set<std::string>(ids.begin(), ids.end()).size(), ids.size());
+
+  GraphView reopened{env_.MakeControllerContext()};
+  std::unique_ptr<UiView> reopened_ui = reopened.Init(saved);
+  WindowDefinition saved_again;
+  reopened.Save(saved_again);
+  EXPECT_EQ(ids_of(saved_again), ids);
 }
 
 // Backlog 1124: the first series of a dark-theme trend was drawn in alarm red,

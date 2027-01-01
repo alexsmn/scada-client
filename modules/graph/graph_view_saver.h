@@ -54,6 +54,8 @@ struct GraphViewSaver {
     {
       WindowItem& item = definition_.AddItem("GraphPane");
       item.SetInt("ix", pane_ix);
+      item.SetString("id",
+                     static_cast<const MetrixGraph::MetrixPane&>(pane).id);
       item.SetInt("size", pane.size_percent_);
     }
 
@@ -69,6 +71,7 @@ struct GraphViewSaver {
     if (line.compared_line)
       return;
     WindowItem& item = definition_.AddItem("Item");
+    item.SetString("id", line.id);
     item.SetInt("pane", pane_ix);
     item.SetString("path", line.data_source().GetPath());
     item.SetString("clr", scada::aui::ColorToString(line.color()));

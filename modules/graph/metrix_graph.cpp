@@ -22,6 +22,8 @@
 #include <cmath>
 #include <optional>
 
+#include <QUuid>
+
 #if defined(UI_QT)
 #include <QColor>
 #include <QEvent>
@@ -525,6 +527,10 @@ void MetrixGraph::UpdateData() {
 
   if (working_changed_handler)
     working_changed_handler();
+}
+
+std::string NewGraphItemId() {
+  return QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
 }
 
 MetrixGraph::MetrixLine& MetrixGraph::NewLine(std::string_view path,

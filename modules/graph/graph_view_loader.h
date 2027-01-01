@@ -3,7 +3,9 @@
 #include "base/time/time_wire_codec.h"
 
 #include <chrono>
+#include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "base/time_utils.h"
 #include "graph/graph_view.h"
@@ -57,7 +59,8 @@ struct GraphViewLoader {
   }
 
   void ReadPane(const WindowItem& item) {
-    GraphPane* pane = &graph_.NewPane();
+    MetrixGraph::MetrixPane* pane = &graph_.NewPane();
+    ReadId(item, pane->id);
 
     pane->size_percent_ = item.GetInt("size", 100);
 
@@ -67,6 +70,14 @@ struct GraphViewLoader {
 
     if (item.GetInt("act", 0))
       graph_.SelectPane(pane);
+  }
+
+  // Reads the saved id of a line or a pane. One saved without an id, or with
+  // that of another here, keeps the new one it was made with.
+  void ReadId(const WindowItem& item, std::string& id) {
+    std::string saved{item.GetString("id")};
+    if (!saved.empty() && ids_.insert(saved).second)
+      id = std::move(saved);
   }
 
   void ReadItem(const WindowItem& item) {
@@ -95,6 +106,7 @@ struct GraphViewLoader {
     // add line
     MetrixGraph::MetrixLine& line =
         graph_.NewLine(path, *static_cast<MetrixGraph::MetrixPane*>(pane));
+    ReadId(item, line.id);
     line.SetColor(color.native_color());
     line.SetLineWeight(item.GetInt("width", profile_.graph_view.default_width));
     line.set_dots_shown(dots);
@@ -145,6 +157,9 @@ struct GraphViewLoader {
 
   using PaneMap = std::unordered_map<int, GraphPane*>;
   PaneMap pane_map;
+
+  // The ids read so far.
+  std::unordered_set<std::string> ids_;
 
   bool time_scale_loaded_ = false;
   PeriodComparison comparison_ = PeriodComparison::kNone;
