@@ -127,9 +127,11 @@ smoke_test() {
   local pid=$!
   sleep 10
   if kill -0 "$pid" 2>/dev/null; then
-    local loaded=1
-    if [ -n "$module" ] && ! tasklist //nh //m "$module" | grep -qi "^$(basename "$exe")"; then
-      loaded=
+    local loaded=1 found
+    if [ -n "$module" ]; then
+      # By process id: another Client may be running on this computer.
+      found=$(tasklist //nh //m "$module" //fi "pid eq $(cat "/proc/$pid/winpid")")
+      grep -qi "^$(basename "$exe")" <<< "$found" || loaded=
     fi
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
