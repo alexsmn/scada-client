@@ -197,6 +197,8 @@ package_macos() {
   # and symlinks exactly, which codesign later checks.
   ditto "$bin_dir/client.app" "$app"
   rm -f "$app"/Contents/MacOS/*display_runtime*
+  # The runtime's stencil goes with it; codesign refuses it there besides.
+  rm -rf "$app/Contents/MacOS/Stencils"
   refuse_display_runtime "$app"
 
   # codesign refuses a bundle with data files under Contents/MacOS ("code
