@@ -1,3 +1,4 @@
+// ccache:disable -- __FILE__ below must stay an absolute path.
 #include "ui/qt/client_utils_qt.h"
 
 #include "aui/models/simple_menu_model.h"

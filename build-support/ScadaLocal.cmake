@@ -173,6 +173,45 @@ macro(scada_use_job_pool)
   unset(_scada_job_pool)
 endmacro()
 
+# --- compile cache -----------------------------------------------------------
+
+# Compiles through ccache, when it is installed, in a build tree that is being
+# configured for the first time. macOS only, and only in the monorepo: an
+# export builds with plain defaults. -DSCADA_CCACHE=OFF turns it off, and a
+# launcher chosen in any other way is left alone.
+#
+# The products compile much of the same code, each in its own tree, and so does
+# every worktree. They share results because `base_dir` makes the paths under
+# the checkout relative. Two things follow; README.md has the measurements:
+#
+#   * precompiled headers are off, because Clang's hold absolute paths, and a
+#     unit that uses one is found only by the tree that compiled it;
+#   * `__FILE__` is relative too, so a source that finds its data by it carries
+#     `ccache:disable` in its first lines.
+#
+# C++ modules turn the launcher off for themselves
+# (core/scada_module.cmake).
+macro(scada_use_ccache)
+  if(CMAKE_HOST_APPLE
+     AND NOT DEFINED CACHE{CMAKE_CXX_COMPILER}
+     AND (NOT DEFINED SCADA_CCACHE OR SCADA_CCACHE)
+     AND NOT CMAKE_C_COMPILER_LAUNCHER AND NOT CMAKE_CXX_COMPILER_LAUNCHER
+     AND NOT DEFINED ENV{CMAKE_C_COMPILER_LAUNCHER}
+     AND NOT DEFINED ENV{CMAKE_CXX_COMPILER_LAUNCHER}
+     AND EXISTS "${SCADA_PRODUCT_SEARCH_ROOT}/.scada-tree")
+    find_program(SCADA_CCACHE_EXECUTABLE ccache)
+    if(SCADA_CCACHE_EXECUTABLE)
+      set(_scada_launcher "${SCADA_CCACHE_EXECUTABLE}"
+        "base_dir=${SCADA_PRODUCT_SEARCH_ROOT}" "hash_dir=false")
+      set(CMAKE_C_COMPILER_LAUNCHER "${_scada_launcher}" CACHE STRING "")
+      set(CMAKE_CXX_COMPILER_LAUNCHER "${_scada_launcher}" CACHE STRING "")
+      set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "")
+      message(STATUS "Compile cache: ${SCADA_CCACHE_EXECUTABLE}")
+      unset(_scada_launcher)
+    endif()
+  endif()
+endmacro()
+
 # --- one copy of the vcpkg libraries per machine -----------------------------
 #
 # vcpkg's manifest mode gives every build tree its own `vcpkg_installed`, and

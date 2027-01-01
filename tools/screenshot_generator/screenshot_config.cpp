@@ -1,3 +1,4 @@
+// ccache:disable -- __FILE__ below must stay an absolute path.
 #include "screenshot_config.h"
 
 #include "base/boost_json_file.h"

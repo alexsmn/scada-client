@@ -1,3 +1,4 @@
+// ccache:disable -- __FILE__ below must stay an absolute path.
 #include "configuration/tree/configuration_tree_model.h"
 
 #include "configuration/tree/configuration_tree_node.h"

@@ -231,6 +231,26 @@ how; `python3 tools/build/job_pool.py status` shows who builds and with how much
 Measured on 2026-12-31: when a second build starts beside one that holds all
 the slots, the two are even after 1.6 s (half-second jobs, a limit of 8).
 
+## The compile cache (macOS)
+
+In the monorepo on a Mac with [ccache](https://ccache.dev) installed, a build
+tree configured for the first time compiles through it
+(`scada_use_ccache()` in `ScadaLocal.cmake`). The products compile much of the
+same code, and every product and worktree takes what another has compiled.
+`-DSCADA_CCACHE=OFF` turns it off; a launcher set in any other way is left
+alone; a tree that is already configured keeps what it has.
+
+- **Precompiled headers are off with it.** Measured on 2026-12-31 with
+  `scada_common` and what it needs, 106 files, built in one product and then in
+  another: with them the second took 17% from the cache and 89 s, without them
+  98% and 17 s. The first build was no slower without them.
+- **`__FILE__` is a relative path**, since the cache rewrites the paths under
+  the checkout. A source that finds its data by it starts with
+  `// ccache:disable`, which makes ccache
+  [step aside for that file](https://ccache.dev/manual/4.13.6.html#_configuration);
+  without it its test does not find the data.
+- C++ modules are never cached (`core/scada_module.cmake` says why).
+
 ## One copy of the vcpkg libraries per machine (macOS)
 
 Every build tree gets its own `vcpkg_installed`, and it is most of the tree: in
