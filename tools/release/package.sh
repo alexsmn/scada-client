@@ -110,20 +110,30 @@ refuse_display_runtime() {
   [ -z "$found" ] || die "the display runtime must not be packaged (tasks.md 788): $found"
 }
 
-# Starts the packaged executable offscreen and expects it still running after
-# a few seconds. A missing DLL or dylib, or a plugin that cannot load, ends
-# the process at once, so this is what proves the package is self-contained
-# rather than working only beside the build tree. An optional second argument
-# is the PATH the client alone runs with; the script's own tools keep theirs.
+# smoke_test <executable> [<PATH>] [<Qt platform>] [<module>]
+# Starts the packaged executable, offscreen by default, and expects it still
+# running after a few seconds. A missing DLL or dylib ends the process at once,
+# so this is what proves the package is self-contained rather than working only
+# beside the build tree. The PATH is the client's alone; the script's own tools
+# keep theirs. On Windows a client without its platform plugin runs on too, in
+# an error box that waits for a click, so there the plugin is given as the module
+# that has to be loaded.
 smoke_test() {
-  local exe=$1 child_path=${2:-$PATH}
+  local exe=$1 child_path=${2:-$PATH} platform=${3:-offscreen} module=${4:-}
   echo "package.sh: smoke-testing $exe"
-  PATH=$child_path QT_QPA_PLATFORM=offscreen "$exe" > "$work/smoke.log" 2>&1 &
+  (unset QT_PLUGIN_PATH
+   export PATH=$child_path QT_QPA_PLATFORM=$platform
+   exec "$exe") > "$work/smoke.log" 2>&1 &
   local pid=$!
   sleep 10
   if kill -0 "$pid" 2>/dev/null; then
+    local loaded=1
+    if [ -n "$module" ] && ! tasklist //nh //m "$module" | grep -qi "^$(basename "$exe")"; then
+      loaded=
+    fi
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
+    [ -n "$loaded" ] || die "the packaged client runs without $module, so it shows Qt's error box and no window"
     echo "package.sh: still running after 10 s -- ok"
   else
     local rc=0
@@ -317,13 +327,15 @@ package_windows() {
 
   # Qt is shared on x64-windows. Its plugins are not deployed beside the build
   # outputs (the CI test step points QT_PLUGIN_PATH at vcpkg's copy instead),
-  # so the package carries vcpkg's whole plugin tree: `plugins/` beside the
-  # executable is on Qt's default search path. All of it rather than a picked
-  # list, because nothing here can launch the Windows client to find out
-  # which one a hand-picked list forgot.
+  # so the package carries vcpkg's whole plugin tree, its directories beside the
+  # executable, as windeployqt puts them: Qt looks in the program's own
+  # directory, but not in a `plugins/` there, since vcpkg's Qt is built to look
+  # in `Qt6/plugins`. Releases up to 2.6.11 had `plugins/` and did not start. All
+  # of it rather than a picked list, which could forget one.
   plugins="$(triplet_dir)/Qt6/plugins"
   [ -d "$plugins" ] || die "no Qt plugins at $plugins"
-  cp -R "$plugins" "$stage/plugins"
+  [ -f "$plugins/platforms/qwindows.dll" ] || die "no platforms/qwindows.dll in $plugins"
+  cp -R "$plugins/." "$stage/"
 
   # The DLL closure. vcpkg copies every DLL any target needs into the shared
   # bin/Release, test binaries' included, so the package takes exactly what
@@ -336,7 +348,7 @@ package_windows() {
   triplet_bin="$(triplet_dir)/bin"
   local queue=("$stage/client.exe") crt_dlls=() f dll deps
   while IFS= read -r -d '' f; do queue+=("$f"); done \
-    < <(find "$stage/plugins" -iname '*.dll' -print0)
+    < <(find "$stage" -mindepth 2 -iname '*.dll' -print0)
   declare -A seen=()
   while [ ${#queue[@]} -gt 0 ]; do
     f=${queue[0]}
@@ -387,7 +399,8 @@ package_windows() {
 
   # Run with nothing but the OS on PATH, so a DLL the closure missed fails
   # here instead of being found in the build tree.
-  smoke_test "$stage/client.exe" "/c/Windows/System32:/c/Windows"
+  # On the native platform, which is the one whose plugin can be missing.
+  smoke_test "$stage/client.exe" "/c/Windows/System32:/c/Windows" windows qwindows.dll
 
   rm -f "$out_dir/$zip_name.zip"
   (cd "$work" && 7z a -tzip -bd "$out_dir/$zip_name.zip" "$zip_name" > /dev/null)
