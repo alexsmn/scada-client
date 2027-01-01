@@ -19,6 +19,7 @@
 #include <chrono>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -224,6 +225,56 @@ TEST(DisplayWidgetFaceplateTest, EveryShapeOfAnAddressIsRepointed) {
   // To the object it already shows, both stay on it.
   EXPECT_GT(widget.SetFaceplateParameter("Device", "PS12.Pump4"), 0);
   EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump4.State"});
+}
+
+// What a parameter set with `faceplate` open leaves the data sources as, or
+// nullopt when this build has no runtime with display ABI 8, which alone
+// reaches every shape.
+std::optional<std::vector<std::string>> SourcesPointedAtPump3(
+    const std::filesystem::path& faceplate) {
+  const DisplayRuntime* runtime = DisplayRuntime::Get();
+  if (!runtime || runtime->api().abi_version < 8 || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    return std::nullopt;
+  }
+  AppEnvironment app_env;
+  DisplayWidget widget;
+  EXPECT_TRUE(widget.Open(faceplate, DisplayDocumentKind::kAuto))
+      << widget.error_message().toStdString();
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"Pump1.State"});
+  EXPECT_GT(widget.SetFaceplateParameter("Device", "PS12.Pump3"), 0);
+  return widget.DataSources();
+}
+
+// A pump inside a group follows the object as the one beside it does, though
+// the runtime names the group and not the pump (backlog 1327).
+TEST(DisplayWidgetFaceplateTest, AShapeInAGroupIsRepointed) {
+#ifdef SCADA_DISPLAY_TEST_GROUPED_PUMP
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_GROUPED_PUMP};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  const std::optional<std::vector<std::string>> sources =
+      SourcesPointedAtPump3(faceplate);
+  if (!sources)
+    GTEST_SKIP() << "no display runtime with ABI 8 or fixture in this build";
+  EXPECT_EQ(*sources, std::vector<std::string>{"PS12.Pump3.State"});
+}
+
+// A pump whose address is fixed keeps it, and the one drawn after it on the
+// same address still follows the object (backlog 1327).
+TEST(DisplayWidgetFaceplateTest, AShapeBehindAFixedAddressIsRepointed) {
+#ifdef SCADA_DISPLAY_TEST_FIXED_ADDRESS
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_FIXED_ADDRESS};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  const std::optional<std::vector<std::string>> sources =
+      SourcesPointedAtPump3(faceplate);
+  if (!sources)
+    GTEST_SKIP() << "no display runtime with ABI 8 or fixture in this build";
+  EXPECT_EQ(*sources,
+            (std::vector<std::string>{"Pump1.State", "PS12.Pump3.State"}));
 }
 
 // A faceplate drawn without its page shows the widget's parent around the

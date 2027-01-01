@@ -300,12 +300,24 @@ class DisplayRuntimeDocument {
                                        double page_y,
                                        DisplayTrigger trigger);
 
+  // ABI 8.
+
+  // Sets custom property `label` to `value` on every shape that has it, at any
+  // depth, and points the tag addresses built from it at the new object.
+  // Returns how many addresses the drawing's templates build, or nullopt with a
+  // runtime older than ABI 8. After 0 or a failure, which is 0 too, the drawing
+  // may show the object it showed before. The data sources may have changed:
+  // read DataSources() again.
+  std::optional<int> SetParameter(std::string_view label,
+                                  std::string_view value);
+
  private:
   bool HasAbi2() const;
   bool HasAbi3() const;
   bool HasAbi5() const;
   bool HasAbi6() const;
   bool HasAbi7() const;
+  bool HasAbi8() const;
 
   DisplayRuntimeDocument(const DisplayRuntime& runtime,
                          ScadaDisplayDocument document);

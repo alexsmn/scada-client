@@ -5,6 +5,7 @@
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <utility>
@@ -124,6 +125,8 @@ size_t RequiredStructSize(uint32_t abi_version) {
       return SCADA_DISPLAY_ABI_6_SIZE;
     case 7:
       return SCADA_DISPLAY_ABI_7_SIZE;
+    case 8:
+      return SCADA_DISPLAY_ABI_8_SIZE;
     default:
       break;
   }
@@ -501,6 +504,25 @@ bool DisplayRuntimeDocument::HasAbi5() const {
 bool DisplayRuntimeDocument::HasAbi7() const {
   return runtime_.api().abi_version >= 7 &&
          runtime_.api().struct_size >= SCADA_DISPLAY_ABI_7_SIZE;
+}
+
+bool DisplayRuntimeDocument::HasAbi8() const {
+  return runtime_.api().abi_version >= 8 &&
+         runtime_.api().struct_size >= SCADA_DISPLAY_ABI_8_SIZE;
+}
+
+std::optional<int> DisplayRuntimeDocument::SetParameter(
+    std::string_view label,
+    std::string_view value) {
+  if (!HasAbi8())
+    return std::nullopt;
+  const std::string label_text{label};
+  const std::string value_text{value};
+  ScadaDisplayRect invalidated{};
+  ScadaDisplayError abi_error{};
+  return std::max(0, runtime_.api().set_parameter(document_, label_text.c_str(),
+                                                  value_text.c_str(),
+                                                  &invalidated, &abi_error));
 }
 
 std::vector<DisplayAction> DisplayRuntimeDocument::ActionsAt(

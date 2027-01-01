@@ -125,7 +125,13 @@ extern "C" {
 // menus and what a click on them opens: `find_actions` and `get_action`.
 // Nothing before `render_region_bgra` moved. A host that calls neither shows a
 // schematic that does not answer to clicks, as every host before it did.
-#define SCADA_DISPLAY_ABI_VERSION 7u
+//
+// ABI 8 (backlog 1327) appends `set_parameter`, which points a whole faceplate
+// at another object. `set_shape_property` needs the id of each shape, and
+// `find_data_source_shape` names neither a shape inside a group nor one that
+// shares its address with an earlier shape, so a host left those on the object
+// the faceplate was drawn with. Nothing before `get_action` moved.
+#define SCADA_DISPLAY_ABI_VERSION 8u
 
 // ── Plain data ──────────────────────────────────────────────────────────────
 
@@ -379,8 +385,8 @@ typedef struct ScadaDisplayApi {
       ScadaDisplayDocument document);
 
   // The `index`th data source, in document order, as UTF-8 in storage the
-  // document owns until `close_document` or the next `set_shape_property`
-  // that returns 1; NULL when `index` is out of range.
+  // document owns until `close_document`, the next `set_shape_property` that
+  // returns 1 or the next `set_parameter`; NULL when `index` is out of range.
   const char*(SCADA_DISPLAY_CALL* get_data_source)(
       ScadaDisplayDocument document,
       int32_t index);
@@ -572,6 +578,30 @@ typedef struct ScadaDisplayApi {
                                           int32_t index,
                                           ScadaDisplayAction* action,
                                           ScadaDisplayError* error);
+
+  // ── ABI 8 ──
+  // Gate every member below on `struct_size >= SCADA_DISPLAY_ABI_8_SIZE`.
+
+  // Does what `set_shape_property` does for every shape, at any depth, that has
+  // the custom property `label`: a parameter of the whole drawing, as a
+  // faceplate's `Device` is. A tag whose address no template builds keeps it.
+  // Returns how many tag addresses the drawing's templates build, or a negative
+  // value on failure with `error` filled.
+  //
+  // 0 says that the drawing may show the object it showed before, so a host
+  // does not show it under another's name: no shape has the property, no
+  // address is a template's, or a template does not evaluate and its tag keeps
+  // the address it had.
+  //
+  // Unless it failed, the host reads `get_data_source_count` and
+  // `get_data_source` again and resubscribes, after a 0 too: the strings it
+  // read before may be gone. `invalidated_bounds` is then the whole page.
+  int32_t(SCADA_DISPLAY_CALL* set_parameter)(
+      ScadaDisplayDocument document,
+      const char* label,
+      const char* value,
+      ScadaDisplayRect* invalidated_bounds,
+      ScadaDisplayError* error);
 } ScadaDisplayApi;
 
 // How many bytes of the table ABI 1 defined — through `runtime_version`, its
@@ -623,6 +653,12 @@ typedef struct ScadaDisplayApi {
 #define SCADA_DISPLAY_ABI_7_SIZE           \
   (offsetof(ScadaDisplayApi, get_action) + \
    sizeof(((const ScadaDisplayApi*)0)->get_action))
+
+// How many bytes of the table ABI 8 defined — through `set_parameter`, its last
+// member. Same rule as ABI 1's.
+#define SCADA_DISPLAY_ABI_8_SIZE              \
+  (offsetof(ScadaDisplayApi, set_parameter) + \
+   sizeof(((const ScadaDisplayApi*)0)->set_parameter))
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 
