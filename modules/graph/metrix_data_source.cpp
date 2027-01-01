@@ -369,8 +369,8 @@ QString WidenToDecimals(const QString& label, double value, int decimals) {
 }
 
 QString MetrixDataSource::GetYAxisLabel(double value) const {
-  // Number only: the axis is a fixed 50 px (Graph::kVerticalAxisWidth), and a
-  // tick reading «-32 Мвар» clipped to «-32 Мва». The units are in the value
+  // Number only: the axis grows to fit its labels, so a unit on every tick
+  // («-32 Мвар») would take width from the plot. The units are in the value
   // grid, after the series name.
   constexpr ValueFormat kAxisFormat{.flags = FORMAT_DEFAULT & ~FORMAT_UNITS};
   return QString::fromStdU16String(
