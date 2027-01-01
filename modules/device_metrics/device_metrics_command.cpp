@@ -63,12 +63,8 @@ WindowDefinition MakeDeviceMetricsWindowDefinitionSync(
   WindowDefinition win(kSheetWindowInfo);
   win.title = std::move(title);
 
-  // Header column.
-  {
-    WindowItem& cell = win.AddItem("Column");
-    cell.SetInt("ix", 1);
-    cell.SetInt("width", 200);
-  }
+  // No width is given: the sheet fits a column to what is in it, and takes a
+  // width written here for one that was set by hand.
 
   // Header cells are marked `header` rather than given a fill. They used to be
   // painted Rgba{227, 227, 227}, and a colour set here is *window definition*

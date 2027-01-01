@@ -3275,6 +3275,32 @@
       }
     },
     {
+      "file": "menu-sheet-row.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "published": true,
+      "referenced_from": [
+        "client/sheet.md"
+      ],
+      "notes": "Rendered by the screenshot generator (CaptureSheetRowMenu): the menu of a row number of the custom table in edit mode, from a real right-click on the row heading. The column letters have the same three commands for columns."
+    },
+    {
+      "file": "menu-sheet-row-light.png",
+      "tag": "auto-menu",
+      "theme": "light",
+      "published": false,
+      "referenced_from": [],
+      "notes": "Light-theme render of menu-sheet-row.png, produced by the same capture under `--theme light`. Tracked so a theme regression lands as an image diff; not published, the manual takes the dark set."
+    },
+    {
+      "file": "menu-sheet-row-en.png",
+      "tag": "auto-menu",
+      "theme": "dark",
+      "language": "en",
+      "referenced_from": [],
+      "notes": "menu-sheet-row.png for the English manual: the same capture under `--lang en`, referenced from the en/ pages only."
+    },
+    {
       "file": "menu-summary.png",
       "tag": "auto-menu",
       "theme": "dark",
@@ -4867,7 +4893,7 @@
   ],
   "counts": {
     "auto-dialog": 65,
-    "auto-menu": 33,
+    "auto-menu": 36,
     "auto-view": 169,
     "manual-browser": 6,
     "manual-designer": 42,
@@ -4967,6 +4993,8 @@
     "menu-parameters.png",
     "menu-scheme-en.png",
     "menu-scheme.png",
+    "menu-sheet-row-en.png",
+    "menu-sheet-row.png",
     "menu-summary-en.png",
     "menu-summary.png",
     "message-box-en.png",

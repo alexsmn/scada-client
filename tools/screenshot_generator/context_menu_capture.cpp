@@ -1,5 +1,6 @@
 // Context-menu captures (the `auto-menu` manifest tag): the right-click menus
-// of the object tree, the hardware tree and the configuration grid.
+// of the object tree, the hardware tree, the configuration grid and the custom
+// table's row numbers.
 //
 // These drive a REAL right-click rather than assembling a menu from the
 // command registries. A `QContextMenuEvent` reaches the aui widget, whose
@@ -37,16 +38,19 @@
 #include "app/client_application.h"
 #include "aui/qt/tree.h"
 #include "aui/translation.h"
+#include "controller/controller.h"
 #include "controller/window_info.h"
 #include "main_window/main_window.h"
 #include "main_window/main_window_manager.h"
 #include "main_window/opened_view/opened_view.h"
 #include "profile/profile.h"
 #include "profile/window_definition.h"
+#include "resources/common_resources.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QContextMenuEvent>
+#include <QHeaderView>
 #include <QImage>
 #include <QItemSelection>
 #include <QItemSelectionModel>
@@ -729,4 +733,59 @@ TEST_F(ScreenshotGenerator, CaptureGridMenuDelete) {
                            EXPECT_TRUE(render.rows.contains(RowTitle("Rename")))
                                << "the grid menu lost the table's own commands";
                          });
+}
+
+// The menu of a row number of the custom table in edit mode, «Вставить строку
+// выше» highlighted (client/sheet.md, "Вставка и удаление строк и столбцов").
+// The column letters have the same menu in other words.
+TEST_F(ScreenshotGenerator, CaptureSheetRowMenu) {
+  constexpr const char* kFilename = "menu-sheet-row.png";
+  if (!ShouldCaptureScreenshot(kFilename))
+    GTEST_SKIP() << kFilename << " not requested";
+
+  MainWindow::SetHideForTesting(false);
+  {
+    Profile profile;
+    Page page;
+    page.AddWindow(WindowDefinition{"CusTable"});
+    profile.AddPage(page);
+    scada::screenshot_generator::SaveSeedProfile(profile);
+  }
+  WaitForAwaitable(executor_, app_.Start());
+  ASSERT_TRUE(WaitForPendingNodeLoads(executor_, app_.node_service()));
+
+  auto* main_window =
+      dynamic_cast<MainWindow*>(ShowMainWindowForMenuCapture(app_));
+  ASSERT_NE(main_window, nullptr);
+
+  OpenedView* sheet_view = nullptr;
+  WaitUntil([&] {
+    for (OpenedView* view : main_window->opened_views()) {
+      if (view->window_info().name == std::string_view{"CusTable"})
+        sheet_view = view;
+    }
+    return sheet_view != nullptr;
+  });
+  ASSERT_NE(sheet_view, nullptr) << "the saved custom table did not open";
+  main_window->ActivateView(*sheet_view);
+
+  // The row numbers are there only while editing.
+  CommandHandler* edit = sheet_view->controller().GetCommandHandler(ID_EDIT);
+  ASSERT_NE(edit, nullptr);
+  edit->ExecuteCommand(ID_EDIT);
+  PumpEvents(20);
+  auto* grid = sheet_view->view()->findChild<QTableView*>();
+  ASSERT_NE(grid, nullptr);
+
+  CapturePublishGuard publish_guard{kFilename};
+  const ContextMenuRender render = OpenContextMenu(
+      *main_window, *grid->verticalHeader(), "Insert 1 row above", nullptr);
+
+  ASSERT_TRUE(render.opened) << "the row number opened no menu";
+  for (const char* title :
+       {"Insert 1 row above", "Insert 1 row below", "Delete row"}) {
+    EXPECT_TRUE(render.rows.contains(RowTitle(title))) << title;
+  }
+
+  SaveMenuPixmap(render.pixmap, kFilename, publish_guard);
 }

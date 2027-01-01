@@ -13,6 +13,8 @@
 
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace scada::aui {
 class Grid;
@@ -58,6 +60,9 @@ class SheetController : protected ControllerContext,
                     int line,
                     const scada::aui::Point& point);
   SheetLineMenuModel::Actions MakeLineActions(SheetLineMenuModel::Kind kind);
+  // Why `command` cannot run on `menu_line_`, or nothing when it can.
+  std::u16string GetDisabledReason(SheetLineMenuModel::Kind kind,
+                                   SheetLineCommand command) const;
   void InsertLine(SheetLineMenuModel::Kind kind, int at);
   // Deletes a line, asking first when it holds something.
   Awaitable<void> DeleteLine(SheetLineMenuModel::Kind kind, int at);
@@ -67,6 +72,17 @@ class SheetController : protected ControllerContext,
                    int at,
                    int delta,
                    const std::function<void()>& change);
+
+  // The sizes of all rows and columns on the screen.
+  struct SectionSizes {
+    std::vector<int> columns;
+    std::vector<int> rows;
+  };
+  SectionSizes GetSectionSizes() const;
+  // Runs `change`, which resets the model, and gives the lines `sizes`: on a
+  // reset the grid widens every column to its title.
+  void ResetKeepingSizes(const SectionSizes& sizes,
+                         const std::function<void()>& change);
 
   // Gives the columns resized by hand their saved width, and follows the next
   // changes.
@@ -103,8 +119,8 @@ class SheetController : protected ControllerContext,
       MakeLineActions(SheetLineMenuModel::Kind::Column)};
   int menu_line_ = 0;
 
-  // Set while `ChangeLines` puts the widths back, which is no resizing by hand.
-  bool restoring_widths_ = false;
+  // Set during `ResetKeepingSizes`, whose resizing is not done by hand.
+  bool restoring_sizes_ = false;
 
   // Expires with the view, for coroutines that wait on a dialog.
   Cancelation cancelation_;

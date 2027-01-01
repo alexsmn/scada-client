@@ -31,8 +31,8 @@ SheetMenuModel::~SheetMenuModel() = default;
 // SheetLineMenuModel ---------------------------------------------------------
 
 SheetLineMenuModel::SheetLineMenuModel(Kind kind, Actions actions)
-    : kind_{kind}, actions_{std::move(actions)} {
-  const bool row = kind_ == Kind::Row;
+    : actions_{std::move(actions)} {
+  const bool row = kind == Kind::Row;
   model_.AddItem(static_cast<int>(SheetLineCommand::InsertBefore),
                  row ? Translate("Insert 1 row above")
                      : Translate("Insert 1 column left"));
@@ -51,15 +51,12 @@ bool SheetLineMenuModel::IsCommandIdChecked(int command_id) const {
 }
 
 bool SheetLineMenuModel::IsCommandIdEnabled(int command_id) const {
-  return actions_.is_enabled(static_cast<SheetLineCommand>(command_id));
+  return GetDisabledReasonForCommandId(command_id).empty();
 }
 
 std::u16string SheetLineMenuModel::GetDisabledReasonForCommandId(
     int command_id) const {
-  // Only an insertion is ever disabled.
-  return kind_ == Kind::Row
-             ? Translate("There is no room: the last row is not empty.")
-             : Translate("There is no room: the last column is not empty.");
+  return actions_.disabled_reason(static_cast<SheetLineCommand>(command_id));
 }
 
 void SheetLineMenuModel::ExecuteCommand(int command_id) {

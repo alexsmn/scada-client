@@ -4,6 +4,7 @@
 #include "base/lifetime.h"
 
 #include <functional>
+#include <string>
 
 class CommandHandler;
 
@@ -61,10 +62,15 @@ enum class SheetLineCommand { InsertBefore, InsertAfter, Delete };
 // while editing: insert a line on either side of it, or delete it.
 class SheetLineMenuModel : private scada::aui::SimpleMenuModel::Delegate {
  public:
+  // Whose heading the menu is for.
   enum class Kind { Row, Column };
 
+  // What the menu asks of the view that shows it.
   struct Actions {
-    std::function<bool(SheetLineCommand)> is_enabled;
+    // Why the command cannot run now, for the operator; empty when it can.
+    // Asked when the menu is shown.
+    std::function<std::u16string(SheetLineCommand)> disabled_reason;
+    // Runs the command that was chosen.
     std::function<void(SheetLineCommand)> execute;
   };
 
@@ -85,7 +91,6 @@ class SheetLineMenuModel : private scada::aui::SimpleMenuModel::Delegate {
       int command_id) const override;
   virtual void ExecuteCommand(int command_id) override;
 
-  const Kind kind_;
   const Actions actions_;
   scada::aui::SimpleMenuModel model_{this};
 };

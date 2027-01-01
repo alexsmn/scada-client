@@ -54,9 +54,11 @@ TEST(SheetMenuModelTest, ContainsExpectedItems) {
 
 TEST(SheetLineMenuModelTest, AnInsertionWithoutRoomIsDisabledAndSaysWhy) {
   SheetLineMenuModel menu{SheetLineMenuModel::Kind::Row,
-                          {.is_enabled =
+                          {.disabled_reason =
                                [](SheetLineCommand command) {
-                                 return command == SheetLineCommand::Delete;
+                                 return command == SheetLineCommand::Delete
+                                            ? std::u16string{}
+                                            : u"no room";
                                },
                            .execute = [](SheetLineCommand) {}}};
   MenuModel& model = menu.model();
@@ -68,7 +70,7 @@ TEST(SheetLineMenuModelTest, AnInsertionWithoutRoomIsDisabledAndSaysWhy) {
   ASSERT_GE(remove, 0);
 
   EXPECT_FALSE(model.IsEnabledAt(insert));
-  EXPECT_FALSE(model.GetDisabledReasonAt(insert).empty());
+  EXPECT_EQ(model.GetDisabledReasonAt(insert), u"no room");
   EXPECT_TRUE(model.IsEnabledAt(remove));
 }
 

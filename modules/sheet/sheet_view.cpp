@@ -100,7 +100,9 @@ std::unique_ptr<UiView> SheetController::Init(
   command_registry_.AddCommand(
       Command{ID_EDIT}
           .set_execute_handler([this] {
-            model_->SetEditing(!model_->is_editing());
+            ResetKeepingSizes(GetSectionSizes(), [this] {
+              model_->SetEditing(!model_->is_editing());
+            });
             UpdateEditing();
           })
           .set_enabled_handler([this] {
@@ -172,7 +174,7 @@ void SheetController::TrackColumnWidths() {
   }
   QObject::connect(header, &QHeaderView::sectionResized, grid_,
                    [this](int column, int /*old_size*/, int new_size) {
-                     if (!restoring_widths_ && new_size > 0)
+                     if (!restoring_sizes_ && new_size > 0)
                        model_->column_model().SetSize(column, new_size);
                    });
 }
@@ -180,17 +182,9 @@ void SheetController::TrackColumnWidths() {
 SheetLineMenuModel::Actions SheetController::MakeLineActions(
     SheetLineMenuModel::Kind kind) {
   return {
-      .is_enabled =
+      .disabled_reason =
           [this, kind](SheetLineCommand command) {
-            if (!model_->is_editing())
-              return false;
-            if (command == SheetLineCommand::Delete)
-              return true;
-            const int at =
-                menu_line_ + (command == SheetLineCommand::InsertAfter);
-            return kind == SheetLineMenuModel::Kind::Row
-                       ? model_->CanInsertRow(at)
-                       : model_->CanInsertColumn(at);
+            return GetDisabledReason(kind, command);
           },
       .execute =
           [this, kind](SheetLineCommand command) {
@@ -204,6 +198,24 @@ SheetLineMenuModel::Actions SheetController::MakeLineActions(
                        menu_line_ + (command == SheetLineCommand::InsertAfter));
           },
   };
+}
+
+std::u16string SheetController::GetDisabledReason(
+    SheetLineMenuModel::Kind kind,
+    SheetLineCommand command) const {
+  if (command == SheetLineCommand::Delete)
+    return {};
+
+  const bool row = kind == SheetLineMenuModel::Kind::Row;
+  const int at = menu_line_ + (command == SheetLineCommand::InsertAfter);
+  if (at >= (row ? model_->row_count() : model_->column_count())) {
+    return row ? Translate("This is the last row of the table.")
+               : Translate("This is the last column of the table.");
+  }
+  if (row ? model_->CanInsertRow(at) : model_->CanInsertColumn(at))
+    return {};
+  return row ? Translate("There is no room: the last row is not empty.")
+             : Translate("There is no room: the last column is not empty.");
 }
 
 void SheetController::ShowLineMenu(SheetLineMenuModel::Kind kind,
@@ -274,29 +286,23 @@ void SheetController::ChangeLines(SheetLineMenuModel::Kind kind,
                                   int delta,
                                   const std::function<void()>& change) {
   const bool row = kind == SheetLineMenuModel::Kind::Row;
-  QHeaderView* header = grid_->horizontalHeader();
-  std::vector<int> widths;
-  for (int column = 0; column < header->count(); ++column)
-    widths.push_back(header->sectionSize(column));
-  if (!row) {
-    // The column that comes and the one that goes, so that the count stays.
-    if (delta > 0) {
-      widths.insert(widths.begin() + at, kDefaultSheetColumnWidth);
-      widths.pop_back();
-    } else {
-      widths.erase(widths.begin() + at);
-      widths.push_back(kDefaultSheetColumnWidth);
-    }
+  SectionSizes sizes = GetSectionSizes();
+  std::vector<int>& lines = row ? sizes.rows : sizes.columns;
+  const int usual = row ? grid_->verticalHeader()->defaultSectionSize()
+                        : kDefaultSheetColumnWidth;
+  // One line comes and another goes, so the count stays.
+  if (delta > 0) {
+    lines.insert(lines.begin() + at, usual);
+    lines.pop_back();
+  } else {
+    lines.erase(lines.begin() + at);
+    lines.push_back(usual);
   }
   scada::aui::GridModelIndex current = grid_->GetCurrentIndex();
   const int scroll_x = grid_->horizontalScrollBar()->value();
   const int scroll_y = grid_->verticalScrollBar()->value();
 
-  restoring_widths_ = true;
-  change();
-  for (int column = 0; column < static_cast<int>(widths.size()); ++column)
-    header->resizeSection(column, widths[column]);
-  restoring_widths_ = false;
+  ResetKeepingSizes(sizes, change);
 
   // The change was told to the view as a new sheet, which has nothing selected.
   // The selection goes with its cell: at the same place there is another one,
@@ -315,6 +321,30 @@ void SheetController::ChangeLines(SheetLineMenuModel::Kind kind,
   }
   grid_->horizontalScrollBar()->setValue(scroll_x);
   grid_->verticalScrollBar()->setValue(scroll_y);
+}
+
+SheetController::SectionSizes SheetController::GetSectionSizes() const {
+  SectionSizes sizes;
+  const QHeaderView& columns = *grid_->horizontalHeader();
+  for (int column = 0; column < columns.count(); ++column)
+    sizes.columns.push_back(columns.sectionSize(column));
+  const QHeaderView& rows = *grid_->verticalHeader();
+  for (int row = 0; row < rows.count(); ++row)
+    sizes.rows.push_back(rows.sectionSize(row));
+  return sizes;
+}
+
+void SheetController::ResetKeepingSizes(const SectionSizes& sizes,
+                                        const std::function<void()>& change) {
+  restoring_sizes_ = true;
+  change();
+  for (int column = 0; column < static_cast<int>(sizes.columns.size());
+       ++column) {
+    grid_->horizontalHeader()->resizeSection(column, sizes.columns[column]);
+  }
+  for (int row = 0; row < static_cast<int>(sizes.rows.size()); ++row)
+    grid_->verticalHeader()->resizeSection(row, sizes.rows[row]);
+  restoring_sizes_ = false;
 }
 
 void SheetController::ClearSelection() {

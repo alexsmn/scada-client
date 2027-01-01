@@ -3224,6 +3224,14 @@ Try again? Choose No to continue without the server copy.</source>
         <translation>Удалить столбец</translation>
     </message>
     <message>
+        <source>This is the last row of the table.</source>
+        <translation>Это последняя строка таблицы.</translation>
+    </message>
+    <message>
+        <source>This is the last column of the table.</source>
+        <translation>Это последний столбец таблицы.</translation>
+    </message>
+    <message>
         <source>There is no room: the last row is not empty.</source>
         <translation>Нет места: последняя строка не пуста.</translation>
     </message>

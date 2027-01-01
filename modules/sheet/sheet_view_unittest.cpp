@@ -209,12 +209,14 @@ class SheetLineMenuTest : public SheetControllerTest {
     Drain(env_.executor_);
   }
 
+  static Awaitable<MessageBoxResult> MakeAnswer(MessageBoxResult result) {
+    co_return result;
+  }
+
   void AnswerWith(MessageBoxResult result) {
     EXPECT_CALL(env_.dialog_service_, RunMessageBox(_, _, _))
         .WillOnce([result](std::u16string_view, std::u16string_view,
-                           MessageBoxMode) -> Awaitable<MessageBoxResult> {
-          co_return result;
-        });
+                           MessageBoxMode) { return MakeAnswer(result); });
   }
 
   QString Text(int row, int column) const {
@@ -270,14 +272,27 @@ TEST_F(SheetLineMenuTest, NothingIsSelectedAfterTheSelectedRowIsDeleted) {
   EXPECT_FALSE(grid_->selectionModel()->hasSelection());
 }
 
-TEST_F(SheetLineMenuTest, AWidthSetByHandIsSaved) {
-  grid_->horizontalHeader()->resizeSection(4, 90);
+TEST_F(SheetLineMenuTest, AHeightMovesWithItsRow) {
+  grid_->verticalHeader()->resizeSection(4, 50);
+  const int usual = grid_->rowHeight(3);
+  RunFromHeading(grid_->verticalHeader(), 2, SheetLineCommand::InsertBefore);
+
+  EXPECT_EQ(grid_->rowHeight(4), usual);
+  EXPECT_EQ(grid_->rowHeight(5), 50);
+}
+
+// The headings, and so resizing by hand, are there only while editing, and the
+// end of it widened every column to its title.
+TEST_F(SheetLineMenuTest, AWidthSetByHandIsKeptAfterEditingAndSaved) {
+  grid_->horizontalHeader()->resizeSection(4, 25);
+  controller_->GetCommandHandler(ID_EDIT)->ExecuteCommand(ID_EDIT);
+  EXPECT_EQ(grid_->columnWidth(4), 25);
 
   WindowDefinition saved{"CusTable"};
   controller_->Save(saved);
 
   EXPECT_THAT(saved.items, Contains(Truly([](const WindowItem& item) {
                 return item.name_is("Column") && item.GetInt("ix") == 5 &&
-                       item.GetInt("width") == 90;
+                       item.GetInt("width") == 25;
               })));
 }
