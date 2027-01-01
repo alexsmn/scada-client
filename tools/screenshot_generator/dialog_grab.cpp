@@ -71,8 +71,10 @@ QPixmap GrabDialogWithComboPopupOpen(QDialog* dialog,
 
   combo->showPopup();
   QWidget* popup = combo->view() ? combo->view()->window() : nullptr;
+  // Returns as soon as the popup is there; the limit is for a loaded machine,
+  // where two seconds were not always enough.
   PumpEventsUntil([popup] { return popup && popup->isVisible(); },
-                  std::chrono::seconds{2});
+                  std::chrono::seconds{15});
 
   QPixmap dialog_pixmap = GrabWhenSettled(dialog);
   if (!popup || !popup->isVisible()) {

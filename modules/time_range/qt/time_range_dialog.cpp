@@ -62,6 +62,13 @@ TimeRangeDialog::TimeRangeDialog(TimeRangeContext&& context, QWidget* parent)
   ui.startDateEdit->setDate(start.date());
   ui.endDateEdit->setDate(end.date());
 
+  // With Qt 6.12 the macOS style asks for less than a date takes, which cut its
+  // last digit.
+  for (QDateEdit* edit : {ui.startDateEdit, ui.endDateEdit}) {
+    edit->setMinimumWidth(edit->sizeHint().width() +
+                          edit->fontMetrics().averageCharWidth());
+  }
+
   ui.startTimeEdit->setTime(start.time());
   ui.endTimeEdit->setTime(end.time());
 
