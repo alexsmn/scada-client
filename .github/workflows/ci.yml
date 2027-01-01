@@ -320,6 +320,17 @@ jobs:
           libx11-dev libxext-dev libxfixes-dev \
           libxrandr-dev libxss-dev libxtst-dev
 
+    # Qt is built here in both configurations when the binary cache misses, and
+    # the runner's disk was full at qtdeclarative (run 53171106797). None of
+    # these preinstalled tools is used by this job.
+    - name: Free disk space (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        df -h /
+        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+          /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+        df -h /
+
     # xvfb for the test step, which runs the suite on a real (virtual) display
     # rather than on Qt's offscreen platform. See that step's comment: the two
     # reasons that made the offscreen platform unusable here are both fixed,
@@ -463,6 +474,10 @@ jobs:
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded \
             -DCMAKE_EXE_LINKER_FLAGS=-DEBUG \
             -DCMAKE_SHARED_LINKER_FLAGS=-DEBUG
+        elif [ "$RUNNER_OS" = "Linux" ]; then
+          # Each port's build tree is deleted once the port is built: see
+          # "Free disk space".
+          cmake --preset ninja -DVCPKG_INSTALL_OPTIONS=--clean-after-build
         else
           cmake --preset ninja
         fi
