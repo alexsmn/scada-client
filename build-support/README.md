@@ -211,7 +211,8 @@ deliberate: the old preset `environment` block only reached the compiler through
 ## One job limit for all builds (macOS)
 
 In the monorepo on a Mac, every build tree runs ninja through
-`tools/build/pool-bin/ninja`, and all builds together run as many jobs as there
+`~/.scada-job-pool/pool-bin/ninja`, a copy of `tools/build/pool-bin/ninja` that
+a configure keeps up to date, and all builds together run as many jobs as there
 are cores. Each gets an equal share, what one does not use goes to the others,
 and a build that is killed gives its share back. `tools/build/job_pool.py` says
 how; `python3 tools/build/job_pool.py status` shows who builds and with how much.
@@ -223,6 +224,8 @@ how; `python3 tools/build/job_pool.py status` shows who builds and with how much
 - It needs ninja 1.13; with an older one a tree keeps the plain ninja.
 - `scada_use_job_pool()` in `ScadaLocal.cmake` switches a configured tree over
   the next time it configures. An export has no such file and is not affected.
+- If `~/.scada-job-pool` is deleted, a tree says "no such file" until it is
+  configured again with `-DCMAKE_MAKE_PROGRAM=/opt/homebrew/bin/ninja`.
 - Tests, `pnpm` and the Docker VM are outside the limit.
 
 Measured on 2026-12-31: when a second build starts beside one that holds all
