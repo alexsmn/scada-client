@@ -82,8 +82,9 @@ class MetrixGraph : private MetrixGraphContext, public Graph {
     void ShowLegend(bool show);
 
     // Names the pane in the profile for as long as it exists, while its number
-    // there changes with the panes above it. Never given to another pane, so
-    // that the web client can tell a closed pane from a renumbered one.
+    // there changes with the panes above it. Never given to another pane of the
+    // graph, so that the web client can tell a closed pane from a renumbered
+    // one. A copy of the whole graph, as in a duplicated page, has the same ids.
     std::string id = NewGraphItemId();
 
    private:
