@@ -1,6 +1,6 @@
 # Screen gallery
 
-173 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
+175 captures of the Telecontrol SCADA client, rendered offscreen from a fixture by [`client_screenshot_generator`](../tools/screenshot_generator) and tracked in this repository — so a UI change lands as a reviewable image diff rather than being noticed the next time somebody refreshes the manual.
 
 Each capture is rendered in both appearances. The client follows the host OS light/dark preference by default, so both are what operators actually see. The previews below are the dark render; the light one is linked beside it.
 
@@ -173,7 +173,7 @@ Modal and overlay surfaces. (41)
 
 ## Menus
 
-Menus and context menus, captured open. (22)
+Menus and context menus, captured open. (24)
 
 | Capture | Preview | |
 |---|---|---|
@@ -195,6 +195,8 @@ Menus and context menus, captured open. (22)
 | **Menu parameters**<br>`menu-parameters.png` | <img src="menu-parameters.png" alt="Menu parameters" width="360"> | [Light](menu-parameters-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/data-items/) |
 | **Menu scheme en**<br>`menu-scheme-en.png` | <img src="menu-scheme-en.png" alt="Menu scheme en" width="360"> |  |
 | **Menu scheme**<br>`menu-scheme.png` | <img src="menu-scheme.png" alt="Menu scheme" width="360"> | [Light](menu-scheme-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/dev/displays/) |
+| **Menu sheet row en**<br>`menu-sheet-row-en.png` | <img src="menu-sheet-row-en.png" alt="Menu sheet row en" width="360"> |  |
+| **Menu sheet row**<br>`menu-sheet-row.png` | <img src="menu-sheet-row.png" alt="Menu sheet row" width="360"> | [Light](menu-sheet-row-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/sheet/) |
 | **Menu summary en**<br>`menu-summary-en.png` | <img src="menu-summary-en.png" alt="Menu summary en" width="360"> |  |
 | **Menu summary**<br>`menu-summary.png` | <img src="menu-summary.png" alt="Menu summary" width="360"> | [Light](menu-summary-light.png)<br>[Manual](https://telecontrol-ru.github.io/scada/en/client/summary/) |
 | **Ti delete en**<br>`ti-delete-en.png` | <img src="ti-delete-en.png" alt="Ti delete en" width="360"> |  |
