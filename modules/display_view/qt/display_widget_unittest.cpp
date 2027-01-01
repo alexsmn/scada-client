@@ -183,6 +183,49 @@ TEST(DisplayWidgetFaceplateTest, SettingTheParameterRepointsTheFaceplate) {
   EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump3.State"});
 }
 
+// Two pumps of a faceplate share the address of the object it was drawn with.
+// Both are re-pointed: the second once stayed behind and went on showing that
+// object's value (backlog 1327). two_pumps.vds is the pump of Pump.vds twice,
+// side by side on a page twice as wide.
+TEST(DisplayWidgetFaceplateTest, EveryShapeOfAnAddressIsRepointed) {
+#ifdef SCADA_DISPLAY_TEST_TWO_PUMPS
+  const std::filesystem::path faceplate{SCADA_DISPLAY_TEST_TWO_PUMPS};
+#else
+  const std::filesystem::path faceplate;
+#endif
+  if (!DisplayRuntime::Get() || faceplate.empty() ||
+      !std::filesystem::exists(faceplate)) {
+    GTEST_SKIP() << "no display runtime or faceplate fixture in this build";
+  }
+
+  AppEnvironment app_env;
+  DisplayWidget widget;
+  widget.resize(160, 80);
+  ASSERT_TRUE(widget.Open(faceplate, DisplayDocumentKind::kAuto))
+      << widget.error_message().toStdString();
+  ASSERT_EQ(widget.DataSources(), std::vector<std::string>{"Pump1.State"});
+
+  EXPECT_EQ(widget.SetFaceplateParameter("Device", "PS12.Pump3"), 2);
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump3.State"});
+
+  // Inside each pump's circle, left of the triangle drawn in it.
+  const QPoint in_the_first{22, 40};
+  const QPoint in_the_second{102, 40};
+  widget.ShowReading(
+      {.data_source = "PS12.Pump3.State", .value = 1.0, .text = "1"});
+  const QImage image = widget.grab().toImage();
+  EXPECT_EQ(image.pixelColor(in_the_first), QColor(0, 255, 0));
+  EXPECT_EQ(image.pixelColor(in_the_second), QColor(0, 255, 0));
+
+  // From one object to the next.
+  EXPECT_EQ(widget.SetFaceplateParameter("Device", "PS12.Pump4"), 2);
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump4.State"});
+
+  // To the object it already shows, both stay on it.
+  EXPECT_GT(widget.SetFaceplateParameter("Device", "PS12.Pump4"), 0);
+  EXPECT_EQ(widget.DataSources(), std::vector<std::string>{"PS12.Pump4.State"});
+}
+
 // A faceplate drawn without its page shows the widget's parent around the
 // pump: the corner is the parent's colour, not white (backlog 1205).
 TEST(DisplayWidgetFaceplateTest, ATransparentPageShowsTheParent) {

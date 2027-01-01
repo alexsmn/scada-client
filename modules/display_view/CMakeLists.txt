@@ -43,6 +43,7 @@ if(TARGET client_display_view_qt_unittests)
     SCADA_DISPLAY_RUNTIME_UNDER_TEST="${SCADA_DISPLAY_RUNTIME_LIBRARY}"
     SCADA_DISPLAY_TEST_DOCUMENT="${CMAKE_CURRENT_SOURCE_DIR}/../../tools/screenshot_generator/fixtures/substation.vds"
     SCADA_DISPLAY_TEST_FACEPLATE="${CMAKE_CURRENT_SOURCE_DIR}/../../tools/screenshot_generator/fixtures/faceplates/Pump.vds"
+    SCADA_DISPLAY_TEST_TWO_PUMPS="${CMAKE_CURRENT_SOURCE_DIR}/testdata/two_pumps.vds"
     SCADA_DISPLAY_TEST_BLINKING="${CMAKE_CURRENT_SOURCE_DIR}/testdata/blinking.vds"
     SCADA_DISPLAY_TEST_ACTIONS="${CMAKE_CURRENT_SOURCE_DIR}/testdata/actions.vds"
   )

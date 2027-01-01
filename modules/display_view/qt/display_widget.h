@@ -139,12 +139,13 @@ class DisplayWidget : public QWidget {
   std::vector<std::string> DataSources() const;
 
   // Sets custom property `label` to `value` on every shape the open
-  // document's data sources are bound to, the first shape per source, that
-  // has it -- what re-points a faceplate at another object (backlog 1205).
-  // Returns how many shapes took it: zero when none has the property, nothing
-  // is open, or the runtime is older than display ABI 5. The readings shown
-  // so far are dropped, and the data sources may have changed: read
-  // DataSources() again. Repaints.
+  // document's data sources are bound to that has it -- what re-points a
+  // faceplate at another object (backlog 1205). Not reached, since the runtime
+  // does not name them: a shape inside a group, and one sharing its address
+  // with an earlier shape that keeps it. Returns how many shapes took the
+  // value: zero when none has the property, nothing is open, or the runtime is
+  // older than display ABI 5. The readings shown so far are dropped, and the
+  // data sources may have changed: read DataSources() again. Repaints.
   int SetFaceplateParameter(std::string_view label, std::string_view value);
 
   // Shows one data source's latest reading: `state` drives the elements bound

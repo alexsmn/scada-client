@@ -179,19 +179,25 @@ int DisplayWidget::SetFaceplateParameter(std::string_view label,
   if (!document_ || !document_->CanSetShapeProperty())
     return 0;
   // The runtime enumerates no shapes; the ones a faceplate's templates drive
-  // are the ones bound to its data sources, so those are the candidates.
-  std::vector<int32_t> shape_ids;
-  for (const std::string& source : document_->DataSources()) {
-    if (std::optional<DisplayShapeHit> hit =
-            document_->FindDataSourceShape(source);
-        hit && std::ranges::find(shape_ids, hit->id) == shape_ids.end()) {
-      shape_ids.push_back(hit->id);
-    }
-  }
+  // are the ones bound to its data sources, so those are the candidates. Of
+  // several bound to one address it names only the first, and the next once the
+  // first has left that address. So it is asked until it names no new one.
+  std::vector<int32_t> tried;
   int set = 0;
-  for (int32_t id : shape_ids) {
-    if (document_->SetShapeProperty(id, label, value))
-      ++set;
+  for (bool found = true; found;) {
+    found = false;
+    // A copy: a shape that is set lists the document's sources anew.
+    const std::vector<std::string> sources = document_->DataSources();
+    for (const std::string& source : sources) {
+      const std::optional<DisplayShapeHit> hit =
+          document_->FindDataSourceShape(source);
+      if (!hit || std::ranges::find(tried, hit->id) != tried.end())
+        continue;
+      found = true;
+      tried.push_back(hit->id);
+      if (document_->SetShapeProperty(hit->id, label, value))
+        ++set;
+    }
   }
   if (set > 0) {
     readings_.clear();
