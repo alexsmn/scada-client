@@ -470,7 +470,12 @@ jobs:
           # `/DEBUG` reached the linker as `C:\Program Files\Git\DEBUG` and
           # configure failed (LNK1104 on 'C:\Program.obj', scada-client run
           # 40407208351). link.exe takes either prefix.
+          # The short build root is for qtdeclarative: under the workspace one
+          # of its generated files has a path longer than the 260 characters
+          # Windows allows, and the compiler does not find it (run
+          # 53171106797).
           cmake --preset ninja -DBUILD_OPC=OFF -DBUILD_VIDICON=OFF \
+            "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/b;--clean-buildtrees-after-build" \
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded \
             -DCMAKE_EXE_LINKER_FLAGS=-DEBUG \
             -DCMAKE_SHARED_LINKER_FLAGS=-DEBUG
