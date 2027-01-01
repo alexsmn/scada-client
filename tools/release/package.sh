@@ -127,15 +127,15 @@ smoke_test() {
   local pid=$!
   sleep 10
   if kill -0 "$pid" 2>/dev/null; then
-    local loaded=1 found
+    local loaded=1 found=
     if [ -n "$module" ]; then
       # By process id: another Client may be running on this computer.
-      found=$(tasklist //nh //m "$module" //fi "pid eq $(cat "/proc/$pid/winpid")")
+      found=$(tasklist //nh //m "$module" //fi "pid eq $(cat "/proc/$pid/winpid")" 2>&1 || true)
       grep -qi "^$(basename "$exe")" <<< "$found" || loaded=
     fi
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
-    [ -n "$loaded" ] || die "the packaged client runs without $module, so it shows Qt's error box and no window"
+    [ -n "$loaded" ] || die "the packaged client runs without $module, so it shows Qt's error box and no window: $found"
     echo "package.sh: still running after 10 s -- ok"
   else
     local rc=0
