@@ -69,21 +69,33 @@ QPixmap GrabDialogWithComboPopupOpen(QDialog* dialog,
     return GrabWhenSettled(dialog);
   }
 
-  combo->showPopup();
-  QWidget* popup = combo->view() ? combo->view()->window() : nullptr;
-  // Returns as soon as the popup is there; the limit is for a loaded machine,
-  // where two seconds were not always enough.
-  PumpEventsUntil([popup] { return popup && popup->isVisible(); },
-                  std::chrono::seconds{15});
-
-  QPixmap dialog_pixmap = GrabWhenSettled(dialog);
-  if (!popup || !popup->isVisible()) {
+  // On a busy Mac a popup that has just opened can be closed again while the
+  // dialog is being grabbed (full passes of 2026-12-31; what closes it was not
+  // found). So both are grabbed in one showing of the popup, which is opened
+  // again when it did not last.
+  constexpr int kAttempts = 5;
+  QWidget* popup = nullptr;
+  QPixmap dialog_pixmap;
+  QPixmap popup_pixmap;
+  bool grabbed = false;
+  for (int attempt = 0; attempt < kAttempts && !grabbed; ++attempt) {
+    combo->showPopup();
+    popup = combo->view() ? combo->view()->window() : nullptr;
+    PumpEventsUntil([popup] { return popup && popup->isVisible(); },
+                    std::chrono::seconds{2});
+    dialog_pixmap = GrabWhenSettled(dialog);
+    if (!popup || !popup->isVisible())
+      continue;
+    popup_pixmap = GrabWhenSettled(popup);
+    grabbed = popup->isVisible();
+  }
+  if (!grabbed) {
     ADD_FAILURE() << "expand_combo: " << combo_object
-                  << " popup never became visible";
+                  << " popup did not stay visible in " << kAttempts
+                  << " attempts";
     return dialog_pixmap;
   }
 
-  const QPixmap popup_pixmap = GrabWhenSettled(popup);
   const QRect dialog_rect{dialog->mapToGlobal(QPoint{0, 0}), dialog->size()};
   const QRect popup_rect{popup->mapToGlobal(QPoint{0, 0}), popup->size()};
   const QRect bounds = dialog_rect.united(popup_rect);
