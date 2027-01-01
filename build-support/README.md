@@ -208,6 +208,26 @@ deliberate: the old preset `environment` block only reached the compiler through
 `inheritConfigureEnvironment`, which is why any other build invocation died with
 `C1083: Cannot open include file: 'type_traits'`.
 
+## One job limit for all builds (macOS)
+
+In the monorepo on a Mac, every build tree runs ninja through
+`tools/build/pool-bin/ninja`, and all builds together run as many jobs as there
+are cores. Each gets an equal share, what one does not use goes to the others,
+and a build that is killed gives its share back. `tools/build/job_pool.py` says
+how; `python3 tools/build/job_pool.py status` shows who builds and with how much.
+
+- **Do not pass `-j`.** It is dropped, except `-j1`, which means a serial build.
+- `SCADA_JOB_POOL=off` in the environment takes one build out of the limit, for
+  a measurement with a chosen `-j`. `-DSCADA_JOB_POOL=OFF` takes out a tree.
+  `SCADA_JOB_POOL_SIZE` sets the limit when the keeper starts.
+- It needs ninja 1.13; with an older one a tree keeps the plain ninja.
+- `scada_use_job_pool()` in `ScadaLocal.cmake` switches a configured tree over
+  the next time it configures. An export has no such file and is not affected.
+- Tests, `pnpm` and the Docker VM are outside the limit.
+
+Measured on 2026-12-31: when a second build starts beside one that holds all
+the slots, the two are even after 1.6 s (half-second jobs, a limit of 8).
+
 ## One copy of the vcpkg libraries per machine (macOS)
 
 Every build tree gets its own `vcpkg_installed`, and it is most of the tree: in

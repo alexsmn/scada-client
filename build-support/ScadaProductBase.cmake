@@ -54,6 +54,7 @@ macro(scada_product_prologue)
     scada_check_vcpkg_toolchain()
     scada_include_local_config()
     scada_apply_overlay_ports()
+    scada_use_job_pool()
     # Last: it needs the machine config, and has to run before the toolchain
     # calls `vcpkg install`.
     scada_adopt_vcpkg_tree()

@@ -131,6 +131,43 @@ function(scada_apply_msvc_search_paths)
   endforeach()
 endfunction()
 
+# --- one limit on compile jobs for all builds of this Mac --------------------
+
+# Makes the build tree run ninja through `tools/build/pool-bin/ninja`, which
+# shares one number of jobs among every build that goes through it
+# (tools/build/job_pool.py says how). macOS only, with ninja 1.13 or later, and
+# only in the monorepo: an export has no such file. `-DSCADA_JOB_POOL=OFF`
+# leaves a tree out of it; the environment variable SCADA_JOB_POOL=off leaves
+# out one build.
+#
+# Forced into the cache, unlike most machine settings, because a tree that is
+# already configured has the plain ninja there, and those are the trees that
+# build. Before project(), which is where CMake looks for a make program.
+macro(scada_use_job_pool)
+  set(_scada_pool_ninja "${SCADA_PRODUCT_SEARCH_ROOT}/tools/build/pool-bin/ninja")
+  if(CMAKE_HOST_APPLE
+     AND CMAKE_GENERATOR MATCHES "^Ninja"
+     AND EXISTS "${SCADA_PRODUCT_SEARCH_ROOT}/.scada-tree"
+     AND EXISTS "${_scada_pool_ninja}")
+    if(DEFINED SCADA_JOB_POOL AND NOT SCADA_JOB_POOL)
+      if(CMAKE_MAKE_PROGRAM STREQUAL _scada_pool_ninja)
+        unset(CMAKE_MAKE_PROGRAM CACHE)
+      endif()
+    elseif(NOT CMAKE_MAKE_PROGRAM STREQUAL _scada_pool_ninja)
+      execute_process(COMMAND "${_scada_pool_ninja}" --version
+        OUTPUT_VARIABLE _scada_ninja_version
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      if(_scada_ninja_version VERSION_GREATER_EQUAL 1.13)
+        set(CMAKE_MAKE_PROGRAM "${_scada_pool_ninja}" CACHE FILEPATH
+          "ninja, within this Mac's shared job limit" FORCE)
+        message(STATUS "Shared job limit: ${_scada_pool_ninja}")
+      endif()
+      unset(_scada_ninja_version)
+    endif()
+  endif()
+  unset(_scada_pool_ninja)
+endmacro()
+
 # --- one copy of the vcpkg libraries per machine -----------------------------
 #
 # vcpkg's manifest mode gives every build tree its own `vcpkg_installed`, and
