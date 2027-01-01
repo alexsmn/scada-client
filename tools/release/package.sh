@@ -260,10 +260,15 @@ package_macos() {
   # hdiutil on hosted macOS runners intermittently fails with "Resource
   # busy"; a short retry is the usual remedy.
   rm -f "$dmg"
+  # The size is given with room to spare: on macOS 26.7 hdiutil's own estimate
+  # was too small for this one large executable ("No space left on device",
+  # 2026-12-31). Compression leaves the empty part out of the .dmg.
+  local size_mb
+  size_mb=$(($(du -sm "$stage" | cut -f1) + 64))
   local attempt
   for attempt in 1 2 3; do
     if hdiutil create -volname "Telecontrol SCADA Client $version" \
-        -srcfolder "$stage" -ov -format UDZO "$dmg"; then
+        -size "${size_mb}m" -srcfolder "$stage" -ov -format UDZO "$dmg"; then
       break
     fi
     [ "$attempt" = 3 ] && die "hdiutil create failed three times"
