@@ -52,6 +52,26 @@ TEST(SheetMenuModelTest, ContainsExpectedItems) {
   EXPECT_EQ(model.GetTypeAt(color), MenuModel::TYPE_COMMAND);
 }
 
+TEST(SheetLineMenuModelTest, AnInsertionWithoutRoomIsDisabledAndSaysWhy) {
+  SheetLineMenuModel menu{SheetLineMenuModel::Kind::Row,
+                          {.is_enabled =
+                               [](SheetLineCommand command) {
+                                 return command == SheetLineCommand::Delete;
+                               },
+                           .execute = [](SheetLineCommand) {}}};
+  MenuModel& model = menu.model();
+  const int insert = IndexOfCommand(
+      model, static_cast<unsigned>(SheetLineCommand::InsertBefore));
+  const int remove =
+      IndexOfCommand(model, static_cast<unsigned>(SheetLineCommand::Delete));
+  ASSERT_GE(insert, 0);
+  ASSERT_GE(remove, 0);
+
+  EXPECT_FALSE(model.IsEnabledAt(insert));
+  EXPECT_FALSE(model.GetDisabledReasonAt(insert).empty());
+  EXPECT_TRUE(model.IsEnabledAt(remove));
+}
+
 TEST(SheetMenuModelTest, ReflectsDisabledState) {
   FakeCommandHandler commands;
   commands.disabled.insert(ID_GRAPH_COLOR);

@@ -3,6 +3,8 @@
 #include "aui/models/simple_menu_model.h"
 #include "base/lifetime.h"
 
+#include <functional>
+
 class CommandHandler;
 
 // Builds and owns the custom-table (sheet) view's cross-platform context menu
@@ -50,4 +52,40 @@ class SheetMenuModel {
   // Order matters: `delegate_` is referenced by the model constructed after it.
   Delegate delegate_;
   scada::aui::SimpleMenuModel model_;
+};
+
+// What the menu of a row's or a column's heading can do with that line.
+enum class SheetLineCommand { InsertBefore, InsertAfter, Delete };
+
+// Builds and owns the context menu of a row's or a column's heading, shown
+// while editing: insert a line on either side of it, or delete it.
+class SheetLineMenuModel : private scada::aui::SimpleMenuModel::Delegate {
+ public:
+  enum class Kind { Row, Column };
+
+  struct Actions {
+    std::function<bool(SheetLineCommand)> is_enabled;
+    std::function<void(SheetLineCommand)> execute;
+  };
+
+  SheetLineMenuModel(Kind kind, Actions actions);
+  ~SheetLineMenuModel();
+
+  SheetLineMenuModel(const SheetLineMenuModel&) = delete;
+  SheetLineMenuModel& operator=(const SheetLineMenuModel&) = delete;
+
+  // Suitable for the `merge_menu` of `ControllerDelegate::ShowPopupMenu`.
+  scada::aui::MenuModel& model() SCADA_LIFETIME_BOUND { return model_; }
+
+ private:
+  // scada::aui::SimpleMenuModel::Delegate
+  virtual bool IsCommandIdChecked(int command_id) const override;
+  virtual bool IsCommandIdEnabled(int command_id) const override;
+  virtual std::u16string GetDisabledReasonForCommandId(
+      int command_id) const override;
+  virtual void ExecuteCommand(int command_id) override;
+
+  const Kind kind_;
+  const Actions actions_;
+  scada::aui::SimpleMenuModel model_{this};
 };

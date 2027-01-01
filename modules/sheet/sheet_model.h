@@ -7,12 +7,25 @@
 #include "base/lifetime.h"
 #include "modules/sheet/sheet_format.h"
 
+#include <functional>
+#include <optional>
 #include <set>
 
 class BlinkerManager;
 class SheetCell;
 class TimedDataService;
 class WindowDefinition;
+
+// The room a sheet has: as many rows as the web client's, so that none it saved
+// is lost here.
+inline constexpr int kSheetRowCount = 200;
+inline constexpr int kSheetColumnCount = 100;
+
+// The width of a column nobody has resized.
+inline constexpr int kDefaultSheetColumnWidth = 65;
+
+// The letters that name a column, from zero: A to Z, then AA.
+std::u16string GetSheetColumnName(int column);
 
 class SheetColumnModel : public scada::aui::ColumnHeaderModel {
  public:
@@ -47,6 +60,22 @@ class SheetModel : private SheetModelContext,
   int row_count() const { return row_count_; }
   void SetSizes(int nrow, int ncol);
 
+  // Whether an empty row can be inserted to become row `at`. The sheet keeps
+  // its size, so its last row goes, and it goes only when it holds nothing.
+  bool CanInsertRow(int at) const;
+  bool CanInsertColumn(int at) const;
+  // Inserts an empty row or column as `at`, moving that one and those after it,
+  // with the widths of the columns. Requires the matching `CanInsert`.
+  void InsertRow(int at);
+  void InsertColumn(int at);
+  // Deletes row or column `at` with its cells, moving those after it back. An
+  // empty one comes last.
+  void DeleteRow(int at);
+  void DeleteColumn(int at);
+
+  // How many cells of `range` hold something.
+  int CountFilledCells(const scada::aui::GridRange& range) const;
+
   bool is_editing() const { return editing_; }
   void SetEditing(bool editing);
 
@@ -77,6 +106,16 @@ class SheetModel : private SheetModelContext,
  private:
   // Blinker
   virtual void OnBlink(bool state);
+
+  // Where a line goes, or nothing for one that is deleted.
+  using MoveLine = std::function<std::optional<int>(int line)>;
+
+  // Puts every cell where the two functions say. A cell that is given no place,
+  // or one outside the sheet, is dropped.
+  void MoveCells(const MoveLine& move_row, const MoveLine& move_column);
+
+  // Moves the columns with their cells and widths.
+  void MoveColumns(const MoveLine& move_column);
 
   SheetFormatPool formats_;
 

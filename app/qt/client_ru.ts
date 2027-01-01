@@ -3198,6 +3198,47 @@ Try again? Choose No to continue without the server copy.</source>
         <source>Color...</source>
         <translation>Цвет...</translation>
     </message>
+    <!-- modules/sheet: the menus of the row and column headings -->
+    <message>
+        <source>Insert 1 row above</source>
+        <translation>Вставить строку выше</translation>
+    </message>
+    <message>
+        <source>Insert 1 row below</source>
+        <translation>Вставить строку ниже</translation>
+    </message>
+    <message>
+        <source>Insert 1 column left</source>
+        <translation>Вставить столбец слева</translation>
+    </message>
+    <message>
+        <source>Insert 1 column right</source>
+        <translation>Вставить столбец справа</translation>
+    </message>
+    <message>
+        <source>Delete row</source>
+        <translation>Удалить строку</translation>
+    </message>
+    <message>
+        <source>Delete column</source>
+        <translation>Удалить столбец</translation>
+    </message>
+    <message>
+        <source>There is no room: the last row is not empty.</source>
+        <translation>Нет места: последняя строка не пуста.</translation>
+    </message>
+    <message>
+        <source>There is no room: the last column is not empty.</source>
+        <translation>Нет места: последний столбец не пуст.</translation>
+    </message>
+    <message>
+        <source>Delete row {}? Cells that will be lost: {}. This cannot be undone.</source>
+        <translation>Удалить строку {}? Будет потеряно ячеек: {}. Отменить это нельзя.</translation>
+    </message>
+    <message>
+        <source>Delete column {}? Cells that will be lost: {}. This cannot be undone.</source>
+        <translation>Удалить столбец {}? Будет потеряно ячеек: {}. Отменить это нельзя.</translation>
+    </message>
     <!-- Status strip: session pane (main_window/status_bar). -->
     <message>
         <source>Connected</source>

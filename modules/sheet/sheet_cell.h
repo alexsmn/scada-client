@@ -4,6 +4,7 @@
 #include "modules/sheet/sheet_format.h"
 #include "timed_data/timed_data_spec.h"
 
+#include <boost/json/object.hpp>
 #include <memory>
 
 class SheetModel;
@@ -15,6 +16,13 @@ class SheetCell {
 
   int column() const { return column_; }
   int row() const { return row_; }
+  // Tells the cell where its model has put it. Notifies nobody: the model does,
+  // once every cell is in its place.
+  void SetPosition(int row, int column);
+
+  // Whether the cell holds nothing: no text, no format, nothing another client
+  // wrote. Opening a cell for editing is enough to make one.
+  bool is_blank() const;
 
   const std::u16string& text() const SCADA_LIFETIME_BOUND { return text_; }
 
@@ -37,6 +45,11 @@ class SheetCell {
   TimedDataSpec timed_data_;
 
   std::shared_ptr<SheetFormat> format_;
+
+  // What the profile has for the cell that this client does not use, such as
+  // the number format and the color rules of the web client. Saved as it was
+  // read.
+  boost::json::object other_attributes_;
 
  private:
   void UpdateTextFromFormula();

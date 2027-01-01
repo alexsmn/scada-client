@@ -19,6 +19,17 @@ SheetCell::~SheetCell() {
   SetBlinking(false);
 }
 
+void SheetCell::SetPosition(int row, int column) {
+  row_ = row;
+  column_ = column;
+}
+
+bool SheetCell::is_blank() const {
+  return formula_.empty() && other_attributes_.empty() &&
+         (!format_ || (format_->color == scada::aui::ColorCode::Transparent &&
+                       format_->align == DT_LEFT && !format_->header));
+}
+
 bool SheetCell::SetFormula(std::u16string formula) {
   timed_data_.Reset();
   SetBlinking(false);

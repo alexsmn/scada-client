@@ -8,6 +8,9 @@
 
 #include <boost/log/trivial.hpp>
 
+#include <algorithm>
+#include <utility>
+
 namespace {
 
 // The sheet stores alignment as the DT_* flags its formats and saved windows
@@ -23,13 +26,40 @@ scada::aui::TableColumn::Alignment SheetAlignmentToAui(unsigned char align) {
   }
 }
 
+// The attributes of a saved cell that this client reads and writes itself.
+constexpr const char* kCellAttributes[] = {"row",   "col",   "text",
+                                           "align", "color", "header"};
+
+// Where a line goes when one is inserted as `at`.
+std::optional<int> MoveForInsertion(int at, int line) {
+  return line >= at ? line + 1 : line;
+}
+
+// Where a line goes when `at` is deleted.
+std::optional<int> MoveForDeletion(int at, int line) {
+  if (line == at)
+    return std::nullopt;
+  return line > at ? line - 1 : line;
+}
+
+std::optional<int> KeepLine(int line) {
+  return line;
+}
+
 }  // namespace
+
+std::u16string GetSheetColumnName(int column) {
+  scada::base::Check(column >= 0);
+  std::u16string name;
+  for (int rest = column + 1; rest > 0; rest = (rest - 1) / 26)
+    name.insert(name.begin(), static_cast<char16_t>(u'A' + (rest - 1) % 26));
+  return name;
+}
 
 // SheetColumnModel -----------------------------------------------------------
 
 std::u16string SheetColumnModel::GetTitle(int index) const {
-  scada::base::Check(index >= 0);
-  return std::u16string(1, static_cast<char16_t>(u'A' + index));
+  return GetSheetColumnName(index);
 }
 
 // SheetModel -----------------------------------------------------------------
@@ -80,6 +110,12 @@ void SheetModel::Load(const WindowDefinition& definition) {
 
       cell.format_ = formats().Get(format);
 
+      if (const auto* attributes = item.attributes.if_object()) {
+        cell.other_attributes_ = *attributes;
+        for (const char* name : kCellAttributes)
+          cell.other_attributes_.erase(name);
+      }
+
     } else if (item.name_is("Column")) {
       // Same data path: `ColumnHeaderModel::SetSize` subscripts its vector
       // with this index, so an out-of-range column was an out-of-bounds write.
@@ -110,6 +146,7 @@ void SheetModel::Save(WindowDefinition& definition) {
     for (int j = 0; j < column_count(); j++) {
       if (const SheetCell* cell = this->cell(i, j)) {
         WindowItem& item = definition.AddItem("SheetCell");
+        item.attributes = cell->other_attributes_;
         // coords
         item.SetInt("row", i + 1);
         item.SetInt("col", j + 1);
@@ -162,6 +199,85 @@ void SheetModel::SetSizes(int row_count, int column_count) {
   row_count_ = row_count;
 
   NotifyModelChanged();
+}
+
+bool SheetModel::CanInsertRow(int at) const {
+  return at >= 0 && at < row_count_ &&
+         CountFilledCells(scada::aui::GridRange::Range(row_count_ - 1, 0, 1,
+                                                       column_count_)) == 0;
+}
+
+bool SheetModel::CanInsertColumn(int at) const {
+  return at >= 0 && at < column_count_ &&
+         CountFilledCells(scada::aui::GridRange::Range(0, column_count_ - 1,
+                                                       row_count_, 1)) == 0;
+}
+
+void SheetModel::InsertRow(int at) {
+  scada::base::Check(CanInsertRow(at));
+  MoveCells([at](int row) { return MoveForInsertion(at, row); }, KeepLine);
+}
+
+void SheetModel::InsertColumn(int at) {
+  scada::base::Check(CanInsertColumn(at));
+  MoveColumns([at](int column) { return MoveForInsertion(at, column); });
+}
+
+void SheetModel::DeleteRow(int at) {
+  scada::base::Check(at >= 0 && at < row_count_);
+  MoveCells([at](int row) { return MoveForDeletion(at, row); }, KeepLine);
+}
+
+void SheetModel::DeleteColumn(int at) {
+  scada::base::Check(at >= 0 && at < column_count_);
+  MoveColumns([at](int column) { return MoveForDeletion(at, column); });
+}
+
+void SheetModel::MoveColumns(const MoveLine& move_column) {
+  std::vector<int> widths(column_count_, kDefaultSheetColumnWidth);
+  for (int column = 0; column < column_count_; ++column) {
+    const std::optional<int> to = move_column(column);
+    if (to && *to < column_count_)
+      widths[*to] = column_model_.GetSize(column);
+  }
+  for (int column = 0; column < column_count_; ++column)
+    column_model_.SetSize(column, widths[column]);
+
+  MoveCells(KeepLine, move_column);
+}
+
+void SheetModel::MoveCells(const MoveLine& move_row,
+                           const MoveLine& move_column) {
+  std::vector<std::unique_ptr<SheetCell>> new_cells(cells_.size());
+  for (std::unique_ptr<SheetCell>& cell : cells_) {
+    if (!cell)
+      continue;
+    const std::optional<int> row = move_row(cell->row());
+    const std::optional<int> column = move_column(cell->column());
+    if (!row || !column || *row >= row_count_ || *column >= column_count_)
+      continue;
+    cell->SetPosition(*row, *column);
+    new_cells[*row * column_count_ + *column] = std::move(cell);
+  }
+
+  // The dropped cells are destroyed with the old vector, when the sheet is
+  // whole again: a blinking one notifies of its own going.
+  cells_.swap(new_cells);
+  new_cells.clear();
+
+  NotifyModelChanged();
+}
+
+int SheetModel::CountFilledCells(const scada::aui::GridRange& range) const {
+  int count = 0;
+  for (int row = range.row(); row <= range.last_row(); ++row) {
+    for (int column = range.column(); column <= range.last_column(); ++column) {
+      const SheetCell* cell = this->cell(row, column);
+      if (cell && !cell->is_blank())
+        ++count;
+    }
+  }
+  return count;
 }
 
 void SheetModel::SetEditing(bool editing) {

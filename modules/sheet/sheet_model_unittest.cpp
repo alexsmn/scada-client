@@ -1,5 +1,6 @@
 #include "modules/sheet/sheet_model.h"
 
+#include "aui/models/grid_range.h"
 #include "modules/sheet/sheet_cell.h"
 #include "profile/window_definition.h"
 #include "timed_data/timed_data_service_fake.h"
@@ -270,6 +271,129 @@ TEST_F(SheetModelTest, ResizingKeepsCellsAtTheirCoordinates) {
   model.SetSizes(1, 2);
   model.GetCell(top_right);
   EXPECT_EQ(top_right.text, u"top right");
+}
+
+// A sheet of 4 rows and 3 columns with text in (1, 1) and (2, 2).
+class SheetLinesTest : public SheetModelTest {
+ protected:
+  SheetLinesTest() {
+    model_.SetSizes(4, 3);
+    model_.column_model().SetColumnCount(3, kDefaultSheetColumnWidth);
+    model_.GetCell(1, 1).SetFormula(u"first");
+    model_.GetCell(2, 2).SetFormula(u"second");
+  }
+
+  std::u16string Text(int row, int column) {
+    scada::aui::GridCell cell{.row = row, .column = column};
+    model_.GetCell(cell);
+    return cell.text;
+  }
+
+  SheetModel model_{SheetModelContext{
+      .timed_data_service_ = timed_data_service_,
+      .blinker_manager_ = blinker_manager_,
+  }};
+};
+
+TEST_F(SheetLinesTest, AnInsertedRowMovesThoseFromItOn) {
+  model_.InsertRow(2);
+
+  EXPECT_EQ(Text(1, 1), u"first");
+  EXPECT_EQ(Text(2, 2), u"");
+  EXPECT_EQ(Text(3, 2), u"second");
+  EXPECT_EQ(model_.cell(3, 2)->row(), 3);
+  EXPECT_EQ(model_.row_count(), 4);
+}
+
+TEST_F(SheetLinesTest, ADeletedRowTakesItsCellsAndMovesThoseAfterIt) {
+  model_.DeleteRow(1);
+
+  EXPECT_EQ(Text(1, 1), u"");
+  EXPECT_EQ(Text(1, 2), u"second");
+  EXPECT_EQ(Text(2, 2), u"");
+  EXPECT_EQ(model_.row_count(), 4);
+}
+
+TEST_F(SheetLinesTest, ColumnsMoveWithTheirWidths) {
+  model_.DeleteColumn(2);
+  model_.column_model().SetSize(1, 120);
+
+  model_.InsertColumn(1);
+
+  EXPECT_EQ(Text(1, 1), u"");
+  EXPECT_EQ(Text(1, 2), u"first");
+  EXPECT_EQ(model_.column_model().GetSize(1), kDefaultSheetColumnWidth);
+  EXPECT_EQ(model_.column_model().GetSize(2), 120);
+
+  model_.DeleteColumn(0);
+
+  EXPECT_EQ(Text(1, 1), u"first");
+  EXPECT_EQ(model_.column_model().GetSize(1), 120);
+  EXPECT_EQ(model_.column_model().GetSize(2), kDefaultSheetColumnWidth);
+}
+
+TEST_F(SheetLinesTest, NothingIsInsertedOverAFilledLastLine) {
+  EXPECT_TRUE(model_.CanInsertRow(0));
+  EXPECT_FALSE(model_.CanInsertRow(4));
+  EXPECT_FALSE(model_.CanInsertColumn(0));
+
+  // A cell that was opened and left empty is no content.
+  model_.GetCell(3, 0);
+  EXPECT_TRUE(model_.CanInsertRow(0));
+  model_.GetCell(3, 0).SetFormula(u"last");
+  EXPECT_FALSE(model_.CanInsertRow(0));
+}
+
+TEST_F(SheetLinesTest, OnlyCellsThatHoldSomethingAreCounted) {
+  model_.GetCell(0, 0);
+  model_.SetRangeColor(scada::aui::GridRange::Cell(0, 1),
+                       scada::aui::ColorCode::Yellow);
+
+  EXPECT_EQ(model_.CountFilledCells(scada::aui::GridRange::Range(0, 0, 4, 3)),
+            3);
+}
+
+TEST_F(SheetModelTest, ABlinkingCellCanBeMovedAndDeletedWithItsRow) {
+  auto model = MakeAlertingSheet("TIT.200");
+  model->InsertRow(0);
+  ASSERT_NE(model->cell(1, 0), nullptr);
+  EXPECT_TRUE(model->cell(1, 0)->is_blinking());
+
+  model->DeleteRow(1);
+  EXPECT_EQ(model->cell(1, 0), nullptr);
+}
+
+// The web client keeps a number format and color rules in a cell, and as many
+// as 200 rows. Saving the window here used to drop them.
+TEST_F(SheetModelTest, KeepsWhatAnotherClientWroteInACell) {
+  SheetModel model{SheetModelContext{
+      .timed_data_service_ = timed_data_service_,
+      .blinker_manager_ = blinker_manager_,
+  }};
+  model.SetSizes(kSheetRowCount, kSheetColumnCount);
+  WindowDefinition definition{"CusTable"};
+  definition.AddItem("SheetCell")
+      .SetInt("row", 200)
+      .SetInt("col", 1)
+      .SetString("text", "1")
+      .SetString("format", "0.00");
+  model.Load(definition);
+  model.DeleteRow(0);
+
+  WindowDefinition saved{"CusTable"};
+  model.Save(saved);
+
+  const WindowItem* cell = saved.FindItem("SheetCell");
+  ASSERT_NE(cell, nullptr);
+  EXPECT_EQ(cell->GetInt("row"), 199);
+  EXPECT_EQ(cell->GetString("format"), "0.00");
+}
+
+TEST(SheetColumnNameTest, GoesOnWithTwoLettersAfterZ) {
+  EXPECT_EQ(GetSheetColumnName(0), u"A");
+  EXPECT_EQ(GetSheetColumnName(25), u"Z");
+  EXPECT_EQ(GetSheetColumnName(26), u"AA");
+  EXPECT_EQ(GetSheetColumnName(99), u"CV");
 }
 
 // Regression: ~SheetCell erases itself from SheetModel::blinking_cells_, so

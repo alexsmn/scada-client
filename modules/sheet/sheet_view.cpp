@@ -1,8 +1,11 @@
 ﻿#include "modules/sheet/sheet_view.h"
 
 #include "aui/color.h"
+#include "aui/dialog_service.h"
 #include "aui/grid.h"
 #include "aui/qt/color_dialog.h"
+#include "aui/translation.h"
+#include "base/u16format.h"
 #include "base/utf_convert.h"
 #include "common/formula_util.h"
 #include "controller/controller_delegate.h"
@@ -17,10 +20,14 @@
 #include "ui/common/client_utils.h"
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 #if defined(UI_QT)
+#include <QHeaderView>
 #include <QLayout>
 #include <QLineEdit>
+#include <QScrollBar>
 #endif
 
 const int kFormulaRowHeight = 20;
@@ -36,8 +43,9 @@ SheetController::SheetController(const ControllerContext& context)
 
 std::unique_ptr<UiView> SheetController::Init(
     const WindowDefinition& definition) {
-  model_->SetSizes(100, 100);
-  model_->column_model().SetColumnCount(model_->column_count(), 65);
+  model_->SetSizes(kSheetRowCount, kSheetColumnCount);
+  model_->column_model().SetColumnCount(model_->column_count(),
+                                        kDefaultSheetColumnWidth);
 
   model_->Load(definition);
 
@@ -73,6 +81,21 @@ std::unique_ptr<UiView> SheetController::Init(
         model_->is_editing() ? &sheet_menu_model_.model() : nullptr, point,
         true);
   });
+
+  // The headings are on the screen only while editing.
+  for (const auto& [kind, header] :
+       {std::pair{SheetLineMenuModel::Kind::Row, grid_->verticalHeader()},
+        std::pair{SheetLineMenuModel::Kind::Column,
+                  grid_->horizontalHeader()}}) {
+    header->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(header, &QWidget::customContextMenuRequested, grid_,
+                     [this, kind, header](const QPoint& pos) {
+                       ShowLineMenu(kind, header->logicalIndexAt(pos),
+                                    header->viewport()->mapToGlobal(pos));
+                     });
+  }
+
+  TrackColumnWidths();
 
   command_registry_.AddCommand(
       Command{ID_EDIT}
@@ -136,6 +159,162 @@ Awaitable<void> SheetController::ChooseSelectionColor() {
       model_->GetRangeColor(range).qcolor(), grid_);
   if (!alive.canceled() && color)
     model_->SetRangeColor(range, *color);
+}
+
+void SheetController::TrackColumnWidths() {
+  QHeaderView* header = grid_->horizontalHeader();
+  // The grid fits its columns to what is in them. That stays for those nobody
+  // has resized; before the widths were followed, all were saved as such.
+  for (int column = 0; column < header->count(); ++column) {
+    const int width = model_->column_model().GetSize(column);
+    if (width != kDefaultSheetColumnWidth)
+      header->resizeSection(column, width);
+  }
+  QObject::connect(header, &QHeaderView::sectionResized, grid_,
+                   [this](int column, int /*old_size*/, int new_size) {
+                     if (!restoring_widths_ && new_size > 0)
+                       model_->column_model().SetSize(column, new_size);
+                   });
+}
+
+SheetLineMenuModel::Actions SheetController::MakeLineActions(
+    SheetLineMenuModel::Kind kind) {
+  return {
+      .is_enabled =
+          [this, kind](SheetLineCommand command) {
+            if (!model_->is_editing())
+              return false;
+            if (command == SheetLineCommand::Delete)
+              return true;
+            const int at =
+                menu_line_ + (command == SheetLineCommand::InsertAfter);
+            return kind == SheetLineMenuModel::Kind::Row
+                       ? model_->CanInsertRow(at)
+                       : model_->CanInsertColumn(at);
+          },
+      .execute =
+          [this, kind](SheetLineCommand command) {
+            if (command == SheetLineCommand::Delete) {
+              CoSpawn(executor_, cancelation_, [this, kind, at = menu_line_] {
+                return DeleteLine(kind, at);
+              });
+              return;
+            }
+            InsertLine(kind,
+                       menu_line_ + (command == SheetLineCommand::InsertAfter));
+          },
+  };
+}
+
+void SheetController::ShowLineMenu(SheetLineMenuModel::Kind kind,
+                                   int line,
+                                   const scada::aui::Point& point) {
+  if (line < 0 || !model_->is_editing())
+    return;
+
+  // A heading takes no focus, so the text being typed in a cell or in the
+  // formula row is entered here, before its cell moves.
+  grid_->RequestFocus();
+
+  // As a press on the heading does, so that it is seen which line is meant.
+  const bool row = kind == SheetLineMenuModel::Kind::Row;
+  if (row)
+    grid_->selectRow(line);
+  else
+    grid_->selectColumn(line);
+
+  menu_line_ = line;
+  controller_delegate_.ShowPopupMenu(
+      row ? &row_menu_model_.model() : &column_menu_model_.model(), point,
+      true);
+}
+
+void SheetController::InsertLine(SheetLineMenuModel::Kind kind, int at) {
+  ChangeLines(kind, at, 1, [this, kind, at] {
+    if (kind == SheetLineMenuModel::Kind::Row)
+      model_->InsertRow(at);
+    else
+      model_->InsertColumn(at);
+  });
+}
+
+Awaitable<void> SheetController::DeleteLine(SheetLineMenuModel::Kind kind,
+                                            int at) {
+  const CancelationRef alive = cancelation_.ref();
+  const bool row = kind == SheetLineMenuModel::Kind::Row;
+  const int filled = model_->CountFilledCells(
+      row ? scada::aui::GridRange::Range(at, 0, 1, model_->column_count())
+          : scada::aui::GridRange::Range(0, at, model_->row_count(), 1));
+  if (filled > 0) {
+    const std::u16string message =
+        row ? u16format(Translate("Delete row {}? Cells that will be lost: {}. "
+                                  "This cannot be undone."),
+                        at + 1, filled)
+            : u16format(Translate("Delete column {}? Cells that will be lost: "
+                                  "{}. This cannot be undone."),
+                        GetSheetColumnName(at), filled);
+    const std::u16string title =
+        row ? Translate("Delete row") : Translate("Delete column");
+    const MessageBoxResult answer = co_await dialog_service_.RunMessageBox(
+        message, title, MessageBoxMode::QuestionYesNoDefaultNo);
+    if (alive.canceled() || answer != MessageBoxResult::Yes)
+      co_return;
+  }
+
+  ChangeLines(kind, at, -1, [this, row, at] {
+    if (row)
+      model_->DeleteRow(at);
+    else
+      model_->DeleteColumn(at);
+  });
+}
+
+void SheetController::ChangeLines(SheetLineMenuModel::Kind kind,
+                                  int at,
+                                  int delta,
+                                  const std::function<void()>& change) {
+  const bool row = kind == SheetLineMenuModel::Kind::Row;
+  QHeaderView* header = grid_->horizontalHeader();
+  std::vector<int> widths;
+  for (int column = 0; column < header->count(); ++column)
+    widths.push_back(header->sectionSize(column));
+  if (!row) {
+    // The column that comes and the one that goes, so that the count stays.
+    if (delta > 0) {
+      widths.insert(widths.begin() + at, kDefaultSheetColumnWidth);
+      widths.pop_back();
+    } else {
+      widths.erase(widths.begin() + at);
+      widths.push_back(kDefaultSheetColumnWidth);
+    }
+  }
+  scada::aui::GridModelIndex current = grid_->GetCurrentIndex();
+  const int scroll_x = grid_->horizontalScrollBar()->value();
+  const int scroll_y = grid_->verticalScrollBar()->value();
+
+  restoring_widths_ = true;
+  change();
+  for (int column = 0; column < static_cast<int>(widths.size()); ++column)
+    header->resizeSection(column, widths[column]);
+  restoring_widths_ = false;
+
+  // The change was told to the view as a new sheet, which has nothing selected.
+  // The selection goes with its cell: at the same place there is another one,
+  // and the formula row would write into it.
+  int& line = row ? current.row : current.column;
+  const int count = row ? model_->row_count() : model_->column_count();
+  const bool deleted = delta < 0 && line == at;
+  if (line >= at)
+    line += delta;
+  if (current.is_valid() && !deleted && line < count) {
+    grid_->selectionModel()->setCurrentIndex(
+        grid_->model()->index(current.row, current.column),
+        QItemSelectionModel::ClearAndSelect);
+  } else {
+    OnSelectionChanged();
+  }
+  grid_->horizontalScrollBar()->setValue(scroll_x);
+  grid_->verticalScrollBar()->setValue(scroll_y);
 }
 
 void SheetController::ClearSelection() {
