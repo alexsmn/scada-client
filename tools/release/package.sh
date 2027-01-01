@@ -321,7 +321,12 @@ package_windows() {
   # The DLL closure. vcpkg copies every DLL any target needs into the shared
   # bin/Release, test binaries' included, so the package takes exactly what
   # client.exe and the plugins import, transitively, and resolves each from
-  # there. A name not found there is a system DLL, or the CRT handled below.
+  # there. What only a plugin imports is not there but in vcpkg's own bin/.
+  # Any other name has to be the CRT handled below or a DLL of Windows; one
+  # that is neither would fail on the user's computer, so it ends the script.
+  command -v dumpbin > /dev/null || die "no dumpbin on PATH; run from a developer command prompt"
+  local triplet_bin
+  triplet_bin="$(triplet_dir)/bin"
   local queue=("$stage/client.exe") f dll
   while IFS= read -r -d '' f; do queue+=("$f"); done \
     < <(find "$stage/plugins" -iname '*.dll' -print0)
@@ -337,7 +342,18 @@ package_windows() {
       if [ -f "$bin_dir/$dll" ]; then
         cp "$bin_dir/$dll" "$stage/"
         queue+=("$stage/$dll")
+        continue
       fi
+      if [ -f "$triplet_bin/$dll" ]; then
+        cp "$triplet_bin/$dll" "$stage/"
+        queue+=("$stage/$dll")
+        continue
+      fi
+      case "$key" in
+        api-ms-win-*|ext-ms-*|msvcp140*|vcruntime140*|concrt140*) continue ;;
+      esac
+      [ -f "/c/Windows/System32/$dll" ] ||
+        die "$(basename "$f") needs $dll, which neither the build, vcpkg nor Windows has"
     done
   done
 
