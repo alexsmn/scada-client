@@ -284,15 +284,17 @@ TEST_F(SheetLineMenuTest, AHeightMovesWithItsRow) {
 // The headings, and so resizing by hand, are there only while editing, and the
 // end of it widened every column to its title.
 TEST_F(SheetLineMenuTest, AWidthSetByHandIsKeptAfterEditingAndSaved) {
-  grid_->horizontalHeader()->resizeSection(4, 25);
+  // The narrowest a heading allows, which depends on the platform's font.
+  const int narrow = grid_->horizontalHeader()->minimumSectionSize();
+  grid_->horizontalHeader()->resizeSection(4, narrow);
   controller_->GetCommandHandler(ID_EDIT)->ExecuteCommand(ID_EDIT);
-  EXPECT_EQ(grid_->columnWidth(4), 25);
+  EXPECT_EQ(grid_->columnWidth(4), narrow);
 
   WindowDefinition saved{"CusTable"};
   controller_->Save(saved);
 
-  EXPECT_THAT(saved.items, Contains(Truly([](const WindowItem& item) {
+  EXPECT_THAT(saved.items, Contains(Truly([narrow](const WindowItem& item) {
                 return item.name_is("Column") && item.GetInt("ix") == 5 &&
-                       item.GetInt("width") == 25;
+                       item.GetInt("width") == narrow;
               })));
 }
