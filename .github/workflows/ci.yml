@@ -481,8 +481,13 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS=-DEBUG
         elif [ "$RUNNER_OS" = "Linux" ]; then
           # Each port's build tree is deleted once the port is built: see
-          # "Free disk space".
-          cmake --preset ninja -DVCPKG_INSTALL_OPTIONS=--clean-after-build
+          # "Free disk space". The `-release` triplet (vcpkg's own, under
+          # triplets/community) builds no Debug libraries, which this job does
+          # not use: with them the runner stopped answering after four hours of
+          # this step and took its cache with it (run 53191915348).
+          cmake --preset ninja -DVCPKG_INSTALL_OPTIONS=--clean-after-build \
+            -DVCPKG_TARGET_TRIPLET=x64-linux-release \
+            -DVCPKG_HOST_TRIPLET=x64-linux-release
         else
           cmake --preset ninja
         fi
