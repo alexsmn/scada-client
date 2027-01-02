@@ -221,11 +221,15 @@ jobs:
       with:
         path: client
 
+    # The commits Client 2.6.12 is released with. The release build reads the
+    # products at the time of the tag, and their `main` has moved on: opcuapp's
+    # API of 0.1.0 is not the one this Client was built and tested against.
     - name: Check out aui
       # https://github.com/actions/checkout/releases/tag/v7.0.1
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/aui
+        ref: ac8e116d8469e27767c3499ae885558c949237ec
         path: aui
 
     - name: Check out scada-common
@@ -233,6 +237,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/scada-common
+        ref: 67d7b00ac11956515ccd49e934de83b646ef2df6
         path: common
 
     - name: Check out scada-core
@@ -240,6 +245,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/scada-core
+        ref: c9a6a59377cdd4a09e24a3298aa83c0020214104
         path: core
 
     - name: Check out opcuapp
@@ -247,6 +253,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/opcuapp
+        ref: 853f52511cb10686a95ecc8cef94a3ff35f27ac0
         path: opcuapp
 
     - name: Check out graph-qt
@@ -254,6 +261,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/graph-qt
+        ref: 4c1d8a1e9999486d67ca1e7f176d8f6f543a238f
         path: graph_qt
 
     - name: Check out view_manager_qt
@@ -261,6 +269,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/view_manager_qt
+        ref: 03156851c9a77683dc94e01e4019656e748c7ba9
         path: view_manager_qt
 
     # Publishes as `transport`; the directory must be `net`.
@@ -269,6 +278,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/transport
+        ref: f8c05d069d5d4b62b0388153a93b23ffc0f23291
         path: net
 
     - name: Check out express
@@ -276,6 +286,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: alexsmn/express
+        ref: 7b3922cf6f9e7f6907200db1405d4af242afd6d2
         path: express
 
     # A tag that does not match the project version would publish a package
